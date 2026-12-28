@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Ясень",
+  "description": "Редкие тёмные волокна светлой рукояти",
+  "category": "wood",
+  "tags": [
+    "wood",
+    "grain",
+    "ash"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "wood",
+  "pattern": "grain",
+  "seed": 66517,
+  "resolution": 512,
+  "color": "#cda777",
+  "accent": "#956540",
+  "roughness": 0.55,
+  "metallic": 0,
+  "scale": 15,
+  "depth": 0.24,
+  "wear": 0.17,
+  "micro": 0.33,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

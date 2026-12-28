@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Белое сукно",
+  "description": "Плотное ровное переплетение белой формы",
+  "category": "fabric",
+  "tags": [
+    "fabric",
+    "weave",
+    "ivory_cloth"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fabric",
+  "pattern": "weave",
+  "seed": 59507,
+  "resolution": 512,
+  "color": "#e2dace",
+  "accent": "#c79552",
+  "roughness": 0.79,
+  "metallic": 0,
+  "scale": 46,
+  "depth": 0.23,
+  "wear": 0.08,
+  "micro": 0.18,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

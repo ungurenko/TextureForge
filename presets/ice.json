@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Лёд на реке",
+  "description": "Светлые трещинки под гладкой поверхностью",
+  "category": "nature",
+  "tags": [
+    "nature",
+    "ice",
+    "ice"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "nature",
+  "pattern": "ice",
+  "seed": 71424,
+  "resolution": 512,
+  "color": "#628998",
+  "accent": "#c4e3e7",
+  "roughness": 0.26,
+  "metallic": 0,
+  "scale": 13,
+  "depth": 0.18,
+  "wear": 0.03,
+  "micro": 0.13,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

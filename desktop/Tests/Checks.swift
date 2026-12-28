@@ -1,0 +1,138 @@
+import Foundation
+import AppKit
+
+struct CheckFailure: Error, CustomStringConvertible {
+    let description: String
+}
+
+final class ProgressLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [Int] = []
+    func record(_ value: Int) { lock.lock(); values.append(value); lock.unlock() }
+    func contains(_ expected: Set<Int>) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return expected.isSubset(of: Set(values))
+    }
+}
+
+@main
+struct Checks {
+    @MainActor static func require(_ value: @autoclosure () -> Bool, _ message: String) throws {
+        if !value() { throw CheckFailure(description: message) }
+    }
+    @MainActor static func wait(_ condition: () -> Bool) async throws {
+        for _ in 0..<300 {
+            if condition() { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        throw CheckFailure(description: "Timeout")
+    }
+    @MainActor static func main() async {
+        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"]!)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeChecks-" + UUID().uuidString)
+        let editor = Editor(supportDirectory: folder)
+        defer { editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
+        do {
+            try require(editor.library.count >= 50, "Library")
+            try await wait { !editor.busy }
+            try require(editor.maps.images["basecolor"] != nil && editor.maps.images["height"] != nil, "Full maps")
+            let original = editor.recipe
+            editor.edit("roughness") { $0.roughness = 0.76 }
+            try require(editor.recipe.roughness == 0.76, "Edit")
+            editor.undo(); try require(editor.recipe == original, "Undo")
+            editor.redo(); try require(editor.recipe.roughness == 0.76, "Redo")
+            editor.setGenerator("wood")
+            try require(editor.recipe.generator == "wood" && (editor.patterns["wood"] ?? []).contains(editor.recipe.pattern), "Pattern selection")
+            for i in 0..<12 { editor.edit("rapid") { $0.seed = i } }
+            try await wait { !editor.busy }
+            try require(editor.maps.images["normal"] != nil, "Cancelled preview recovery")
+            let png = NSBitmapImageRep(cgImage: editor.maps.images["basecolor"]!).representation(using: .png, properties: [:])!
+            editor.setImage(png)
+            editor.filterImage("seamless")
+            try await wait { !editor.filtering && !editor.busy }
+            try require(editor.sourceImage != nil, "Image filter")
+            let imageFile = folder.appendingPathComponent("map.png")
+            try png.write(to: imageFile)
+            editor.receiveDrop([imageFile])
+            try require(editor.dropPrompt && editor.pendingDrop == imageFile, "Image drop")
+            editor.assignDrop(.height)
+            try await wait { editor.inputMaps["height"] != nil && !editor.busy }
+            editor.setImage(png, kind: .roughness)
+            editor.setImage(png, kind: .mask)
+            try await wait { !editor.busy }
+            editor.addVariant()
+            let variant = editor.variants[0]
+            try require(variant.inputMaps.count == 3 && variant.sourceImage != nil, "Variant maps")
+            editor.removeImage(.basecolor)
+            editor.removeImage(.height)
+            let file = folder.appendingPathComponent("test.textureforge")
+            try editor.writeProject(to: file)
+            let saved = try JSONDecoder().decode(ProjectFile.self, from: Data(contentsOf: file))
+            try require(saved.recipe == editor.recipe && saved.sourceImage == editor.sourceImage && saved.variants.count == 1 && saved.variants[0].inputMaps.count == 3, "Project roundtrip")
+            editor.openURL(file)
+            try require(editor.recipe == saved.recipe, "Open")
+            editor.compareVariant(variant)
+            try await wait { editor.compareMaps.images["basecolor"] != nil }
+            editor.closeComparison()
+            try require(editor.compare == nil, "Close comparison")
+            editor.applyVariant(variant)
+            try require(editor.sourceImage != nil && editor.inputMaps.count == 3, "Apply variant sources")
+            let obj = folder.appendingPathComponent("triangle.obj")
+            try "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n".write(to: obj, atomically: true, encoding: .utf8)
+            editor.receiveDrop([obj])
+            try require(editor.shape == .model && editor.importedURL == obj, "Scene drop")
+            let stage = SceneStage()
+            try stage.loadModel(obj)
+            try require(stage.loadedURL == obj, "Scene geometry")
+            let executableForBatch = root.appendingPathComponent("bin/textureforge")
+            var small = original; small.resolution = 32; small.seed = 100
+            let progress = ProgressLog()
+            let batchFolder = try await Task.detached {
+                try Editor.runVariations(small, executable: executableForBatch, temp: folder, folder: folder,
+                                         image: png, inputs: ["height": png], count: 3, ticket: JobTicket()) { progress.record($0) }
+            }.value
+            try require(progress.contains([1, 2, 3]), "Batch progress")
+            for index in 0..<3 {
+                let output = batchFolder.appendingPathComponent(String(index))
+                let r = try Recipe.decode(Data(contentsOf: output.appendingPathComponent("recipe.json")))
+                try require(r.seed == 100 + index && FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Batch output")
+            }
+            let ticket = JobTicket()
+            var heavy = small; heavy.resolution = 2048
+            let cancelled = Task.detached { () -> Bool in
+                do {
+                    _ = try Editor.runVariations(heavy, executable: executableForBatch, temp: folder, folder: folder,
+                                                 image: nil, inputs: [:], count: 100, ticket: ticket) { _ in }
+                    return false
+                } catch { return true }
+            }
+            try await Task.sleep(nanoseconds: 150_000_000)
+            ticket.cancel()
+            let didCancel = await cancelled.value
+            try require(didCancel, "Batch cancellation")
+            let staging = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".TextureForge-") }
+            try require(staging.isEmpty, "Batch cleanup")
+            let executable = root.appendingPathComponent("bin/textureforge")
+            let presets = root.appendingPathComponent("presets")
+            let inherited = try Recipe.decode(Data("{\"extends\":\"ash\",\"name\":\"Inherited\",\"seed\":123}".utf8), presets: presets)
+            try require(inherited.name == "Inherited" && inherited.seed == 123 && inherited.generator == "wood", "Inherited recipe")
+            var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(inherited)) as! [String: Any]
+            old["version"] = 0; old["size"] = old.removeValue(forKey: "resolution")
+            let upgraded = try Recipe.decode(JSONSerialization.data(withJSONObject: old))
+            try require(upgraded == inherited, "Version zero migration")
+            let files = try FileManager.default.contentsOfDirectory(at: presets, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+            for file in files {
+                let recipe = try Recipe.decode(Data(contentsOf: file))
+                let roundTrip = try Recipe.decode(JSONEncoder().encode(recipe))
+                try require(recipe == roundTrip, "Recipe roundtrip: " + file.lastPathComponent)
+                let output = try Editor.runCLI(recipe, executable: executable, temp: folder, image: nil, size: 32)
+                try require(FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Preview: " + file.lastPathComponent)
+                try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
+            }
+            print("PASS: \(files.count) presets, full maps, editing, undo/redo, map/scene drop, image filter, save/open, comparison, batch export/cancellation")
+        } catch {
+            print("FAIL: \(error)")
+            exit(1)
+        }
+    }
+}

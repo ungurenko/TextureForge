@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Настил моста",
+  "description": "Четыре рассохшиеся доски",
+  "category": "wood",
+  "tags": [
+    "wood",
+    "planks",
+    "old_planks"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "wood",
+  "pattern": "planks",
+  "seed": 67919,
+  "resolution": 512,
+  "color": "#796454",
+  "accent": "#453b38",
+  "roughness": 0.76,
+  "metallic": 0,
+  "scale": 38,
+  "depth": 0.64,
+  "wear": 0.63,
+  "micro": 0.59,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

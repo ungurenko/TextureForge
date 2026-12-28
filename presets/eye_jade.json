@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Нефритовый взгляд",
+  "description": "Зелёная радужка с золотистыми лучами",
+  "category": "eye",
+  "tags": [
+    "eye",
+    "round",
+    "eye_jade"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "eye",
+  "pattern": "round",
+  "seed": 81238,
+  "resolution": 512,
+  "color": "#285351",
+  "accent": "#98ad6d",
+  "roughness": 0.41,
+  "metallic": 0,
+  "scale": 43,
+  "depth": 0.24,
+  "wear": 0,
+  "micro": 0.23,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Глаз со знаком",
+  "description": "Вертикальный зрачок и огненная радужка",
+  "category": "eye",
+  "tags": [
+    "eye",
+    "slit",
+    "eye_sigil"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "eye",
+  "pattern": "slit",
+  "seed": 84042,
+  "resolution": 512,
+  "color": "#783c26",
+  "accent": "#eeb14b",
+  "roughness": 0.43,
+  "metallic": 0,
+  "scale": 27,
+  "depth": 0.39,
+  "wear": 0,
+  "micro": 0.21,
+  "glow": 0.17,
+  "shape": 0.08,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

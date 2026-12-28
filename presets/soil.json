@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Земля у переправы",
+  "description": "Комья земли и сухие включения",
+  "category": "nature",
+  "tags": [
+    "nature",
+    "soil",
+    "soil"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "nature",
+  "pattern": "soil",
+  "seed": 70022,
+  "resolution": 512,
+  "color": "#584235",
+  "accent": "#8c7358",
+  "roughness": 0.78,
+  "metallic": 0,
+  "scale": 14,
+  "depth": 0.68,
+  "wear": 0.56,
+  "micro": 0.53,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

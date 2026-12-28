@@ -1,0 +1,36 @@
+namespace forge
+
+pub fn geo_names() -> Vec<str> { ["occlusion","height","up","curvature"] }
+
+// Blender bakes are sampled in mesh UVs. Rotating a pattern does not rotate gravity.
+pub fn geo_weight(kind: str,geo: Vec<Vec<f32>>,pixel: u64) -> f32 {
+    if geo.is_empty() { return 1.0 }
+    let air = geo[0][pixel]
+    let level = geo[1][pixel]
+    let top = smooth(0.47,0.93,geo[2][pixel])
+    let edge = geo[3][pixel]
+    match kind {
+        "edge_wear" | "paint_damage" => sat(edge*2.0)*air,
+        "snow" | "dust" => top,
+        "moss" => top*(1.0-level*0.52)*(1.0-air*0.38),
+        "dirt" => sat(1.0-air+0.78*sq(1.0-level)),
+        "water" => 1.0-top,
+        "rust" => sat(0.2+0.75*(1.0-air)+0.4*(1.0-level)),
+        _ => 1.0,
+    }
+}
+test "orientation, elevation and exposed edges direct weathering" {
+    let geo: Vec<Vec<f32>> = [[1.0f32,1.0,0.3],[0.0f32,1.0,1.0],[0.0f32,1.0,1.0],[0.0f32,0.7,0.7]]
+    assert geo_weight("dirt",geo,0) > geo_weight("dirt",geo,1)
+    assert geo_weight("snow",geo,1) > geo_weight("snow",geo,0)
+    assert geo_weight("edge_wear",geo,1) > geo_weight("edge_wear",geo,2)
+}
+
+pub fn face_names() -> Vec<str> {
+    ["cheek","nose","forehead","eyelid","chin","under_eye","ear","neck","lip"]
+}
+pub fn anatomy_weight(zones: Vec<Vec<f32>>,id: u64,pixel: u64,fallback: f32) -> f32 {
+    if zones.is_empty() { return fallback }
+    if zones[id].is_empty() { return 0.0 }
+    zones[id][pixel]
+}

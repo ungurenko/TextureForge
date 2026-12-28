@@ -1,0 +1,26 @@
+namespace forge
+
+// Adjacent rows overlap. Evaluate two envelopes so the displaced row boundary
+// never cuts through a shield. Use an even vertical period, including odd scales.
+pub fn scutes(u: f32,v: f32,k: i32,s: u32,shape: f32,a: f32,b: f32) -> f32 {
+    let rows = k+(k%2)
+    let x = u*k.to_f32()+0.115*a
+    let y = v*rows.to_f32()+0.085*b
+    let row = std.f32.floor(y)
+    let best: f32 = 0.0
+    for j in 0..2 {
+        let cy = row-j.to_f32()
+        let shift = 0.5*frac(cy*0.5)*2.0
+        let cx = std.f32.floor(x+shift)
+        let z = frac(x+shift)-0.5
+        let id = (frac((cx+0.5)/k.to_f32())*k.to_f32()).to_u32()+256*(frac((cy+0.5)/rows.to_f32())*rows.to_f32()).to_u32()
+        let variance = noise.cell_hash01(id,s)
+        let local = (y-cy)/(1.51+0.14*variance)
+        let edge = 1.0-local-sq(z)*(0.72+0.92*shape)
+        let bevel = smooth(0.0,0.12,edge)*smooth(0.5,0.435,abs(z))*smooth(0.0,0.21,local)
+        let keel = 0.09*smooth(0.15,0.0,abs(z))
+        let cover = bevel*(0.62+0.22*local+keel-0.88*sq(z)+0.13*variance)
+        best = std.f32.max(best,cover)
+    }
+    best
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Серый гранит",
+  "description": "Зерно и вкрапления полевого шпата",
+  "category": "stone",
+  "tags": [
+    "stone",
+    "granite",
+    "granite"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "stone",
+  "pattern": "granite",
+  "seed": 65115,
+  "resolution": 512,
+  "color": "#8c8581",
+  "accent": "#47404a",
+  "roughness": 0.63,
+  "metallic": 0,
+  "scale": 46,
+  "depth": 0.28,
+  "wear": 0.44,
+  "micro": 0.69,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

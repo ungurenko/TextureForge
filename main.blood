@@ -1,0 +1,188 @@
+namespace forge
+
+pub fn arg(args: Vec<str>,key: str,fallback: str) -> str {
+    for i in 1..args.len() {
+        if args[i] == key && i+1 < args.len() { return args[i+1].clone() }
+    }
+    fallback.clone()
+}
+pub fn error(msg: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("{\"error\":${std.json.encode(msg)}}")
+    2
+}
+pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks } fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
+    let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
+    if args.is_empty() || args[0] == "--help" {
+        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend cpu|metal, --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
+        return 0
+    }
+    let invalid = check_options(args)
+    if !invalid.is_empty() { return error(invalid) }
+    let op = args[0]
+    if op == "patterns" { std.sys.Stdio.write_out(registry())?; return 0 }
+    if op == "list" {
+        let names: Vec<str> = []
+        for file in std.sys.Fs.list("$dir/presets")? {
+            if file.name.ends_with(".json") { names.push(file.name[0..file.name.len()-5].clone()) }
+        }
+        names.sort()
+        std.sys.Stdio.write_out("{\"presets\":${std.json.encode(names)}}\n")?
+        return 0
+    }
+    if op == "doctor" {
+        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.1.0\",\"blood\":\"0.0.25\",\"workers\":${std.tasks.Tasks.width()},\"presets\":${std.sys.Fs.list("$dir/presets")?.len()}}\n")?
+        return 0
+    }
+    if op == "family" { return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),std.num.parse_u64(arg(args,"--size","512"))?,arg(args,"--rarity","rare"))? }
+    if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
+    let input = arg(args,"--input","")
+    if op == "analyze" {
+        if input.is_empty() { return error("Missing --input") }
+        let src = image.decode(std.sys.Fs.read(input)?,image.Caps { max_pixels:67108864 })?
+        let report = analyze(src.pixels,src.w.to_u64(),src.h.to_u64())
+        std.sys.Stdio.write_out(std.json.encode(report))?
+        return 0
+    }
+    if !one(arg(args,"--normal","gl"),"|gl|dx|") || !one(arg(args,"--backend","cpu"),"|cpu|metal|") { return error("Invalid normal or backend") }
+    let mat = arg(args,"--material","silver")
+    if mat.contains("/") || mat.contains("..") { return error("Invalid preset id") }
+    let ref = op == "reference"
+    let palette: Vec<Vec<u64>> = []
+    if ref {
+        if input.is_empty() { return error("Missing reference image") }
+        let src = image.decode(std.sys.Fs.read(input)?,image.Caps.default())?
+        let report = analyze(src.pixels,src.w.to_u64(),src.h.to_u64())
+        if !args.contains("--material") { mat = report.suggested_preset.clone() }
+        palette = move report.palette_rgb
+    }
+    let path = arg(args,"--recipe","$dir/presets/$mat.json")
+    let r = std.json.decode<Recipe>(recipe_text(dir,path)?)?
+    if ref {
+        r.color = swatch(palette[0])
+        if palette.len() > 1 { r.accent = swatch(palette[palette.len()-1]) }
+        r.origin = "TextureForge reference palette (estimated)"
+    }
+    r.resolution = std.num.parse_u64(arg(args,"--size","${r.resolution}"))?
+    let seed = std.num.parse_u64(arg(args,"--seed","${r.seed}"))?
+    let count = if op == "variations" || ref { std.num.parse_u64(arg(args,"--count","4"))? } else { 1u64 }
+    if count == 0 || count > 1000 || seed > 1000000000 || seed+count > 1000000001 { return error("Invalid count or seed") }
+    r.seed = seed.to_u32()
+    let msg = validate(r)
+    if !msg.is_empty() { return error(msg) }
+    let out = arg(args,"--out","TextureForge-$mat-$seed")
+    if arg(args,"--cache","") == out { return error("Separate output and cache directories") }
+    if args.contains("--node") && (!args.contains("--cache") || index_of(r.graph,arg(args,"--node","")) >= r.graph.len() || r.resolution*r.resolution*r.graph.len() > 67108864) {
+        return error("Node preview requires an existing node and --cache within 256 MiB")
+    }
+    if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
+    let n = r.resolution
+    let filter = if op == "seamless" { "seamless" } else { arg(args,"--filter","none") }
+    if !one(filter,"|none|seamless|blur|horizontal|edges|dilate|erode|stylize|distance|") { return error("Unknown image filter") }
+    if input.is_empty() && (op == "atlas" || op == "process" || filter != "none") { return error("Missing --input") }
+    let spec = arg(args,"--pack","zero,zero,zero,one").split(",")
+    if spec.len() != 4 { return error("Specify four packing channels") }
+    for ch in spec { if !one(ch,"|metallic|roughness|smoothness|height|mask|opacity|one|zero|") { return error("Invalid packing channel") } }
+    if !r.dependencies.is_empty() && input.is_empty() { return error("Resolve recipe dependencies and supply --input") }
+    if r.generator == "source" && (input.is_empty() || ref) { return error("Source material requires --input") }
+    let flatten = std.num.parse_f64(arg(args,"--flatten","0"))?
+    if !(flatten >= 0.0 && flatten <= 1.0) || (flatten > 0.0 && (input.is_empty() || ref)) { return error("Use --flatten 0..1 with an input") }
+    let gamma = std.num.parse_f64(arg(args,"--gamma","1"))?
+    let contrast = std.num.parse_f64(arg(args,"--contrast","1"))?
+    let saturation = std.num.parse_f64(arg(args,"--saturation","1"))?
+    let warmth = std.num.parse_f64(arg(args,"--warmth","0"))?
+    if !(gamma >= 0.1 && gamma <= 5.0 && saturation >= 0.0 && saturation <= 3.0 && contrast >= 0.0 && contrast <= 3.0 && warmth >= -1.0 && warmth <= 1.0) { return error("Invalid correction range") }
+    let data = if ref || op == "atlas" { Vec.new<u8>() } else { load_image(input,n)? }
+    let height = read_height(arg(args,"--height-input",""),n)?
+    let rough = load_image(arg(args,"--roughness-input",""),n)?
+    let mask = load_image(arg(args,"--mask-input",""),n)?
+    if ref && filter != "none" { return error("Process a reference before sampling") }
+    if gamma != 1.0 || saturation != 1.0 || contrast != 1.0 || warmth != 0.0 {
+        if data.is_empty() { return error("Corrections require an input image") }
+        correct(mut data,gamma.to_f32(),saturation.to_f32(),contrast.to_f32(),warmth.to_f32())
+    }
+    let padding = std.num.parse_u64(arg(args,"--padding","4"))?
+    if padding > 128 { return error("Padding must be 0..128 pixels") }
+    std.sys.Fs.make_dir_all(out)?
+    std.sys.Fs.create_dir("$out/.writing")?
+    defer { std.sys.Fs.remove("$out/.writing") ?? () }
+    if std.sys.Fs.list(out)?.len() != 1 { return error("Output changed while preparing export") }
+    if op == "atlas" { return atlas(input,out,n,padding)? }
+    if filter != "none" {
+        if op == "seamless" {
+            std.sys.Fs.make_dir_all(out)?
+            tile_proof(out,data,n,"before")?
+        }
+        data = if filter == "distance" { distance(data,n) } else { filter_image(data,n,filter) }
+
+        if filter == "seamless" {
+            if !height.is_empty() { height = tile_heights(height,n) }
+            if !rough.is_empty() { rough = filter_image(rough,n,filter) }
+            if !mask.is_empty() { mask = filter_image(mask,n,filter) }
+        }
+    }
+    if args.contains("--padding") { pad_islands(mut data,n,padding) }
+    if flatten > 0.0 { flatten_light(mut data,n,flatten.to_f32()) }
+    if op == "seamless" { tile_proof(out,data,n,"after")? }
+    if op == "process" || (op == "seamless" && !args.contains("--material") && !args.contains("--recipe")) {
+        std.sys.Fs.make_dir_all(out)?
+        let report = analyze(data,n,n)
+        write_image(out,arg(args,"--format","png"),n,move data)?
+        record_inputs(out,args,filter)?
+        std.sys.Stdio.write_out(std.json.encode(report))?
+        return 0
+    }
+    let start = std.sys.Clock.now()
+    let cache = make_cache(r,arg(args,"--cache",""))?
+    if args.contains("--anatomy") {
+        let root = arg(args,"--anatomy","")
+        if r.generator != "skin" { return error("Anatomical masks require the skin generator") }
+        let found = false
+        for ch in face_names() {
+            if std.sys.Fs.exists("$root/$ch.png")? {
+                cache.anatomy.push(read_height("$root/$ch.png",n)?)
+                found = true
+            } else { cache.anatomy.push([]) }
+        }
+        if !found { return error("No supported anatomical zone in directory") }
+    }
+    if args.contains("--geometry") {
+        let root = arg(args,"--geometry","")
+        for ch in geo_names() { cache.geo.push(read_height("$root/$ch.png",n)?) }
+    }
+    for i in 0..count {
+        let target = if count == 1 { out.clone() } else { "$out/$i" }
+        r.seed = (seed+i).to_u32()
+        let begin = std.sys.Clock.now()
+        let pixels = raster(r,data,height,rough,mask,args.contains("--serial"),cache)
+        std.sys.Fs.make_dir_all(target)?
+        if op == "benchmark" { std.sys.write_text("$target/raster-ns.txt","${std.sys.Clock.now()-begin}")? }
+        export_maps(r,pixels,target,arg(args,"--normal","gl") == "dx",op == "preview" && !args.contains("--mesh"),arg(args,"--backend","cpu") == "metal",arg(args,"--target","all"))?
+        if args.contains("--pack") { std.sys.Fs.write_atomic("$target/packed.png",pack_data(pixels,n,spec))? }
+        if args.contains("--node") {
+            let id = index_of(r.graph,arg(args,"--node",""))
+            if id >= cache.buffers.len() { return error("Node preview requires an existing node and --cache within 256 MiB") }
+            let bytes = Vec.with_capacity<u8>(n*n*4)
+            for value in cache.buffers[id] { bytes.push(byte(value)); bytes.push(0); bytes.push(0); bytes.push(255) }
+            std.sys.Fs.write_atomic("$target/node.png",encode_channels(bytes,n,1))?
+        }
+        record_inputs(target,args,filter)?
+        std.sys.Fs.write_atomic("$target/recipe.json",std.json.encode(r))?
+        if args.contains("--mesh") { blender_preview(dir,target,args)? }
+        if count > 1 { std.sys.Stdio.eprintln("${i+1}/$count") }
+    }
+    let ms = (std.sys.Clock.now()-start)/1000000
+    std.sys.Stdio.write_out("{\"out\":${std.json.encode(out)},\"seed\":$seed,\"size\":${r.resolution},\"count\":$count,\"cache_hits\":${cache.hits},\"elapsed_ms\":$ms}\n")?
+    0
+}
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        run(std.os.args()) catch {
+            std.sys.Nonzero { .. } => error("Metal or Blender adapter failed"),
+            std.json.Bad { .. } => error("Invalid JSON recipe or field type"),
+            std.sys.IoError { .. } => error("Cannot read input or write output"),
+            std.Malformed { .. } => error("Invalid number or UTF-8"),
+            std.Overflow { .. } => error("Integer overflow"),
+            _ => error("Invalid image or codec limit"),
+        }
+    }
+}

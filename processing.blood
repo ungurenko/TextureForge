@@ -1,0 +1,202 @@
+namespace forge
+
+@derive(std.Json)
+pub struct Analysis {
+    width: u64
+    height: u64
+    mean_rgb: Vec<u64>
+    palette_rgb: Vec<Vec<u64>>
+    seam_mae: f64
+    interior_mae: f64
+    horizontal_variation: f64
+    vertical_variation: f64
+    shadow_clip: f64
+    highlight_clip: f64
+    suggested_preset: str
+    caution: str = "Color/gradient heuristic only; no physical material properties inferred."
+}
+pub fn delta(data: [u8],i: u64,j: u64) -> f64 {
+    let v: f64 = 0.0
+    for c in 0..3 {
+        v += std.f64.abs(data[i*4+c].to_f64()-data[j*4+c].to_f64())
+    }
+    v/765.0
+}
+pub fn analyze(data: [u8],w: u64,h: u64) -> Analysis {
+    let sx: f64 = 0.0
+    let sy: f64 = 0.0
+    let seam: f64 = 0.0
+    let sum = [0u64; 3]
+    let bins = [0u64; 128]
+    let lo: u64 = 0
+    let hi: u64 = 0
+    for y in 0..h {
+        for x in 0..w {
+            let i = y*w+x
+            if x > 0 { sx += delta(data,i,i-1) } else { seam += delta(data,i,i+w-1) }
+            if y > 0 { sy += delta(data,i,i-w) } else { seam += delta(data,i,i+(h-1)*w) }
+            let l = data[i*4].to_u64()+data[i*4+1].to_u64()+data[i*4+2].to_u64()
+            let bin = (l/24)*4
+            if l <= 6 { lo += 1 }
+            if l >= 759 { hi += 1 }
+            bins[bin+3] += 1
+            for c in 0..3 {
+                sum[c] += data[i*4+c].to_u64()
+                bins[bin+c] += data[i*4+c].to_u64()
+            }
+        }
+    }
+    let palette: Vec<Vec<u64>> = []
+    for _i in 0..5 {
+        let best: u64 = 0
+        for j in 0..32 { if bins[j*4+3] > bins[best+3] { best = j*4 } }
+        let count = bins[best+3]
+        if count == 0 { break }
+        palette.push([bins[best]/count,bins[best+1]/count,bins[best+2]/count])
+        bins[best+3] = 0
+    }
+    let n = w*h
+    let preset = if sum[1] > sum[0] && sum[1] > sum[2] { "moss" } else if sum[0] > sum[2]*2 { "saddle" } else if sx > sy*1.6 { "walnut" } else if sum[2] > sum[0] { "silver" } else { "arena_stone" }
+    Analysis { width:w,height:h,mean_rgb:[sum[0]/n,sum[1]/n,sum[2]/n],palette_rgb:move palette,seam_mae:seam/(w+h).to_f64(),interior_mae:(sx+sy)/std.num.max(1u64,2*n-w-h).to_f64(),horizontal_variation:sx/n.to_f64(),vertical_variation:sy/n.to_f64(),shadow_clip:lo.to_f64()/n.to_f64(),highlight_clip:hi.to_f64()/n.to_f64(),suggested_preset:preset }
+}
+pub fn load_image(path: str,n: u64) -> Vec<u8> needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    if path.is_empty() { return [] }
+    let src = image.decode(std.sys.Fs.read(path)?,image.Caps { max_pixels:67108864 })?
+    if src.w.to_u64() == n && src.h.to_u64() == n { return move src.pixels }
+    let resized = image.resample(src,n.to_u32(),n.to_u32(),.Lanczos)?
+    move resized.pixels
+}
+// Four offset copies with periodic crossfade; all supplied channels share UV weights.
+pub fn tile_index(data: [u8],x: u64,y: u64,n: u64,c: u64) -> f32 {
+    data[(y*n+x)*4+c].to_f32()/255.0
+}
+pub fn filter_image(data: [u8],n: u64,op: str) -> Vec<u8> needs { std.tasks.Tasks } {
+    let result = Vec.filled<u8>(n*n*4,0)
+    std.tasks.par_for_chunks_mut(mut result,n*4) { y,mut row =>
+        for x in 0..n {
+            let i = (y*n+x)*4
+            let luma = (data[i].to_f32()*0.2126+data[i+1].to_f32()*0.7152+data[i+2].to_f32()*0.0722)/255.0
+            for c in 0..4 {
+                let v = tile_index(data,x,y,n,c)
+                if op == "seamless" {
+                    let x2 = (x+n/2)%n
+                    let y2 = (y+n/2)%n
+                    let wx = edge_weight(x,n)
+                    let wy = edge_weight(y,n)
+                    let top = mix(v,tile_index(data,x2,y,n,c),wx)
+                    let bottom = mix(tile_index(data,x,y2,n,c),tile_index(data,x2,y2,n,c),wx)
+                    v = mix(top,bottom,wy)
+                } else if op == "stylize" && c < 3 {
+                    v = 0.48+(mix(luma,v,0.79)-0.48)*0.90
+                } else if op == "blur" || op == "erode" || op == "dilate" || op == "edges" || op == "horizontal" {
+                    let sum: f32 = 0.0
+                    let high: f32 = 0.0
+                    let low: f32 = 1.0
+                    for j in 0..9 {
+                        let t = tile_index(data,(x+n+j%3-1)%n,if op == "horizontal" { y } else { (y+n+j/3-1)%n },n,c)
+                        high = std.f32.max(high,t)
+                        low = std.f32.min(low,t)
+                        sum += t
+                    }
+                    v = match op { "erode" => low, "dilate" => high, "edges" => if c == 3 { v } else { high-low }, _ => sum/9.0 }
+                }
+                row[x*4+c] = byte(v)
+            }
+        }
+    }
+    result
+}
+
+pub fn correct(mut data: [u8],gamma: f32,saturation: f32,contrast: f32,warmth: f32) needs { std.tasks.Tasks } {
+    std.tasks.par_for_chunks_mut(mut data,4096) { _j,mut chunk =>
+        for p in 0..chunk.len()/4 {
+            let i = p*4
+            let luma = (chunk[i].to_f32()*0.2126+chunk[i+1].to_f32()*0.7152+chunk[i+2].to_f32()*0.0722)/255.0
+            for c in 0..3 {
+                let v = mix(luma,chunk[i+c].to_f32()/255.0,saturation)
+                let offset = if c == 0 { warmth } else if c == 2 { -warmth } else { 0.0 }
+                chunk[i+c] = byte(std.f32.pow(sat(0.5+(v-0.5)*contrast+offset*0.1),1.0/gamma))
+            }
+        }
+    }
+}
+
+// Approximate Euclidean distance to the nearest bright pixel using an 8-neighbor chamfer.
+pub fn distance(data: [u8],n: u64) -> Vec<u8> {
+    let v = Vec.filled<f32>(n*n,2.0*n.to_f32())
+    for i in 0..n*n {
+        if data[4*i] > 127 { v[i] = 0.0; continue }
+        let d = v[i]
+        if i%n > 0 { d = std.f32.min(d,1.0+v[i-1]) }
+        if i >= n {
+            d = std.f32.min(d,1.0+v[i-n])
+            if i%n > 0 { d = std.f32.min(d,1.414214+v[i-n-1]) }
+            if i%n+1 < n { d = std.f32.min(d,1.414214+v[i-n+1]) }
+        }
+        v[i] = d
+    }
+    let out = Vec.filled<u8>(n*n*4,255)
+    for j in 0..n*n {
+        let i = n*n-1-j
+        let d = v[i]
+        if i%n+1 < n { d = std.f32.min(d,1.0+v[i+1]) }
+        if i+n < n*n {
+            d = std.f32.min(d,1.0+v[i+n])
+            if i%n > 0 { d = std.f32.min(d,1.414214+v[i+n-1]) }
+            if i%n+1 < n { d = std.f32.min(d,1.414214+v[i+n+1]) }
+        }
+        v[i] = d
+        for c in 0..3 { out[i*4+c] = byte(d/n.to_f32()) }
+    }
+    out
+}
+
+// Periodic separable box estimate of large-scale light, evaluated in O(N²).
+// Adjust luma only, keep small veins and pixel alpha.
+pub fn flatten_light(mut data: [u8],n: u64,strength: f32) {
+    let radius = n/10
+    let width = (radius*2+1).to_f32()
+    let h = Vec.filled<f32>(n*n,0.0)
+    let avg: f64 = 0.0
+    for y in 0..n {
+        let start = y*n
+        let sum: f32 = 0.0
+        for j in 0..radius*2+1 { sum += luma8(data,start+(n+j-radius)%n) }
+        for x in 0..n {
+            h[start+x] = sum/width
+            avg += luma8(data,start+x).to_f64()
+            sum += luma8(data,start+(x+radius+1)%n)-luma8(data,start+(x+n-radius)%n)
+        }
+    }
+    let mean = (avg/(n*n).to_f64()).to_f32()
+    for x in 0..n {
+        let sum: f32 = 0.0
+        for j in 0..radius*2+1 { sum += h[((n+j-radius)%n)*n+x] }
+        for y in 0..n {
+            let i = (y*n+x)*4
+            let correction = (mean-sum/width)*strength
+            for c in 0..3 { data[i+c] = byte((data[i+c].to_f32()+correction)/255.0) }
+            sum += h[((y+radius+1)%n)*n+x]-h[((y+n-radius)%n)*n+x]
+        }
+    }
+}
+pub fn luma8(data: [u8],p: u64) -> f32 {
+    data[p*4].to_f32()*0.2126+data[p*4+1].to_f32()*0.7152+data[p*4+2].to_f32()*0.0722
+}
+
+pub fn edge_weight(pos: u64,n: u64) -> f32 {
+    1.0-smooth(0.0,0.19,(std.num.min(pos,n-1-pos).to_f32()+0.5)/n.to_f32())
+}
+pub fn tile_heights(data: [f32],n: u64) -> Vec<f32> needs { std.tasks.Tasks } {
+    let dst = Vec.filled<f32>(n*n,0.0)
+    std.tasks.par_for_chunks_mut(mut dst,n) { y,mut row =>
+        let y2 = (y+n/2)%n
+        let wy = edge_weight(y,n)
+        for x in 0..n {
+            let x2 = (x+n/2)%n
+            let wx = edge_weight(x,n)
+            row[x] = mix(mix(data[y*n+x],data[y*n+x2],wx),mix(data[y2*n+x],data[y2*n+x2],wx),wy)
+        }
+    }
+    dst
+}

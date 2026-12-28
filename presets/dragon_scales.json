@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Чешуя дракона",
+  "description": "Броневые щитки с бирюзовой сердцевиной",
+  "category": "fantasy",
+  "tags": [
+    "fantasy",
+    "scales",
+    "dragon_scales"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fantasy",
+  "pattern": "scales",
+  "seed": 73527,
+  "resolution": 512,
+  "color": "#1f3942",
+  "accent": "#54948c",
+  "roughness": 0.42,
+  "metallic": 0.23,
+  "scale": 9,
+  "depth": 0.78,
+  "wear": 0.23,
+  "micro": 0.39,
+  "glow": 0,
+  "shape": 0.83,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Руны глубин",
+  "description": "Знак течения на тёмной раковине",
+  "category": "fantasy",
+  "tags": [
+    "fantasy",
+    "runes",
+    "runes"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fantasy",
+  "pattern": "runes",
+  "seed": 76331,
+  "resolution": 512,
+  "color": "#193637",
+  "accent": "#65ddc9",
+  "roughness": 0.42,
+  "metallic": 0.08,
+  "scale": 3,
+  "depth": 0.58,
+  "wear": 0.19,
+  "micro": 0.22,
+  "glow": 0.66,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

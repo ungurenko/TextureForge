@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Кожа · веснушки",
+  "description": "Группы веснушек на переносице и скулах",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "face",
+    "skin_freckles"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "face",
+  "seed": 79135,
+  "resolution": 512,
+  "color": "#dda58a",
+  "accent": "#b96551",
+  "roughness": 0.58,
+  "metallic": 0,
+  "scale": 35,
+  "depth": 0.23,
+  "wear": 0.95,
+  "micro": 0.54,
+  "glow": 0,
+  "shape": 0.13,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

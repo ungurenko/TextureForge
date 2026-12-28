@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Кожа · возрастная",
+  "description": "Выраженные складки лба и вокруг век",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "face",
+    "skin_mature"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "face",
+  "seed": 79836,
+  "resolution": 512,
+  "color": "#bd8c70",
+  "accent": "#a1574e",
+  "roughness": 0.65,
+  "metallic": 0,
+  "scale": 24,
+  "depth": 0.38,
+  "wear": 0.31,
+  "micro": 0.73,
+  "glow": 0,
+  "shape": 0.86,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

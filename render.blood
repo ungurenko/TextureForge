@@ -1,0 +1,114 @@
+namespace forge
+
+pub fn byte(x: f32) -> u8 { (sat(x)*255.0+0.5).to_u8() }
+pub fn read_rgb(data: [u8],i: u64) -> RGB {
+    rgb(linear(data[i].to_f32()/255.0),linear(data[i+1].to_f32()/255.0),linear(data[i+2].to_f32()/255.0))
+}
+pub fn raster(r: Recipe,input: [u8],height: [f32],rough: [u8],mask: [u8],serial: bool,cache: Cache = Cache {}) -> Vec<Surface> needs { std.tasks.Tasks } {
+    let n = r.resolution
+    let base = color(r.color)
+    let accent = color(r.accent)
+    let paints: Vec<RGB> = []
+    for l in r.layers { paints.push(color(l.color)) }
+    let pixels = Vec.filled<Surface>(n*n,Surface { col:base,h:0.5,m:0.0,rough:0.5 })
+    let step = if serial { n*n } else { n }
+    std.tasks.par_for_chunks_mut(mut pixels,step) { y,mut row =>
+        for x in 0..row.len() {
+            let i = y*step+x
+            let u = ((i%n).to_f32()+0.5)/n.to_f32()
+            let v = ((i/n).to_f32()+0.5)/n.to_f32()
+            let c = if input.is_empty() { base } else { read_rgb(input,4*i) }
+            let control = if mask.is_empty() { 1.0 } else { mask[i*4].to_f32()/255.0 }
+            let p = surface(r,u,v,c,accent,paints,control,cache,i)
+            if !height.is_empty() { p.h = sat(height[i]+(p.h-0.5)) }
+            if !rough.is_empty() { p.rough = std.f32.clamp(rough[4*i].to_f32()/255.0+p.rough-r.roughness,0.045,1.0) }
+            if !input.is_empty() { p.alpha *= input[4*i+3].to_f32()/255.0 }
+            row[x] = p
+        }
+    }
+    pixels
+}
+pub fn encode_rgb(c: RGB) -> RGB { rgb(srgb(c.r),srgb(c.g),srgb(c.b)) }
+pub fn put(mut b: [u8],i: u64,c: RGB,a: f32) {
+    b[i] = byte(c.r)
+    b[i+1] = byte(c.g)
+    b[i+2] = byte(c.b)
+    b[i+3] = byte(a)
+}
+pub fn normal(dx: f32,dy: f32) -> RGB {
+    let inv = 1.0/std.f32.sqrt(1.0+dx*dx+dy*dy)
+    rgb(-dx*inv,dy*inv,inv)
+}
+pub fn maps() -> Vec<str> {
+    ["basecolor","normal","roughness","metallic","height","ao","emission","opacity","metallic_smoothness","smoothness","cavity","curvature","mask","thickness","subsurface","anisotropy","preview"]
+}
+pub fn render_map(r: Recipe,pixels: [Surface],mode: u64,dx: bool) -> image.Image needs { std.tasks.Tasks } {
+    let n = r.resolution
+    let data = Vec.filled<u8>(n*n*4,255)
+    std.tasks.par_for_chunks_mut(mut data,n*4) { y,mut row =>
+        for x in 0..n {
+            let i = y*n+x
+            let p = pixels[i]
+            let c = gray(0.0)
+            let alpha: f32 = 1.0
+            if mode == 1 || mode == 5 || mode == 10 || mode == 11 || mode == 16 {
+                let left = pixels[y*n+(x+n-1)%n].h
+                let right = pixels[y*n+(x+1)%n].h
+                let up = pixels[((y+n-1)%n)*n+x].h
+                let down = pixels[((y+1)%n)*n+x].h
+                let strength = n.to_f32()*0.008/r.tile_size
+                let norm = normal((right-left)*strength,(down-up)*strength)
+                let curve = (4.0*p.h-left-right-up-down)*strength
+                let ao = sat(1.0+curve*0.43)
+                if mode == 1 { c = rgb(0.5+norm.r*0.5,0.5+norm.g*(if dx { -0.5 } else { 0.5 }),0.5+norm.b*0.5) }
+                if mode == 5 { c = gray(ao) }
+                if mode == 10 { c = gray(sat(-curve)) }
+                if mode == 11 { c = gray(0.5+curve*0.5) }
+                if mode == 16 {
+                    let light = sat(0.76*norm.b-0.39*norm.r+0.48*norm.g)
+                    let spec = std.f32.pow(sat(0.947*norm.b-0.20*norm.r+0.25*norm.g),2.0+30.0*(1.0-p.rough))
+                    let lit = mul(p.col,ao*(0.32+0.78*light+spec*p.m*0.38))
+                    c = encode_rgb(rgb(lit.r+p.light.r,lit.g+p.light.g,lit.b+p.light.b))
+                    alpha = p.alpha
+                }
+            } else {
+                c = match mode {
+                    0 => encode_rgb(p.col),
+                    2 => gray(p.rough),
+                    3 | 8 => gray(p.m),
+                    4 => gray(p.h),
+                    6 => encode_rgb(p.light),
+                    7 => gray(p.alpha),
+                    9 => gray(1.0-p.rough),
+                    12 => gray(p.mask),
+                    13 => gray(0.5+0.25*p.h-0.23*p.mask),
+                    14 => gray(if r.generator == "skin" { 0.21+0.45*p.mask } else { 0.0 }),
+                    15 => gray(if r.generator == "fabric" || r.generator == "hair" { 0.72 } else if r.generator == "metal" { r.micro*0.6 } else { 0.0 }),
+                    _ => gray(0.0),
+                }
+                if mode == 0 { alpha = p.alpha }
+                if mode == 8 { alpha = 1.0-p.rough }
+            }
+            put(mut row,4*x,c,alpha)
+        }
+    }
+    image.Image { w:n.to_u32(),h:n.to_u32(),pixels:move data }
+}
+pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,gpu: bool,target: str = "all") needs { std.tasks.Tasks,std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock } fails { std.sys.Nonzero,image.Error,std.sys.IoError } {
+    let names = maps()
+    for i in 0..names.len() {
+        let name = names[i]
+        if target == "unity" && i > 8 && i != 16 { continue }
+        if target == "blender" && (i == 8 || i == 9) { continue }
+        if fast && i != 0 && i != 1 && i != 2 && i != 3 && i != 6 && i != 16 { continue }
+        {
+            if i == 4 { std.sys.Fs.write_atomic("$out/$name.png",encode_height(pixels,r.resolution))?; continue }
+            let start = std.sys.Clock.now()
+            let img = if gpu && i == 1 { gpu_normals(out,pixels,r.resolution,dx,r.tile_size)? } else { render_map(r,pixels,i,dx) }
+            if i == 1 { std.sys.Fs.write_atomic("$out/normal-ns.txt","${std.sys.Clock.now()-start}")? }
+            if i == 0 && !fast { std.sys.Fs.write_atomic("$out/quality.json",std.json.encode(quality(r,pixels,img.pixels,dx)))? }
+            let channels: u64 = match i { 0 | 8 | 16 => 4, 1 | 6 => 3, _ => 1 }
+            std.sys.Fs.write_atomic("$out/$name.png",encode_channels(img.pixels,r.resolution,channels))?
+        }
+    }
+}

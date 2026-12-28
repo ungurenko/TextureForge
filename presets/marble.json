@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Облачный мрамор",
+  "description": "Тонкие серо-синие прожилки",
+  "category": "stone",
+  "tags": [
+    "stone",
+    "marble",
+    "marble"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "stone",
+  "pattern": "marble",
+  "seed": 63713,
+  "resolution": 512,
+  "color": "#d7d2c8",
+  "accent": "#737985",
+  "roughness": 0.32,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.12,
+  "wear": 0.05,
+  "micro": 0.16,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Полированное серебро",
+  "description": "Тонкая поперечная шлифовка парадного доспеха",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "brushed",
+    "silver"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "brushed",
+  "seed": 48992,
+  "resolution": 512,
+  "color": "#d5dae0",
+  "accent": "#9b9587",
+  "roughness": 0.25,
+  "metallic": 0.98,
+  "scale": 13,
+  "depth": 0.12,
+  "wear": 0.06,
+  "micro": 0.25,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

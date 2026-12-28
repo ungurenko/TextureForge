@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Вороное перо",
+  "description": "Карта прядей с осветлением кончиков",
+  "category": "hair",
+  "tags": [
+    "hair",
+    "hair",
+    "raven"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "hair",
+  "pattern": "hair",
+  "seed": 84743,
+  "resolution": 512,
+  "color": "#171722",
+  "accent": "#59444a",
+  "roughness": 0.55,
+  "metallic": 0,
+  "scale": 45,
+  "depth": 0.32,
+  "wear": 0.03,
+  "micro": 0.51,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

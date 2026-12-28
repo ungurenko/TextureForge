@@ -1,0 +1,62 @@
+namespace forge
+
+pub fn oval(x: f32,y: f32,w: f32,h: f32) -> f32 { 1.0-smooth(0.1,1.0,sq(x/w)+sq(y/h)) }
+pub fn portrait(r: Recipe,u: f32,v: f32,a: f32,b: f32,base: RGB,accent: RGB,mut p: Surface,zones: Vec<Vec<f32>>,pixel: u64) {
+    let x = u-0.5
+    let y = v-0.5
+    let k = r.scale
+    let s = r.seed
+    if r.generator == "eye" {
+        let radius = length(x,y)*2.0
+        let theta = std.f32.atan2(y,x)/std.f32.TAU
+        let ray = fb(theta,radius*0.05,k,s)
+        let fine = field(theta,radius*0.014,k*4,s+11)
+        let iris = 1.0-smooth(0.685,0.706,radius)
+        let edge = smooth(0.573,0.686,radius)
+        let pupil = 1.0-smooth(0.14+0.08*r.shape,0.156+0.08*r.shape,length(x*(if r.pattern == "slit" { 5.2 } else { 2.0 }),y*(if r.pattern == "slit" { 0.8+r.shape*2.0 } else { 2.0 })))
+        let band = smooth(0.64,0.2,radius+0.12*ray+0.055*fine)
+        let vein = smooth(0.74,0.97,radius)*(1.0-smooth(0.0,0.045,abs(ray+0.3*b)))
+        let stroma = mul(tint(base,accent,band),sat(0.73+0.59*ray+0.22*fine-0.62*edge))
+        let white = tint(rgb(0.79,0.74,0.69),rgb(0.62,0.22,0.22),0.38*vein)
+        p.col = tint(tint(white,stroma,iris),gray(0.003),pupil)
+        p.h = 0.5+iris*(1.0-pupil)*(0.18*ray+0.04*fine)
+        p.mask = iris*(1.0-pupil)*(1.0-edge)
+        p.rough = r.roughness+0.04*ray
+        return
+    }
+    if r.generator == "hair" {
+        let lock = u+0.018*wave(v+a*0.1)+0.014*a
+        let strand = noise.periodic_perlin2(lock*k.to_f32()*5.0,v*2.0,k*5,2,s)
+        p.alpha = smooth(-0.41,0.15,strand+0.15*b-0.35*v)*smooth(1.0,0.75,v)
+        p.col = mul(tint(base,accent,sat(v+0.23*strand)),1.0+0.29*strand)
+        p.h += 0.1*strand
+        p.mask = 0.5+0.5*wave(v+0.1*a)
+        return
+    }
+    let cheek = anatomy_weight(zones,0,pixel,oval(abs(x)-0.207,y-0.045,0.18,0.17))
+    let nose = anatomy_weight(zones,1,pixel,oval(x,y-0.01,0.083,0.17))
+    let forehead = anatomy_weight(zones,2,pixel,oval(x,y+0.28,0.28,0.16))
+    let eyelid = anatomy_weight(zones,3,pixel,oval(abs(x)-0.17,y+0.095,0.128,0.07))
+    let chin = anatomy_weight(zones,4,pixel,oval(x,y-0.33,0.20,0.11))
+    let under = anatomy_weight(zones,5,pixel,oval(abs(x)-0.175,y+0.051,0.12,0.047))
+    let ear = anatomy_weight(zones,6,pixel,oval(abs(x)-0.448,y,0.05,0.17))
+    let neck = anatomy_weight(zones,7,pixel,smooth(0.38,0.48,y))
+    let mouth = anatomy_weight(zones,8,pixel,0.0)
+    let tissue = sat(0.2+0.45*cheek+0.49*nose+0.19*chin+0.11*a+0.55*ear+0.12*under+0.54*mouth)
+    let pore = 1.0-smooth(0.0,0.21,cell(u,v,k*3,s).f1)
+    let freckle = (1.0-smooth(0.024,0.101,cell(u,v,k*2,s+531).f1))*smooth(-0.1,0.25,b)
+    let age = smooth(0.73,1.0,wave(v*43.0+1.6*a+0.13*b))*(forehead+eyelid)*r.shape*smooth(-0.3,0.17,b+0.19)
+    let lip = r.pattern == "lips"
+    let relief = if lip { 0.16*field(u,v*0.12,k*2,s) } else { -0.13*pore*(0.54+tissue-0.42*eyelid)-0.07*age }
+    p.h = 0.5+relief*r.micro+0.047*a+0.018*b
+    p.col = mul(tint(base,accent,if lip { sat(0.43+a) } else { tissue*0.54 }),1.0+0.115*a+0.038*b-0.37*freckle*r.wear*(cheek+nose)-0.075*age)
+    p.rough += 0.035*cheek-0.115*nose-0.055*forehead-0.04*eyelid+0.052*pore*r.micro
+    if !lip {
+        let capillary = smooth(0.025,0.004,abs(b+0.36*field(u,v,8,s+97)))*sat(ear+0.43*cheek+0.21*nose)
+        let mole = smooth(0.036,0.011,cell(u,v,8,s+107).f1)*smooth(0.13,0.42,a)
+        p.col = mul(tint(p.col,accent,0.16*capillary),1.0-0.08*under-0.22*mole)
+        p.rough += 0.055*neck+0.03*under-0.07*mouth
+        p.h += 0.012*mole-0.025*r.shape*under*smooth(0.71,0.99,wave(v*56.0+1.6*a))
+    }
+    p.mask = tissue
+}

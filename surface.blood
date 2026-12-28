@@ -1,0 +1,118 @@
+namespace forge
+
+@derive(Copy)
+pub struct Surface {
+    col: RGB
+    h: f32
+    rough: f32
+    m: f32
+    mask: f32 = 0.0
+    alpha: f32 = 1.0
+    light: RGB = RGB { r:0.0,g:0.0,b:0.0 }
+}
+pub fn surface(r: Recipe,u0: f32,v0: f32,base: RGB,accent: RGB,paints: Vec<RGB>,control: f32,cache: Cache = Cache {},pixel: u64 = 0) -> Surface {
+    let uv = orient(u0,v0,r.rotation)
+    let u = uv.x
+    let v = uv.y
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f
+    let y = v*f
+    let a = fb(u,v,3,s)
+    let b = field(u,v,k*2,s+141)
+    let micro = field(u,v,k*9,s+232)*r.micro*sat(r.resolution.to_f32()/(f*18.0))
+    let p = Surface { col:mul(base,1.0+0.19*a+0.04*b),h:0.5+0.03*a+0.025*micro,rough:r.roughness+0.08*a+0.07*micro,m:r.metallic }
+    let t = r.pattern
+    match r.generator {
+        "source" => {
+            let luma = base.r*0.2126+base.g*0.7152+base.b*0.0722
+            p.col = base
+            p.h = 0.5+0.14*(luma-0.25)+0.012*micro
+            p.rough = r.roughness-0.20*(luma-0.25)+0.03*micro
+            p.mask = smooth(0.12,0.44,luma)
+        },
+        "metal" => {
+            let streak = noise.periodic_perlin2(u*5.0,v*f*14.0,5,k*14,s+137)
+            let hammer = if t == "hammered" { cell(u,v,k,s).f1-0.4 } else { 0.0 }
+            let mark = if t == "filigree" || t == "runes" { ornament(x+0.035*a,y+0.027*b)*(0.94+0.06*wave(u+v)) } else if t == "plate" { 1.0-smooth(0.46,0.50,std.f32.max(abs(frac(x)-0.5),abs(frac(y)-0.5))) } else { 0.0 }
+            let patina = smooth(0.31,0.62,a+0.19*b+0.55*r.wear)*r.wear
+            p.col = tint(mul(p.col,1.0+streak*0.17*r.micro+0.3*hammer),accent,sat(patina+mark))
+            p.h += 0.17*hammer+0.025*streak*r.micro-0.12*mark-0.06*patina
+            p.rough += 0.085*streak*r.micro+0.35*patina-0.06*mark
+            p.m *= 1.0-patina
+            p.mask = mark
+        },
+        "leather" => {
+            let c = cell(u+0.017*a,v+0.013*b,k,s)
+            let pore = 1.0-smooth(0.0,0.12,cell(u,v,k*4,s+1).f1)
+            let crease = (1.0-smooth(0.0,0.18,c.edge))*sat(0.4+a+r.wear)
+            let emboss = if t == "embossed" { ornament(x,y) } else if t == "sewn" { smooth(0.90,0.97,wave(3.0*u))*smooth(-0.5,0.0,wave(y)) } else { 0.0 }
+            p.h += 0.08*b-0.14*crease-0.08*pore+0.21*emboss
+            p.col = tint(mul(p.col,1.0-0.32*crease-0.14*pore),accent,sat(emboss+0.3*r.wear*sq(b)))
+            p.rough += 0.12*crease-0.09*emboss
+            p.mask = emboss
+        },
+        "fabric" => {
+            let tx = wave(x+0.045*a)
+            let ty = wave(y+0.032*b)
+            let weave = if t == "twill" { wave(x+y+0.1*a) } else { tx*ty }
+            let thread = 0.5+0.25*tx+0.25*ty
+            let embroidery = if t == "brocade" { ornament(4.0*u,4.0*v) } else if t == "stripe" { smooth(0.82,0.92,wave(6.0*u)) } else { 0.0 }
+            p.col = tint(mul(p.col,1.0+0.12*weave+0.19*(thread-0.5)),accent,embroidery)
+            p.h += 0.064*weave+0.075*thread+0.15*embroidery
+            p.rough += 0.05*weave-0.1*embroidery
+            if t == "gauze" { p.alpha = 0.3+0.66*thread }
+            p.mask = embroidery
+        },
+        "stone" | "nature" => {
+            let c = cell(u+0.03*a,v+0.02*b,k,s)
+            let crack = 1.0-smooth(0.008,0.115,c.edge+0.02*micro)
+            let vein = 1.0-smooth(0.01,0.095,abs(a+0.17*b+0.035*micro))
+            let grit = noise.cell_hash01(c.cell_id,s)
+            let m = match t {
+                "marble" | "ice" => vein*0.87,
+                "granite" => smooth(0.22,0.72,grit)*0.46,
+                "sand" | "strata" => 0.5+0.46*wave(y+1.2*a+0.18*b),
+                "moss" | "soil" | "snow" => smooth(-0.34,0.49,a+0.5*b+0.27*micro),
+                "lava" => crack*sat(0.72+a+0.24*b),
+                _ => sat(0.26*grit+0.74*crack),
+            }
+            p.col = tint(mul(p.col,1.0+0.23*b+0.13*micro),accent,m)
+            p.h += 0.18*a+0.09*b+0.05*micro
+            if t == "blocks" || t == "basalt" || t == "lava" || t == "gravel" { p.h += 0.09*grit-0.32*crack+0.11*sat(c.edge) }
+            else { p.h += 0.065*m }
+            p.mask = m
+            p.rough += 0.10*b-0.13*m
+        },
+        "wood" => {
+            let grain = if t == "rings" { length(wave(u)*0.33,wave(v)*0.33)*f } else { x }
+            let fibre = wave(grain+1.3*a+0.13*b+0.04*micro)
+            let groove = if t == "planks" { smooth(0.97,1.0,wave(u*4.0)) } else { 0.0 }
+            p.mask = sat(0.33+0.24*fibre+0.4*a+0.1*b)
+            p.col = mul(tint(p.col,accent,p.mask),1.0-0.55*groove)
+            p.h += 0.065*fibre+0.15*a-0.22*groove
+            if t == "bark" { p.h += 0.15*fibre+0.09*b }
+        },
+        "fantasy" => {
+            let scale = scutes(u,v,k,s,r.shape,a,b)
+            let m = if t == "runes" { ornament(x,y) } else if t == "crystal" { cell(u,v,k,s).edge } else if t == "bone" { smooth(-0.25,0.58,a+0.18*b) } else { scale }
+            p.mask = sat(m)
+            p.h += 0.46*(m-0.5)+0.03*b
+            p.col = tint(mul(p.col,0.76+0.31*sat(m)),accent,sat(sq(m)+r.wear*0.22*b))
+            p.rough += 0.1-0.21*m
+        },
+        "skin" | "eye" | "hair" => portrait(r,u,v,a,b,base,accent,mut p,cache.anatomy,pixel),
+        _ => {
+            let m = pattern(t,u,v,k,s,r.shape)
+            p.col = tint(base,accent,m)
+            p.mask = m
+            p.h = 0.15+0.70*m
+        },
+    }
+    p.light = mul(accent,p.mask*r.glow)
+    if !r.layers.is_empty() { layer_stack(r,u,v,mut p,paints,control,cache,pixel) }
+    p.rough = std.f32.clamp(p.rough,0.045,1.0)
+    p.h = sat(0.5+(p.h-0.5)*r.depth)
+    p
+}

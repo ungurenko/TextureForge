@@ -1,0 +1,30 @@
+namespace forge
+
+pub fn choices(generator: str) -> Vec<str> {
+    let list = match generator {
+        "metal" => "brushed hammered filigree runes plate plain",
+        "leather" => "plain embossed sewn",
+        "fabric" => "weave twill brocade stripe gauze plain",
+        "skin" => "face lips plain",
+        "eye" => "round slit plain",
+        "stone" => "blocks basalt granite marble strata plain",
+        "wood" => "grain planks bark rings plain",
+        "nature" => "sand moss soil ice lava gravel snow plain",
+        "fantasy" => "scales runes crystal bone plain",
+        "hair" => "hair plain",
+        "source" => "mineral plain",
+        "noise" => "value perlin simplex opensimplex volume3 worley voronoi cellular fbm ridged turbulence warp curl white blue wave gabor",
+        "pattern" => "tile brick plate planks chain mesh stitches weave cracks honeycomb radial ornament parquet scales stone pavers mosaic chips crystal organic fibres strata seam embroidery scratches runes",
+        _ => "",
+    }
+    list.split(" ")
+}
+pub fn registry() -> str {
+    let body = "{"
+    for g in "metal leather fabric skin eye stone wood nature fantasy hair source noise pattern".split(" ") {
+        if body.len() > 1 { body.push(",") }
+        body.push("${std.json.encode(g)}:${std.json.encode(choices(g))}")
+    }
+    body.push("}")
+    body
+}

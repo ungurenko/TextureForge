@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Чёрная перевязь",
+  "description": "Кожа ремней со светлой строчкой",
+  "category": "leather",
+  "tags": [
+    "leather",
+    "sewn",
+    "black_leather"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leather",
+  "pattern": "sewn",
+  "seed": 56002,
+  "resolution": 512,
+  "color": "#302c31",
+  "accent": "#90725a",
+  "roughness": 0.58,
+  "metallic": 0,
+  "scale": 22,
+  "depth": 0.35,
+  "wear": 0.26,
+  "micro": 0.4,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

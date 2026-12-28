@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": "Железо дозора",
+  "description": "Мелкие грани ручной ковки и окалина",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "hammered",
+    "iron"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "hammered",
+  "seed": 52497,
+  "resolution": 512,
+  "color": "#73767c",
+  "accent": "#84452e",
+  "roughness": 0.54,
+  "metallic": 0.91,
+  "scale": 27,
+  "depth": 0.64,
+  "wear": 0.46,
+  "micro": 0.38,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "cut",
+      "type": "scratches",
+      "color": "#bec3cf",
+      "opacity": 0.31,
+      "enabled": true,
+      "seed": 131,
+      "blend": "normal",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

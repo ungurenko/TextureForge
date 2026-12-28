@@ -1,0 +1,47 @@
+namespace forge
+
+test "smooth curves and transforms preserve interpolation endpoints" {
+    assert smoother(0.0) == 0.0 && smoother(1.0) == 1.0
+    assert catmull_rom(0.0,0.2,0.7,1.0,0.0) == 0.2
+    assert abs(gain(0.5,0.72)-0.5) < 0.00001
+    assert rotate(1.0,0.0,std.f32.PI*0.5).y > 0.999
+    assert sd_box(0.0,0.0,1.0,1.0,0.2) < 0.0
+}
+test "seamless domain across positive and negative offsets" {
+    for k in 1..16 {
+        let f = k.to_i32()
+        assert abs(fb(0.234,0.452,f,239)-fb(1.234,-0.548,f,239)) < 0.00005
+        assert abs(scutes(0.26,0.93,f,42,0.7,0.1,0.3)-scutes(1.26,1.93,f,42,0.7,0.1,0.3)) < 0.00005
+    }
+}
+test "seed and masked layer independence" {
+    let r = Recipe { version:1,name:"check",generator:"metal",scale:5 }
+    let base = color(r.color)
+    let accent = color(r.accent)
+    let a = surface(r,0.22,0.37,base,accent,[],1.0)
+    r.layers.push(Layer { id:"rust",type:"color",seed:110 })
+    let masked = surface(r,0.22,0.37,base,accent,[gray(1.0)],0.0)
+    assert a.col.r == masked.col.r
+    assert surface(r,0.22,0.37,base,accent,[gray(1.0)],1.0).col.r == 1.0
+    r.layers[0].enabled = false
+    assert surface(r,0.22,0.37,base,accent,[gray(1.0)],1.0).h == a.h
+}
+test "cycles, bounds and invalid layers are rejected" {
+    let r = Recipe { version:1,name:"test",generator:"wood" }
+    assert validate(r).is_empty()
+    r.graph.push(Node { id:"a",op:"invert",a:"a" })
+    assert !validate(r).is_empty()
+    r.graph.clear()
+    r.resolution = 8193
+    assert !validate(r).is_empty()
+    r.resolution = 256
+    r.layers.push(Layer { id:"a",type:"not-allowed" })
+    assert !validate(r).is_empty()
+}
+test "normal orientation and blend limits" {
+    let n = normal(0.1,0.4)
+    assert n.r < 0.0 && n.g > 0.0
+    assert abs(sq(n.r)+sq(n.g)+sq(n.b)-1.0) < 0.00001
+    assert blend(0.5,0.2,"multiply") == 0.1
+    assert blend(0.5,0.7,"add") == 1.0
+}

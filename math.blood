@@ -1,0 +1,66 @@
+namespace forge
+
+@derive(Copy)
+pub struct RGB { r: f32, g: f32, b: f32 }
+pub fn rgb(r: f32,g: f32,b: f32) -> RGB { RGB { r, g, b } }
+pub fn gray(x: f32) -> RGB { rgb(x,x,x) }
+pub fn sat(x: f32) -> f32 { std.f32.clamp(x,0.0,1.0) }
+pub fn abs(x: f32) -> f32 { std.f32.abs(x) }
+pub fn sq(x: f32) -> f32 { x*x }
+pub fn frac(x: f32) -> f32 { x - std.f32.floor(x) }
+pub fn wave(x: f32) -> f32 { std.f32.sin(std.f32.TAU*x) }
+pub fn length(x: f32,y: f32) -> f32 { std.f32.sqrt(x*x+y*y) }
+pub fn smooth(a: f32,b: f32,x: f32) -> f32 {
+    let t = sat((x-a)/(b-a))
+    t*t*(3.0-2.0*t)
+}
+pub fn mix(x: f32,y: f32,t: f32) -> f32 { x+(y-x)*t }
+pub fn tint(x: RGB,y: RGB,t: f32) -> RGB { rgb(mix(x.r,y.r,t),mix(x.g,y.g,t),mix(x.b,y.b,t)) }
+pub fn mul(c: RGB,t: f32) -> RGB { rgb(c.r*t,c.g*t,c.b*t) }
+pub fn linear(x: f32) -> f32 {
+    if x <= 0.04045 { x/12.92 } else { std.f32.pow((x+0.055)/1.055,2.4) }
+}
+pub fn srgb(x: f32) -> f32 {
+    if x <= 0.0031308 { x*12.92 } else { 1.055*std.f32.pow(x,1.0/2.4)-0.055 }
+}
+pub fn channel(s: str,i: u64) -> f32 { linear((hex_digit(s.byte(i))*16+hex_digit(s.byte(i+1))).to_f32()/255.0) }
+pub fn color(s: str) -> RGB { rgb(channel(s,1),channel(s,3),channel(s,5)) }
+pub fn field(u: f32,v: f32,n: i32,s: u32) -> f32 {
+    noise.periodic_perlin2(u*n.to_f32(),v*n.to_f32(),n,n,s)
+}
+pub fn fb(u: f32,v: f32,n: i32,s: u32) -> f32 {
+    noise.periodic_fbm2(u*n.to_f32(),v*n.to_f32(),n,n,4,0.53,s)
+}
+pub fn cell(u: f32,v: f32,n: i32,s: u32) -> noise.WorleyHit {
+    noise.periodic_worley2(u*n.to_f32(),v*n.to_f32(),n,n,0.86,s)
+}
+
+pub fn remap(a: f32,b: f32,c: f32,d: f32,x: f32) -> f32 { mix(c,d,(x-a)/(b-a)) }
+pub fn smoother(t: f32) -> f32 { t*t*t*(t*(t*6.0-15.0)+10.0) }
+pub fn bias(x: f32,b: f32) -> f32 {
+    let v = std.f32.clamp(b,0.001,0.999)
+    x/((1.0/v-2.0)*(1.0-x)+1.0)
+}
+pub fn gain(x: f32,g: f32) -> f32 { if x < 0.5 { bias(2.0*x,1.0-g)*0.5 } else { 1.0-0.5*bias(2.0-2.0*x,1.0-g) } }
+pub fn catmull_rom(a: f32,b: f32,c: f32,d: f32,t: f32) -> f32 {
+    b+0.5*t*(c-a+t*(2.0*a-5.0*b+4.0*c-d+t*(3.0*(b-c)+d-a)))
+}
+@derive(Copy)
+pub struct UV { x: f32,y: f32 }
+@derive(Copy)
+pub struct Affine { a: f32,b: f32,c: f32,d: f32,tx: f32,ty: f32 }
+pub fn transform(m: Affine,x: f32,y: f32) -> UV { UV { x:m.a*x+m.b*y+m.tx,y:m.c*x+m.d*y+m.ty } }
+pub fn rotate(x: f32,y: f32,radians: f32) -> UV {
+    let a = std.f32.cos(radians)
+    let b = std.f32.sin(radians)
+    transform(Affine { a,b:-b,c:b,d:a,tx:0.0,ty:0.0 },x,y)
+}
+pub fn spherical(u: f32,v: f32) -> RGB {
+    let phi = std.f32.PI*v
+    rgb(wave(u+0.25)*std.f32.sin(phi),std.f32.cos(phi),wave(u)*std.f32.sin(phi))
+}
+pub fn sd_box(x: f32,y: f32,w: f32,h: f32,radius: f32) -> f32 {
+    let a = abs(x)-w+radius
+    let b = abs(y)-h+radius
+    length(std.f32.max(a,0.0),std.f32.max(b,0.0))+std.f32.min(std.f32.max(a,b),0.0)-radius
+}

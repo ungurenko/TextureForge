@@ -1,0 +1,15 @@
+namespace forge
+
+pub fn tile_proof(out: str,data: [u8],n: u64,name: str) needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    let edge = std.num.min(n,256u64)
+    let side = edge*5
+    let img = image.Image { w:n.to_u32(),h:n.to_u32(),pixels:Vec.with_capacity<u8>(data.len()) }
+    img.pixels.push_bytes(data)
+    let small = image.resample(img,edge.to_u32(),edge.to_u32(),.Lanczos)?
+    let sheet = Vec.with_capacity<u8>(side*side*4)
+    for y in 0..side {
+        let start = (y%edge)*edge*4
+        for _col in 0..5 { sheet.push_bytes(small.pixels[start..start+edge*4]) }
+    }
+    std.sys.Fs.write_atomic("$out/$name-5x5.png",encode_channels(sheet,side,4))?
+}

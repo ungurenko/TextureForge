@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Солнечная вуаль",
+  "description": "Полупрозрачная сетка для второго слоя",
+  "category": "fabric",
+  "tags": [
+    "fabric",
+    "gauze",
+    "veil"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fabric",
+  "pattern": "gauze",
+  "seed": 62311,
+  "resolution": 512,
+  "color": "#b4cede",
+  "accent": "#dddddd",
+  "roughness": 0.48,
+  "metallic": 0,
+  "scale": 29,
+  "depth": 0.13,
+  "wear": 0,
+  "micro": 0.17,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

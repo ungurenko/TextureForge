@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Ледяное сияние",
+  "description": "Мягкое свечение ледяного глаза",
+  "category": "eye",
+  "tags": [
+    "eye",
+    "round",
+    "eye_frost"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "eye",
+  "pattern": "round",
+  "seed": 83341,
+  "resolution": 512,
+  "color": "#416795",
+  "accent": "#8becff",
+  "roughness": 0.36,
+  "metallic": 0,
+  "scale": 52,
+  "depth": 0.14,
+  "wear": 0,
+  "micro": 0.15,
+  "glow": 0.29,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

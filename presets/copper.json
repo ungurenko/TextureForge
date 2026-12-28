@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Медная кровля",
+  "description": "Медные пластины с тёмными стыками",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "plate",
+    "copper"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "plate",
+  "seed": 53198,
+  "resolution": 512,
+  "color": "#a7654a",
+  "accent": "#cd875d",
+  "roughness": 0.43,
+  "metallic": 0.86,
+  "scale": 6,
+  "depth": 0.32,
+  "wear": 0.63,
+  "micro": 0.35,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

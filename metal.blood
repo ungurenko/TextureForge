@@ -1,0 +1,20 @@
+namespace forge
+
+pub fn gpu_normals(out: str,pixels: [Surface],n: u64,dx: bool,tile: f32) -> image.Image needs { std.sys.Process,std.sys.Env,std.sys.Fs } fails { std.sys.IoError,std.sys.Nonzero,image.Error } {
+    let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
+    let heights = std.bytes.Bytes.with_capacity(n*n*4)
+    for p in pixels { heights.push_u32_le(p.h.to_bits()) }
+    let input = "$out/.height-f32"
+    let output = "$out/.normal-rgba"
+    std.sys.Fs.write(input,std.bytes.Bytes.into_vec(move heights))?
+    defer { std.sys.Fs.remove(input) ?? () }
+    let cmd = std.sys.command("$dir/bin/tf-metal")
+    cmd.args = [input.clone(),output.clone(),"$n",if dx { "dx" } else { "gl" },"$tile"]
+    cmd.timeout_ns = 60000000000
+    let response = std.sys.Process.run(cmd)?
+    defer { std.sys.Fs.remove(output) ?? () }
+    let bytes = std.sys.Fs.read(output)?
+    if bytes.len() != n*n*4 { fail image.Error.Malformed }
+    std.sys.write_text("$out/metal.json",response.stdout)?
+    image.Image { w:n.to_u32(),h:n.to_u32(),pixels:move bytes }
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Сосновая кора",
+  "description": "Продольные борозды старой коры",
+  "category": "wood",
+  "tags": [
+    "wood",
+    "bark",
+    "pine_bark"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "wood",
+  "pattern": "bark",
+  "seed": 68620,
+  "resolution": 512,
+  "color": "#76513b",
+  "accent": "#34272a",
+  "roughness": 0.91,
+  "metallic": 0,
+  "scale": 12,
+  "depth": 0.78,
+  "wear": 0.76,
+  "micro": 0.67,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,82 @@
+namespace forge
+
+pub fn blend(x: f32,y: f32,op: str) -> f32 {
+    match op {
+        "multiply" => x*y,
+        "screen" => x+y-x*y,
+        "overlay" => if x < 0.5 { 2.0*x*y } else { 1.0-2.0*(1.0-x)*(1.0-y) },
+        "soft_light" => if y < 0.5 { x-(1.0-2.0*y)*x*(1.0-x) } else { x+(2.0*y-1.0)*((if x <= 0.25 { ((16.0*x-12.0)*x+4.0)*x } else { std.f32.sqrt(x) })-x) },
+        "add" => sat(x+y),
+        "subtract" => sat(x-y),
+        "difference" => abs(x-y),
+        "min" => std.f32.min(x,y),
+        "max" => std.f32.max(x,y),
+        _ => y,
+    }
+}
+pub fn index_of(nodes: Vec<Node>,id: str) -> u64 {
+    for i in 0..nodes.len() { if nodes[i].id == id { return i } }
+    64
+}
+pub fn graph_eval(r: Recipe,u: f32,v: f32,mut values: [f32]) {
+    for i in 0..r.graph.len() {
+        let n = r.graph[i]
+        values[i] = evaluate(n,u,v,values[index_of(r.graph,n.a)],values[index_of(r.graph,n.b)])
+    }
+}
+pub fn ornament(x: f32,y: f32) -> f32 {
+    let a = abs(frac(x)-0.5)
+    let b = abs(frac(y)-0.5)
+    let leaf = abs(length(a*1.35,b-0.31)-0.18)
+    let frame = abs(a+b-0.47)
+    let star = abs(a*0.52+b-0.26)
+    1.0-smooth(0.007,0.023,std.f32.min(leaf,std.f32.min(frame,star)))
+}
+pub fn layer_stack(r: Recipe,u: f32,v: f32,mut p: Surface,paints: Vec<RGB>,control: f32,cache: Cache,pixel: u64) {
+    let values = [0.0f32; 65]
+    if cache.buffers.is_empty() { graph_eval(r,u,v,mut values) }
+    else { for j in 0..cache.buffers.len() { values[j] = cache.buffers[j][pixel] } }
+    for i in 0..r.layers.len() {
+        let l = r.layers[i]
+        if !l.enabled || l.opacity == 0.0 { continue }
+        let k = r.scale.to_f32()
+        let n = field(u,v,7,l.seed)
+        let cavity = smooth(0.55,0.27,p.h)
+        let edge = smooth(0.47,0.66,p.h)
+        let m = match l.type {
+            "scratches" => smooth(0.90,0.995,wave(39.0*u+57.0*v+0.21*n))*smooth(0.19,0.50,field(u,v,12,l.seed)),
+            "engraving" => ornament(k*u,k*v),
+            "edge_wear" => edge*sat(0.65+n),
+            "dirt" => cavity*sat(0.8+n),
+            "rust" => smooth(0.08,0.46,n+cavity*0.3),
+            "dust" => sat(0.55+0.35*n+cavity*0.2),
+            "snow" => smooth(0.32,0.74,p.h+0.2*n),
+            "moss" => smooth(0.35,0.74,0.26+cavity*0.4+0.6*n),
+            "water" => smooth(0.11,0.33,field(u,v*0.0,33,l.seed)+0.1*n),
+            "paint_damage" => smooth(0.3,0.6,edge*0.42+0.6*n),
+            "blood" => smooth(0.36,0.42,n+0.2*field(u,v,32,l.seed)),
+            "corruption" => 1.0-smooth(0.01,0.14,cell(u,v,r.scale,l.seed).edge),
+            "burn" => smooth(-0.15,0.26,n),
+            "emission" => if l.mask.is_empty() { p.mask } else { 1.0 },
+            "noise" => sat(0.5+0.5*n),
+            _ => 1.0,
+        }
+        let w = m*l.opacity*control
+        if !cache.geo.is_empty() {
+            w *= geo_weight(l.type,cache.geo,pixel)
+            if one(l.type,"|edge_wear|paint_damage|dirt|snow|moss|rust|dust|water|") { p.mask = w }
+        }
+        if l.blend == "mask" { w *= p.mask }
+        if !l.mask.is_empty() { w *= values[index_of(r.graph,l.mask)] }
+        if l.blend == "height" { w *= smooth(0.25,0.62,p.h) }
+        let c = paints[i]
+        if l.type == "emission" { p.light = tint(p.light,c,w); continue }
+        p.col = tint(p.col,rgb(blend(p.col.r,c.r,l.blend),blend(p.col.g,c.g,l.blend),blend(p.col.b,c.b,l.blend)),w)
+        if l.type == "edge_wear" { p.rough = mix(p.rough,0.22,w); p.h -= 0.052*w }
+        if l.type == "engraving" { p.h -= w*0.21; p.m = mix(p.m,0.94,w); p.mask = w }
+        if l.type == "scratches" || l.type == "paint_damage" { p.h -= w*0.17; p.rough += w*0.21; p.m = mix(p.m,0.95,w*p.m) }
+        if l.type == "rust" || l.type == "dirt" || l.type == "moss" || l.type == "snow" || l.type == "dust" || l.type == "burn" { p.m *= 1.0-w; p.rough = mix(p.rough,0.83,w); p.h += w*0.07 }
+        if l.type == "water" || l.type == "blood" { p.rough = mix(p.rough,0.2,w); p.m *= 1.0-w }
+        if !l.mask.is_empty() { p.mask = w }
+    }
+}

@@ -1,0 +1,69 @@
+namespace forge
+
+@derive(std.Json)
+pub struct Quality {
+    algorithm: str = "tf-1"
+    size: u64
+    normal_convention: str
+    frame: Analysis
+    nonfinite: u64
+    repeat_ratio: f64
+    height_min: f32
+    height_max: f32
+    roughness_min: f32
+    roughness_max: f32
+    periodic_candidate: bool
+    warnings: Vec<str>
+    srgb: Vec<str> = ["basecolor","emission","preview"]
+    estimated: Vec<str> = ["ao","cavity","curvature","thickness","subsurface","anisotropy"]
+}
+pub fn quality(r: Recipe,pixels: [Surface],data: [u8],dx: bool) -> Quality {
+    let bad: u64 = 0
+    let low: f32 = 1.0
+    let high: f32 = 0.0
+    let matte: f32 = 0.0
+    let gloss: f32 = 1.0
+    for p in pixels {
+        if !unit(p.h) || !unit(p.m) || !unit(p.rough) || !unit(p.alpha) || !std.f32.is_finite(p.col.r+p.col.g+p.col.b+p.light.r+p.light.g+p.light.b) { bad += 1 }
+        low = std.f32.min(low,p.h)
+        high = std.f32.max(high,p.h)
+        matte = std.f32.max(matte,p.rough)
+        gloss = std.f32.min(gloss,p.rough)
+    }
+    let report = analyze(data,r.resolution,r.resolution)
+    let periodic = !one(r.generator,"|skin|eye|hair|")
+    let notes: Vec<str> = []
+    let repeat = repeat_ratio(data,r.resolution)
+    if periodic && repeat < 0.15 { notes.push("Strong short repeat; check motif at camera distance") }
+    if !periodic { notes.push("Anatomical or card UV; not designed to tile") }
+    if periodic && report.seam_mae > 2.5*report.interior_mae+0.006 { notes.push("Check boundary contrast on tiled geometry") }
+    if report.shadow_clip > 0.02 || report.highlight_clip > 0.02 { notes.push("More than 2% clipped pixels") }
+    if report.interior_mae > 0.14 { notes.push("High local contrast at this resolution") }
+    if bad > 0 { notes.push("Nonfinite or invalid map value") }
+    Quality { repeat_ratio:repeat,size:r.resolution,normal_convention:if dx { "DirectX" } else { "OpenGL" },frame:move report,nonfinite:bad,height_min:low,height_max:high,roughness_min:gloss,roughness_max:matte,periodic_candidate:periodic,warnings:move notes }
+}
+
+// Compare half-tile translations to a non-harmonic offset. This detects a
+// subset of short repeats and should never disqualify an intentional motif.
+pub fn repeat_ratio(data: [u8],n: u64) -> f64 {
+    let offsets = [n/2,n/4,37*n/100]
+    let best: f64 = 1.0
+    let samples = std.num.min(n,61u64)
+    for axis in 0..2 {
+        let errors = [0.0f64;3]
+        for j in 0..samples {
+            for i in 0..samples {
+                let x = i*n/samples
+                let y = j*n/samples
+                for d in 0..3 {
+                    let neighbor = if axis == 0 { y*n+(x+offsets[d])%n } else { ((y+offsets[d])%n)*n+x }
+                    errors[d] += delta(data,y*n+x,neighbor)
+                }
+            }
+        }
+        if errors[2] > 0.006*(samples*samples).to_f64() {
+            best = std.f64.min(best,std.f64.min(errors[0],errors[1])/errors[2])
+        }
+    }
+    best
+}

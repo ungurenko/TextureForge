@@ -1,0 +1,55 @@
+namespace forge
+
+// Scalar PNGs avoid RGB triplication. Height comes directly from the float surface.
+pub fn chunk(mut out: std.bytes.Bytes,tag: [u8],data: [u8]) {
+    out.push_u32_be(data.len().to_u32())
+    out.push_bytes(tag)
+    out.push_bytes(data)
+    out.push_u32_be(std.hash.crc32_from(std.hash.crc32(tag),data))
+}
+pub fn png_bytes(raw: [u8],n: u64,bits: u8,kind: u8) -> Vec<u8> {
+    let dst = std.bytes.Bytes.new()
+    dst.push_bytes(b"\x89PNG\r\n\x1a\n")
+    let head = std.bytes.Bytes.new()
+    head.push_u32_be(n.to_u32())
+    head.push_u32_be(n.to_u32())
+    head.push_byte(bits)
+    head.push_byte(kind)
+    head.push_bytes([0,0,0])
+    chunk(mut dst,b"IHDR",head.view_of())
+    let z = std.compress.deflate.deflate_zlib_level(raw,2)
+    chunk(mut dst,b"IDAT",z)
+    chunk(mut dst,b"IEND",[])
+    std.bytes.Bytes.into_vec(move dst)
+}
+@overflow(wrap)
+pub fn encode_height(pixels: [Surface],n: u64) -> Vec<u8> {
+    let scan = std.bytes.Bytes.with_capacity(n*(n*2+1))
+    for y in 0..n {
+        scan.push_byte(1)
+        let prev: u16 = 0
+        for x in 0..n {
+            let z = (sat(pixels[y*n+x].h)*65535.0+0.5).to_u16()
+            scan.push_byte((z >> 8).to_u8()-(prev >> 8).to_u8())
+            scan.push_byte((z & 255).to_u8()-(prev & 255).to_u8())
+            prev = z
+        }
+    }
+    png_bytes(scan.view_of(),n,16,0)
+}
+@overflow(wrap)
+pub fn encode_channels(data: [u8],n: u64,channels: u64) -> Vec<u8> {
+    let scan = Vec.filled<u8>(n*(n*channels+1),0)
+    for y in 0..n {
+        let start = y*(n*channels+1)
+        scan[start] = 1
+        for x in 0..n {
+            let src = (y*n+x)*4
+            for j in 0..channels {
+                let v = data[src+j]
+                scan[start+1+x*channels+j] = if x == 0 { v } else { v-data[src+j-4] }
+            }
+        }
+    }
+    png_bytes(scan,n,8,if channels == 1 { 0 } else if channels == 3 { 2 } else { 6 })
+}

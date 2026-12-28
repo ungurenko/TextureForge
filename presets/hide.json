@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Панцирная шкура",
+  "description": "Выраженные складки и повреждения щитка",
+  "category": "leather",
+  "tags": [
+    "leather",
+    "plain",
+    "hide"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leather",
+  "pattern": "plain",
+  "seed": 58806,
+  "resolution": 512,
+  "color": "#394b43",
+  "accent": "#91a575",
+  "roughness": 0.49,
+  "metallic": 0,
+  "scale": 12,
+  "depth": 0.77,
+  "wear": 0.84,
+  "micro": 0.51,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

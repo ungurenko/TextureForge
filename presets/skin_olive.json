@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Кожа · оливковый подтон",
+  "description": "Тёплые щёки и более влажная Т-зона",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "face",
+    "skin_olive"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "face",
+  "seed": 77733,
+  "resolution": 512,
+  "color": "#b58364",
+  "accent": "#a15445",
+  "roughness": 0.49,
+  "metallic": 0,
+  "scale": 39,
+  "depth": 0.21,
+  "wear": 0.26,
+  "micro": 0.61,
+  "glow": 0,
+  "shape": 0.13,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

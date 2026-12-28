@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Лесной мох",
+  "description": "Мелкие куртины разной плотности",
+  "category": "nature",
+  "tags": [
+    "nature",
+    "moss",
+    "moss"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "nature",
+  "pattern": "moss",
+  "seed": 70723,
+  "resolution": 512,
+  "color": "#414831",
+  "accent": "#808256",
+  "roughness": 0.88,
+  "metallic": 0,
+  "scale": 31,
+  "depth": 0.76,
+  "wear": 0.25,
+  "micro": 0.78,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

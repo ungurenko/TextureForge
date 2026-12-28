@@ -1,0 +1,16 @@
+{
+  "extends":"silver",
+  "name":"Серебро старой гвардии",
+  "roughness":0.34, "depth":0.49, "scale":3, "wear":0.36, "seed":48291,
+  "graph":[
+    {"id":"pits","op":"worley","scale":9,"seed":789},
+    {"id":"clouds","op":"perlin","scale":4,"seed":990},
+    {"id":"patina","op":"multiply","a":"clouds","b":"pits"}
+  ],
+  "layers":[
+    {"id":"age","type":"rust","opacity":0.39,"mask":"patina","color":"#926347","seed":833},
+    {"id":"seal","type":"engraving","color":"#d4a756","opacity":0.89},
+    {"id":"nicks","type":"scratches","color":"#8a949f","opacity":0.39,"seed":132},
+    {"id":"aura","type":"emission","opacity":0.17,"color":"#83ccff"}
+  ]
+}

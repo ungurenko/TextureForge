@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Северное небо",
+  "description": "Стальные внешние волокна и голубая сердцевина",
+  "category": "eye",
+  "tags": [
+    "eye",
+    "round",
+    "eye_blue"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "eye",
+  "pattern": "round",
+  "seed": 82640,
+  "resolution": 512,
+  "color": "#365578",
+  "accent": "#8ab4be",
+  "roughness": 0.44,
+  "metallic": 0,
+  "scale": 62,
+  "depth": 0.27,
+  "wear": 0,
+  "micro": 0.27,
+  "glow": 0,
+  "shape": 0.3,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

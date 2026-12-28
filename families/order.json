@@ -1,0 +1,19 @@
+{
+  "name": "Parade",
+  "palette": [
+    "#d5dae0",
+    "#e2dace",
+    "#952737",
+    "#302c31",
+    "#ac7936"
+  ],
+  "motif": "Шлифованная сталь, светлая форма и одна алая диагональ",
+  "presets": [
+    "silver",
+    "ivory_cloth",
+    "scarlet_cloth",
+    "black_leather",
+    "spear_tip",
+    "gold_engraving"
+  ]
+}

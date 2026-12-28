@@ -1,0 +1,46 @@
+namespace forge
+
+// Only installed presets can be parents. Arrays replace whole branches.
+pub fn overlay(parent: std.json.Value,child: std.json.Value) -> std.json.Value {
+    let obj = std.json.object()
+    if parent is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if child.get_view(keys.get(i)).is_none() { obj.push(keys.get(i),values.get(i)) }
+        }
+    }
+    if child is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if keys.get(i) != "extends" { obj.push(keys.get(i),values.get(i)) }
+        }
+    }
+    std.json.ObjectBuilder.finish(move obj)
+}
+pub fn recipe_text(dir: str,path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    let text = std.sys.Fs.read_text(path)?
+    let doc = std.json.decode<std.json.Value>(text)?
+    // A v0 draft used "size" instead of "resolution". Accept only that layout.
+    if doc.get_view("version") is .Some(ver) {
+        if ver.encode() == "0" {
+            if doc.get_view("resolution").is_some() { fail std.Malformed { at:0 } }
+            if doc.get_view("size") is .Some(size) {
+                let upgraded = std.json.object()
+                upgraded.push("version",std.json.decode<std.json.Value>("1")?)
+                upgraded.push("resolution",std.json.decode<std.json.Value>(size.encode())?)
+                if doc is .Object { keys, values } {
+                    for i in 0..keys.len() {
+                        if !one(keys.get(i),"|size|version|") { upgraded.push(keys.get(i),values.get(i)) }
+                    }
+                }
+                doc = std.json.ObjectBuilder.finish(move upgraded)
+                text = doc.encode()
+            }
+        }
+    }
+    if doc.get_view("extends") is .Some(field) {
+        let parent = field.as_str() ?? ""
+        if parent.contains("/") || parent.contains("..") || parent.is_empty() { fail std.Malformed { at:0 } }
+        let other = std.json.decode<std.json.Value>(std.sys.Fs.read_text("$dir/presets/$parent.json")?)?
+        return overlay(other,doc).encode()
+    }
+    text
+}

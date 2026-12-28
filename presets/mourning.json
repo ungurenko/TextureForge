@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Траурное серебро",
+  "description": "Крупный светлый орнамент на серебре",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "filigree",
+    "mourning"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "filigree",
+  "seed": 55301,
+  "resolution": 512,
+  "color": "#555564",
+  "accent": "#b4a1a1",
+  "roughness": 0.39,
+  "metallic": 0.94,
+  "scale": 3,
+  "depth": 0.51,
+  "wear": 0.46,
+  "micro": 0.42,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

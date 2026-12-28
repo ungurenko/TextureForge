@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Латунная оправа",
+  "description": "Тёплый литой сплав со следами молотка",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "hammered",
+    "brass"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "hammered",
+  "seed": 54600,
+  "resolution": 512,
+  "color": "#c39a5a",
+  "accent": "#6c7759",
+  "roughness": 0.35,
+  "metallic": 0.92,
+  "scale": 12,
+  "depth": 0.36,
+  "wear": 0.41,
+  "micro": 0.22,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

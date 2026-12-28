@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Солнечная парча",
+  "description": "Золотое шитьё по синей ткани",
+  "category": "fabric",
+  "tags": [
+    "fabric",
+    "brocade",
+    "brocade"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fabric",
+  "pattern": "brocade",
+  "seed": 60909,
+  "resolution": 512,
+  "color": "#324864",
+  "accent": "#dcbc74",
+  "roughness": 0.49,
+  "metallic": 0,
+  "scale": 52,
+  "depth": 0.43,
+  "wear": 0.16,
+  "micro": 0.39,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Verdigris",
+  "palette": [
+    "#193637",
+    "#65ddc9",
+    "#487969"
+  ],
+  "motif": "Холодные блики на чешуе и зеленоватая патина",
+  "presets": [
+    "bronze",
+    "dragon_scales",
+    "runes",
+    "eye_jade",
+    "crystal"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "extends":"black_steel","name":"Иней на воронёной стали","roughness":0.44,
+  "layers":[
+    {"id":"rub","type":"edge_wear","opacity":0.71,"color":"#9dabad","seed":143},
+    {"id":"ice","type":"snow","opacity":0.95,"color":"#dae3eb","seed":79}
+  ]
+}

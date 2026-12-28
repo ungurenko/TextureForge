@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": "Воронёная сталь",
+  "description": "Тёмная полировка с лёгкими следами боя",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "brushed",
+    "black_steel"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "brushed",
+  "seed": 53899,
+  "resolution": 512,
+  "color": "#414858",
+  "accent": "#bf9675",
+  "roughness": 0.35,
+  "metallic": 0.93,
+  "scale": 9,
+  "depth": 0.16,
+  "wear": 0.22,
+  "micro": 0.57,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "cut",
+      "type": "scratches",
+      "color": "#bec3cf",
+      "opacity": 0.31,
+      "enabled": true,
+      "seed": 131,
+      "blend": "normal",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

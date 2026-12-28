@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Алый штандарт",
+  "description": "Диагональная нить алого полотнища",
+  "category": "fabric",
+  "tags": [
+    "fabric",
+    "twill",
+    "scarlet_cloth"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fabric",
+  "pattern": "twill",
+  "seed": 60208,
+  "resolution": 512,
+  "color": "#952737",
+  "accent": "#d69256",
+  "roughness": 0.58,
+  "metallic": 0,
+  "scale": 36,
+  "depth": 0.31,
+  "wear": 0.09,
+  "micro": 0.34,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

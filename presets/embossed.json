@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Тиснение казначея",
+  "description": "Повторяющийся рельеф на окрашенной коже",
+  "category": "leather",
+  "tags": [
+    "leather",
+    "embossed",
+    "embossed"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leather",
+  "pattern": "embossed",
+  "seed": 57404,
+  "resolution": 512,
+  "color": "#58312c",
+  "accent": "#ab7542",
+  "roughness": 0.46,
+  "metallic": 0,
+  "scale": 7,
+  "depth": 0.53,
+  "wear": 0.22,
+  "micro": 0.31,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Застывший базальт",
+  "description": "Тёмный вулканический излом",
+  "category": "stone",
+  "tags": [
+    "stone",
+    "basalt",
+    "basalt"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "stone",
+  "pattern": "basalt",
+  "seed": 64414,
+  "resolution": 512,
+  "color": "#44424b",
+  "accent": "#231e24",
+  "roughness": 0.73,
+  "metallic": 0,
+  "scale": 12,
+  "depth": 0.67,
+  "wear": 0.38,
+  "micro": 0.55,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,120 @@
+namespace forge
+
+pub fn check_options(args: Vec<str>) -> str {
+    let i: u64 = 1
+    let seen: Vec<str> = []
+    while i < args.len() {
+        let name = args[i]
+        if seen.contains(name) { return "Duplicate flag $name" }
+        seen.push(name.clone())
+        if name == "--serial" { i += 1; continue }
+        if !one(name,"|--padding|--anatomy|--geometry|--input|--out|--material|--recipe|--size|--seed|--count|--filter|--height-input|--roughness-input|--mask-input|--backend|--normal|--cache|--family|--rarity|--mesh|--light|--tiles|--target|--format|--node|--pack|--gamma|--contrast|--saturation|--warmth|--flatten|") { return "Unknown option $name" }
+        if i+1 == args.len() || args[i+1].starts_with("--") || args[i+1].is_empty() { return "Missing value for $name" }
+        i += 2
+    }
+    if args[0] == "atlas" {
+        for flag in seen {
+            if !one(flag,"|--out|--input|--size|--padding|--serial|") { return "Atlas accepts a folder, size and padding" }
+        }
+    }
+    if (args[0] == "process" || args[0] == "analyze") && (seen.contains("--geometry") || seen.contains("--anatomy") || seen.contains("--height-input") || seen.contains("--roughness-input")) { return "Use generate for PBR inputs" }
+    if seen.contains("--padding") && (!seen.contains("--input") || args[0] == "reference") { return "Padding requires an image or atlas folder" }
+    if seen.contains("--recipe") && seen.contains("--material") { return "Specify a recipe or a preset" }
+    if seen.contains("--mesh") && args[0] != "preview" { return "Use preview for mesh rendering" }
+    if seen.contains("--format") && args[0] != "process" { return "Use process for format conversion" }
+    if seen.contains("--count") && args[0] != "variations" && args[0] != "reference" { return "Use variations for --count" }
+    if !one(arg(args,"--target","all"),"|unity|blender|all|") { return "Unknown export target" }
+    if args.contains("--mesh") && arg(args,"--normal","gl") != "gl" { return "Blender preview requires OpenGL normals" }
+    if !one(arg(args,"--format","png"),"|png|jpg|webp|tga|") { return "Unsupported output format" }
+    ""
+}
+pub fn blender_preview(dir: str,target: str,args: Vec<str>) needs { std.sys.Process,std.sys.Env } fails { std.sys.IoError,std.sys.Nonzero } {
+    let cmd = std.sys.command(std.sys.Env.var("TEXTUREFORGE_BLENDER") ?? "blender")
+    cmd.args = ["-b","--factory-startup","--disable-autoexec","--python-exit-code","1","-P","$dir/integrations/blender/preview.py","--","--material",target.clone(),"--mesh",arg(args,"--mesh","sphere"),"--light",arg(args,"--light","studio"),"--out","$target/render.png","--tiles",arg(args,"--tiles","1")]
+    cmd.timeout_ns = 420000000000
+    let _ = std.sys.Process.run(cmd)?
+}
+pub fn tga(data: [u8],n: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(18+n*n*4)
+    b.push_bytes([0,0,2,0,0,0,0,0,0,0,0,0])
+    b.push_u16_le(n.to_u16())
+    b.push_u16_le(n.to_u16())
+    b.push_bytes([32,40])
+    for i in 0..n*n {
+        let p = 4*i
+        b.push_byte(data[p+2])
+        b.push_byte(data[p+1])
+        b.push_byte(data[p])
+        b.push_byte(data[p+3])
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+pub fn write_image(out: str,format: str,n: u64,move data: Vec<u8>) needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    let img = image.Image { w:n.to_u32(),h:n.to_u32(),pixels:move data }
+    let bytes = match format {
+        "webp" => image.webp_encode(img)?,
+        "jpg" => image.jpeg_encode(img,95)?,
+        "tga" => tga(img.pixels,n),
+        _ => encode_channels(img.pixels,n,4),
+    }
+    std.sys.Fs.write_atomic("$out/result.$format",bytes)?
+}
+pub fn record_inputs(out: str,args: Vec<str>,filter: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let obj = std.json.object()
+    let count: u64 = 0
+    let fields = ["--input","--height-input","--roughness-input","--mask-input"]
+    for field in fields {
+        let path = arg(args,field,"")
+        if !path.is_empty() {
+            let hash = std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(path)?))
+            obj.push(field,.Str { value:move hash })
+            count += 1
+        }
+    }
+    if args.contains("--geometry") {
+        let root = arg(args,"--geometry","")
+        for ch in geo_names() {
+            obj.push("geometry/$ch",.Str { value:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read("$root/$ch.png")?)) })
+        }
+        count += 4
+    }
+    if args.contains("--anatomy") {
+        let root = arg(args,"--anatomy","")
+        for ch in face_names() {
+            if std.sys.Fs.exists("$root/$ch.png")? {
+                obj.push("anatomy/$ch",.Str { value:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read("$root/$ch.png")?)) })
+                count += 1
+            }
+        }
+    }
+    if count > 0 {
+        obj.push("filter",.Str { value:filter.clone() })
+        for key in "--gamma --saturation --contrast --warmth --flatten --padding".split(" ") {
+            if args.contains(key) { obj.push(key,.Str { value:arg(args,key,"") }) }
+        }
+        std.sys.Fs.write_atomic("$out/sources.json",std.json.ObjectBuilder.finish(move obj).encode())?
+    }
+}
+pub fn swatch(rgb8: Vec<u64>) -> str {
+    let bytes = [rgb8[0].to_u8(),rgb8[1].to_u8(),rgb8[2].to_u8()]
+    "#${std.enc.hex_str(bytes)}"
+}
+pub fn pack_data(pixels: [Surface],n: u64,spec: Vec<str>) -> Vec<u8> {
+    let b = Vec.with_capacity<u8>(n*n*4)
+    for p in pixels {
+        for channel in spec {
+            let v = match channel {
+                "metallic" => p.m,
+                "roughness" => p.rough,
+                "smoothness" => 1.0-p.rough,
+                "height" => p.h,
+                "mask" => p.mask,
+                "opacity" => p.alpha,
+                "one" => 1.0,
+                _ => 0.0,
+            }
+            b.push(byte(v))
+        }
+    }
+    encode_channels(b,n,4)
+}

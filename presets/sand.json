@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Дюна",
+  "description": "Мягкие гребни и песчаная рябь",
+  "category": "nature",
+  "tags": [
+    "nature",
+    "sand",
+    "sand"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "nature",
+  "pattern": "sand",
+  "seed": 72826,
+  "resolution": 512,
+  "color": "#ad8a65",
+  "accent": "#ceb48a",
+  "roughness": 0.89,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.42,
+  "wear": 0.06,
+  "micro": 0.62,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

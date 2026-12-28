@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Срез тиса",
+  "description": "Кольца и искривлённая сердцевина",
+  "category": "wood",
+  "tags": [
+    "wood",
+    "rings",
+    "endgrain"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "wood",
+  "pattern": "rings",
+  "seed": 69321,
+  "resolution": 512,
+  "color": "#bc885d",
+  "accent": "#663a27",
+  "roughness": 0.62,
+  "metallic": 0,
+  "scale": 19,
+  "depth": 0.32,
+  "wear": 0.33,
+  "micro": 0.28,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Медовый взгляд",
+  "description": "Янтарное кольцо вокруг узкого зрачка",
+  "category": "eye",
+  "tags": [
+    "eye",
+    "round",
+    "eye_amber"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "eye",
+  "pattern": "round",
+  "seed": 81939,
+  "resolution": 512,
+  "color": "#71411d",
+  "accent": "#e6a14a",
+  "roughness": 0.38,
+  "metallic": 0,
+  "scale": 34,
+  "depth": 0.31,
+  "wear": 0,
+  "micro": 0.32,
+  "glow": 0,
+  "shape": 0.86,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

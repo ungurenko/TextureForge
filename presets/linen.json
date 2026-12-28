@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Полосатый лён",
+  "description": "Грубая нить и шесть тёмных полос",
+  "category": "fabric",
+  "tags": [
+    "fabric",
+    "stripe",
+    "linen"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fabric",
+  "pattern": "stripe",
+  "seed": 61610,
+  "resolution": 512,
+  "color": "#a59982",
+  "accent": "#535b5c",
+  "roughness": 0.86,
+  "metallic": 0,
+  "scale": 32,
+  "depth": 0.46,
+  "wear": 0.32,
+  "micro": 0.55,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

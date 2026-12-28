@@ -1,0 +1,79 @@
+namespace forge
+
+// Multi-source breadth-first propagation through transparent pixels. Preserve coverage.
+pub fn pad_islands(mut data: [u8],n: u64,padding: u64) {
+    let queue: Vec<u32> = []
+    let seen = Vec.filled<u8>(n*n,0)
+    for i in 0..n*n {
+        if data[i*4+3] != 0 { queue.push(i.to_u32()); seen[i] = 1 }
+    }
+    let head: u64 = 0
+    for _step in 0..padding {
+        let end = queue.len()
+        if head == end { break }
+        while head < end {
+            let i = queue[head].to_u64()
+            head += 1
+            for j in 0..9 {
+                let x = i%n+j%3
+                let y = i/n+j/3
+                if x == 0 || x > n || y == 0 || y > n { continue }
+                let dst = (y-1)*n+x-1
+                if seen[dst] != 0 { continue }
+                for c in 0..3 { data[dst*4+c] = data[i*4+c] }
+                seen[dst] = 1
+                queue.push(dst.to_u32())
+            }
+        }
+    }
+}
+
+@derive(std.Json)
+pub struct Region {
+    file: str
+    x: u64
+    y: u64
+    side: u64
+    sha256: str
+}
+pub fn atlas(source: str,out: str,n: u64,gutter: u64) -> u8 needs { std.sys.Fs,std.sys.Stdio } fails { std.sys.IoError,image.Error } {
+    let names: Vec<str> = []
+    for file in std.sys.Fs.list(source)? {
+        let s = file.name
+        if s.ends_with(".png") || s.ends_with(".jpg") || s.ends_with(".webp") || s.ends_with(".tga") { names.push(s.clone()) }
+    }
+    if names.len() < 1 || names.len() > 256 { return error("Atlas needs 1..256 images") }
+    names.sort()
+    let cols: u64 = 1
+    while cols*cols < names.len() { cols += 1 }
+    let cell = n/cols
+    if cell <= 2*gutter { return error("Insufficient room for the atlas gutter") }
+    let side = cell-2*gutter
+    let regions: Vec<Region> = []
+    let dst = Vec.filled<u8>(n*n*4,0)
+    for i in 0..names.len() {
+        let x0 = (i%cols)*cell
+        let y0 = (i/cols)*cell
+        let path = "$source/${names[i]}"
+        let data = load_image(path,side)?
+        for y in 0..cell {
+            let sy = std.num.min(side-1,std.num.max(gutter,y)-gutter)
+            for x in 0..cell {
+                let sx = std.num.min(side-1,std.num.max(gutter,x)-gutter)
+                for c in 0..4 { dst[((y0+y)*n+x0+x)*4+c] = data[(sy*side+sx)*4+c] }
+            }
+        }
+        regions.push(Region { file:names[i].clone(),x:x0+gutter,y:y0+gutter,side:side,sha256:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(path)?)) })
+    }
+    std.sys.Fs.write_atomic("$out/atlas.png",encode_channels(dst,n,4))?
+    std.sys.Fs.write_atomic("$out/regions.json",std.json.encode(regions))?
+    std.sys.Stdio.write_out(std.json.encode(regions))?
+    0
+}
+test "UV padding extends color without changing silhouette" {
+    let data = Vec.filled<u8>(36,0)
+    data[16] = 180
+    data[19] = 255
+    pad_islands(mut data,3,1)
+    assert data[0] == 180 && data[3] == 0 && data[32] == 180 && data[19] == 255
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Старая кость",
+  "description": "Тёплая потемневшая кость",
+  "category": "fantasy",
+  "tags": [
+    "fantasy",
+    "bone",
+    "bone"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "fantasy",
+  "pattern": "bone",
+  "seed": 75630,
+  "resolution": 512,
+  "color": "#c8ad8d",
+  "accent": "#82604b",
+  "roughness": 0.64,
+  "metallic": 0,
+  "scale": 11,
+  "depth": 0.32,
+  "wear": 0.79,
+  "micro": 0.47,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

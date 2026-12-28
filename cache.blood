@@ -1,0 +1,75 @@
+namespace forge
+
+pub struct Cache {
+    anatomy: Vec<Vec<f32>> = []
+    geo: Vec<Vec<f32>> = []
+    buffers: Vec<Vec<f32>> = []
+    hits: u64 = 0
+}
+
+pub fn evaluate(n: Node,u: f32,v: f32,a: f32,b: f32) -> f32 {
+    let k = n.scale
+    let t = k.to_f32()
+    let s = n.seed
+    match n.op {
+        "constant" => n.value,
+        "perlin" => 0.5+0.5*field(u,v,k,s),
+        "worley" => sat(cell(u,v,k,s).edge),
+        "wave" => 0.5+0.5*wave(u*t+n.value),
+        "value" => 0.5+0.5*noise.periodic_value2(u*t,v*t,k,k,s),
+        "invert" => 1.0-a,
+        _ => blend(a,b,n.op),
+    }
+}
+pub fn make_cache(r: Recipe,root: str) -> Cache needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError } {
+    let result = Cache {}
+    if root.is_empty() || r.graph.is_empty() { return result }
+    let size = r.resolution
+    let total = size*size
+    if total*r.graph.len() > 67108864 { return result }
+    std.sys.Fs.make_dir_all(root)?
+    let keys: Vec<str> = []
+    for j in 0..r.graph.len() {
+        let n = r.graph[j]
+        let ia = index_of(r.graph,n.a)
+        let ib = index_of(r.graph,n.b)
+        let a = if ia < j { keys[ia].clone() } else { "" }
+        let b = if ib < j { keys[ib].clone() } else { "" }
+        let key = std.enc.hex_32(std.crypto.sha256("tf1:$size:${r.rotation}:$a:$b:${std.json.encode(n)}"))
+        let path = "$root/$key.f32"
+        keys.push(key.clone())
+        let values = Vec.filled<f32>(total,0.0)
+        if std.sys.Fs.exists(path)? && std.sys.Fs.stat(path)?.len == total*4+32 {
+            let bytes = std.sys.Fs.read(path)?
+            if bytes.len() == total*4+32 && std.enc.hex_str(bytes[0..32]) == std.enc.hex_32(std.crypto.sha256(bytes[32..bytes.len()])) {
+                for i in 0..total { values[i] = std.f32.from_bits(std.bytes.load_u32_le(bytes,32+i*4)) }
+                result.buffers.push(move values)
+                result.hits += 1
+                continue
+            }
+        }
+        std.tasks.par_for_chunks_mut(mut values,size) { y,mut row =>
+            for x in 0..size {
+                let u0 = (x.to_f32()+0.5)/size.to_f32()
+                let v0 = (y.to_f32()+0.5)/size.to_f32()
+                let uv = orient(u0,v0,r.rotation)
+                let i = y*size+x
+                row[x] = evaluate(n,uv.x,uv.y,if ia < j { result.buffers[ia][i] } else { 0.0 },if ib < j { result.buffers[ib][i] } else { 0.0 })
+            }
+        }
+        let raw = std.bytes.Bytes.with_capacity(total*4+32)
+        raw.push_bytes([0u8;32])
+        for z in values { raw.push_u32_le(z.to_bits()) }
+        let digest = std.crypto.sha256(raw.view_of()[32..raw.len()])
+        let head = raw.slice_mut(0,32)
+        for i in 0..32 { head[i] = digest[i] }
+        std.sys.Fs.write_atomic(path,raw.view_of())?
+        result.buffers.push(move values)
+    }
+    result
+}
+pub fn orient(u0: f32,v0: f32,rotation: u64) -> UV {
+    let u = match rotation { 90 => v0, 180 => 1.0-u0, 270 => 1.0-v0, _ => u0 }
+    let v = match rotation { 90 => 1.0-u0, 180 => 1.0-v0, 270 => u0, _ => v0 }
+    UV { x:u,y:v }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Sunlight",
+  "palette": [
+    "#d7d2c8",
+    "#c4e3e7",
+    "#dcbc74"
+  ],
+  "motif": "Тонкие золотые лучи, холодные края и полупрозрачная ткань",
+  "presets": [
+    "veil",
+    "brocade",
+    "ice",
+    "marble",
+    "gold_engraving"
+  ]
+}

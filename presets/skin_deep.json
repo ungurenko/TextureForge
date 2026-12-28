@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Кожа · глубокий тон",
+  "description": "Тонкая неоднородность и мелкие поры",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "face",
+    "skin_deep"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "face",
+  "seed": 78434,
+  "resolution": 512,
+  "color": "#70453b",
+  "accent": "#773830",
+  "roughness": 0.47,
+  "metallic": 0,
+  "scale": 54,
+  "depth": 0.17,
+  "wear": 0.31,
+  "micro": 0.56,
+  "glow": 0,
+  "shape": 0.13,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

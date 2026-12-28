@@ -1,0 +1,16 @@
+{
+  "name": "Obsidian",
+  "palette": [
+    "#555564",
+    "#34272a",
+    "#b4a1a1"
+  ],
+  "motif": "Темнеющее серебро, перья и вырезанные знаки",
+  "presets": [
+    "mourning",
+    "raven",
+    "bone",
+    "black_steel",
+    "embossed"
+  ]
+}

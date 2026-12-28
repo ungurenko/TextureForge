@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Орех",
+  "description": "Плотная полированная древесина",
+  "category": "wood",
+  "tags": [
+    "wood",
+    "grain",
+    "walnut"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "wood",
+  "pattern": "grain",
+  "seed": 67218,
+  "resolution": 512,
+  "color": "#583528",
+  "accent": "#a86d42",
+  "roughness": 0.39,
+  "metallic": 0,
+  "scale": 29,
+  "depth": 0.37,
+  "wear": 0.38,
+  "micro": 0.53,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

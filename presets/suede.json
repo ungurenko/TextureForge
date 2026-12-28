@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Пепельная замша",
+  "description": "Светлая матовая мелкозернистая поверхность",
+  "category": "leather",
+  "tags": [
+    "leather",
+    "plain",
+    "suede"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leather",
+  "pattern": "plain",
+  "seed": 58105,
+  "resolution": 512,
+  "color": "#92847e",
+  "accent": "#ab8666",
+  "roughness": 0.87,
+  "metallic": 0,
+  "scale": 48,
+  "depth": 0.18,
+  "wear": 0.12,
+  "micro": 0.77,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

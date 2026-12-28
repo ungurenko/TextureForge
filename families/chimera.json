@@ -1,0 +1,16 @@
+{
+  "name": "Amber",
+  "palette": [
+    "#44424b",
+    "#c8ad8d",
+    "#ff762c"
+  ],
+  "motif": "Линька, застывшая корка и редкие янтарные просветы",
+  "presets": [
+    "basalt",
+    "bone",
+    "lava",
+    "hide",
+    "eye_sigil"
+  ]
+}

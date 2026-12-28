@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Медовый песчаник",
+  "description": "Изогнутые осадочные слои",
+  "category": "stone",
+  "tags": [
+    "stone",
+    "strata",
+    "sandstone"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "stone",
+  "pattern": "strata",
+  "seed": 65816,
+  "resolution": 512,
+  "color": "#a47655",
+  "accent": "#cfa57d",
+  "roughness": 0.82,
+  "metallic": 0,
+  "scale": 12,
+  "depth": 0.36,
+  "wear": 0.26,
+  "micro": 0.44,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

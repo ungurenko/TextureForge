@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Седло гонца",
+  "description": "Тёплая дублёная кожа с крупными заломами",
+  "category": "leather",
+  "tags": [
+    "leather",
+    "plain",
+    "saddle"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leather",
+  "pattern": "plain",
+  "seed": 56703,
+  "resolution": 512,
+  "color": "#70422c",
+  "accent": "#ba8051",
+  "roughness": 0.55,
+  "metallic": 0,
+  "scale": 24,
+  "depth": 0.59,
+  "wear": 0.69,
+  "micro": 0.62,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

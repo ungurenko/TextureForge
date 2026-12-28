@@ -1,0 +1,9 @@
+.blood/
+bin/
+__pycache__/
+.DS_Store
+
+/work/
+/Library/
+/TextureForge-output/
+.venv/

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Губы · розовое дерево",
+  "description": "Вертикальный рельеф красной каймы",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "lips",
+    "lips"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "lips",
+  "seed": 80537,
+  "resolution": 512,
+  "color": "#9f514f",
+  "accent": "#c87872",
+  "roughness": 0.42,
+  "metallic": 0,
+  "scale": 28,
+  "depth": 0.32,
+  "wear": 0.13,
+  "micro": 0.52,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,90 @@
+namespace forge
+
+@derive(std.Json)
+pub struct Layer {
+    id: str
+    type: str
+    enabled: bool = true
+    locked: bool = false
+    group: str = ""
+    opacity: f32 = 1.0
+    seed: u32 = 0
+    mask: str = ""
+    blend: str = "normal"
+    color: str = "#ddbc79"
+}
+@derive(std.Json)
+pub struct Node {
+    id: str
+    op: str
+    a: str = ""
+    b: str = ""
+    scale: i32 = 8
+    value: f32 = 0.5
+    seed: u32 = 0
+}
+@derive(std.Json)
+pub struct Recipe {
+    version: u64
+    name: str
+    category: str = "metal"
+    description: str = ""
+    origin: str = "TextureForge"
+    dependencies: Vec<str> = []
+    tags: Vec<str> = []
+    seed: u32 = 42
+    resolution: u64 = 512
+    generator: str
+    pattern: str = "plain"
+    color: str = "#a8b8c6"
+    accent: str = "#dbc084"
+    roughness: f32 = 0.35
+    metallic: f32 = 0.0
+    depth: f32 = 0.3
+    scale: i32 = 8
+    rotation: u64 = 0
+    micro: f32 = 0.4
+    wear: f32 = 0.15
+    glow: f32 = 0.0
+    shape: f32 = 0.5
+    units: str = "m"
+    tile_size: f32 = 1.0
+    layers: Vec<Layer> = []
+    graph: Vec<Node> = []
+}
+pub fn unit(x: f32) -> bool { x >= 0.0 && x <= 1.0 }
+pub fn hex_digit(x: u8) -> u8 {
+    if x >= 48 && x <= 57 { return x - 48 }
+    if x >= 65 && x <= 70 { return x - 55 }
+    if x >= 97 && x <= 102 { return x - 87 }
+    16
+}
+pub fn valid_color(s: str) -> bool {
+    if s.len() != 7 || s.byte(0) != 35 { return false }
+    for i in 1..7 { if hex_digit(s.byte(i)) > 15 { return false } }
+    true
+}
+pub fn one(s: str, options: str) -> bool { !s.is_empty() && !s.contains("|") && options.contains("|${s}|") }
+pub fn validate(r: Recipe) -> str {
+    if r.version != 1 || r.name.is_empty() { return "Expected version 1 and a name" }
+    if !one(r.generator,"|metal|leather|fabric|skin|eye|stone|wood|nature|fantasy|hair|noise|pattern|source|") { return "Unknown generator" }
+    if !choices(r.generator).contains(r.pattern) { return "Unknown pattern for this generator. See textureforge patterns" }
+    if r.resolution < 32 || r.resolution > 8192 || r.scale < 1 || r.scale > 128 || r.rotation % 90 != 0 || r.rotation > 270 || r.seed > 1000000000 { return "Invalid resolution, scale, rotation or seed" }
+    if !valid_color(r.color) || !valid_color(r.accent) || !unit(r.roughness) || !unit(r.metallic) || !unit(r.depth) || !unit(r.wear) || !unit(r.micro) || !unit(r.glow) || !unit(r.shape) || r.tile_size < 0.001 || r.tile_size > 10000.0 || r.units != "m" { return "Invalid color, physical scale or surface parameter" }
+    if r.graph.len() > 64 || r.layers.len() > 64 { return "At most 64 layers and 64 nodes" }
+    let ids: Vec<str> = []
+    for n in r.graph {
+        if n.id.is_empty() || ids.contains(n.id) || !unit(n.value) || n.scale < 1 || n.scale > 128 { return "Invalid graph node" }
+        if one(n.op,"|add|multiply|max|min|invert|") {
+            if !ids.contains(n.a) || (n.op != "invert" && !ids.contains(n.b)) { return "Graph cycle, missing or forward input" }
+        } else if !one(n.op,"|perlin|value|worley|wave|constant|") { return "Unknown graph operator" }
+        ids.push(n.id.clone())
+    }
+    let layer_ids: Vec<str> = []
+    for l in r.layers {
+        if !unit(l.opacity) || !valid_color(l.color) || l.id.is_empty() || layer_ids.contains(l.id) || (!l.mask.is_empty() && !ids.contains(l.mask)) { return "Invalid layer, duplicate id or missing mask" }
+        if !one(l.type,"|scratches|engraving|dirt|edge_wear|rust|emission|color|noise|dust|snow|moss|burn|blood|water|corruption|paint_damage|") || !one(l.blend,"|normal|multiply|screen|overlay|soft_light|add|subtract|difference|min|max|height|mask|") { return "Unknown layer or blend mode" }
+        layer_ids.push(l.id.clone())
+    }
+    ""
+}

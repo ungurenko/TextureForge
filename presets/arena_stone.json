@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Плиты арены",
+  "description": "Разновеликие камни с мягкими фасками",
+  "category": "stone",
+  "tags": [
+    "stone",
+    "blocks",
+    "arena_stone"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "stone",
+  "pattern": "blocks",
+  "seed": 63012,
+  "resolution": 512,
+  "color": "#797674",
+  "accent": "#4a4544",
+  "roughness": 0.79,
+  "metallic": 0,
+  "scale": 7,
+  "depth": 0.53,
+  "wear": 0.38,
+  "micro": 0.33,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+BUILD="$HERE/.build"
+APP="$BUILD/TextureForge.app"
+mkdir -p "$BUILD" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/TextureForge.iconset"
+swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
+mkdir -p "$APP/Contents/Resources/Engine/bin"
+cp "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
+cp -R "$ROOT/families" "$APP/Contents/Resources/Engine/"
+for file in forge textureforge tf-metal; do
+  cp "$ROOT/bin/$file" "$APP/Contents/Resources/Engine/bin/$file"
+done
+mkdir -p "$APP/Contents/Resources/Engine/presets"
+cp "$ROOT"/presets/*.json "$APP/Contents/Resources/Engine/presets/"
+swift "$HERE/Icon.swift" "$BUILD/icon.png"
+for size in 16 32 128 256 512; do
+  sips -z "$size" "$size" "$BUILD/icon.png" --out "$BUILD/TextureForge.iconset/icon_${size}x${size}.png" >/dev/null
+  double=$((size * 2))
+  sips -z "$double" "$double" "$BUILD/icon.png" --out "$BUILD/TextureForge.iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$BUILD/TextureForge.iconset" -o "$APP/Contents/Resources/TextureForge.icns"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>TextureForge</string>
+<key>CFBundleIdentifier</key><string>ru.ungurenko.textureforge</string>
+<key>CFBundleName</key><string>TextureForge</string>
+<key>CFBundleDisplayName</key><string>TextureForge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>TextureForge</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>TextureForge Project</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>LSItemContentTypes</key><array><string>ru.ungurenko.textureforge.project</string></array>
+</dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>ru.ungurenko.textureforge.project</string>
+<key>UTTypeDescription</key><string>TextureForge Project</string>
+<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>textureforge</string></array></dict>
+</dict></array>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+</dict></plist>
+PLIST
+codesign --force --sign - "$APP" >/dev/null
+echo "$APP"

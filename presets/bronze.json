@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "Бронза причала",
+  "description": "Зелёная патина в пятнах на кованой бронзе",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "hammered",
+    "bronze"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "hammered",
+  "seed": 51796,
+  "resolution": 512,
+  "color": "#a67346",
+  "accent": "#487969",
+  "roughness": 0.46,
+  "metallic": 0.85,
+  "scale": 10,
+  "depth": 0.49,
+  "wear": 0.87,
+  "micro": 0.49,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "oxide",
+      "type": "rust",
+      "color": "#477165",
+      "opacity": 0.58,
+      "seed": 232
+    }
+  ],
+  "graph": []
+}

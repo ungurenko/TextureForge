@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Кожа · розовый подтон",
+  "description": "Мягкий румянец и деликатные поры",
+  "category": "skin",
+  "tags": [
+    "skin",
+    "face",
+    "skin_rose"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "skin",
+  "pattern": "face",
+  "seed": 77032,
+  "resolution": 512,
+  "color": "#cd9380",
+  "accent": "#b35d58",
+  "roughness": 0.53,
+  "metallic": 0,
+  "scale": 44,
+  "depth": 0.14,
+  "wear": 0.18,
+  "micro": 0.41,
+  "glow": 0,
+  "shape": 0.13,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}

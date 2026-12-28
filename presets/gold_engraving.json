@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Орденская насечка",
+  "description": "Чеканный золотой узор на тёплой основе",
+  "category": "metal",
+  "tags": [
+    "metal",
+    "filigree",
+    "gold_engraving"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "metal",
+  "pattern": "filigree",
+  "seed": 50394,
+  "resolution": 512,
+  "color": "#ac7936",
+  "accent": "#f4d492",
+  "roughness": 0.32,
+  "metallic": 0.95,
+  "scale": 5,
+  "depth": 0.38,
+  "wear": 0.18,
+  "micro": 0.24,
+  "glow": 0,
+  "shape": 0.5,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [],
+  "graph": []
+}
