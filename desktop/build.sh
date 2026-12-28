@@ -7,7 +7,7 @@ APP="$BUILD/TextureForge.app"
 mkdir -p "$BUILD" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/TextureForge.iconset"
 swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
 mkdir -p "$APP/Contents/Resources/Engine/bin"
-cp "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
+cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
 cp -R "$ROOT/families" "$APP/Contents/Resources/Engine/"
 for file in forge textureforge tf-metal; do
   cp "$ROOT/bin/$file" "$APP/Contents/Resources/Engine/bin/$file"

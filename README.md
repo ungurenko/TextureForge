@@ -4,18 +4,57 @@
 
 **Design a surface once. Export a matching set of game textures from one editable recipe.**
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.1.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
 ![Presets](https://img.shields.io/badge/presets-52-b57c2c)
 
-[Download](https://github.com/ungurenko/TextureForge/releases/tag/v0.1.0) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Agent guide](#agent-guide)
+[Install with an agent](#agent-install) · [Download](https://github.com/ungurenko/TextureForge/releases/tag/v0.1.0) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
 *Dragon scales, enchanted steel, marble and walnut. Rendered in Blender under the same studio light.*
 
 </div>
+
+<a id="agent-install"></a>
+## 🤖 Install with your AI agent
+
+Copy this entire prompt into a coding agent with terminal access on your Mac. It will install the editor and CLI, make a sample material and check the exported maps. Replace “teal dragon scales” with your own idea if you like.
+
+```text
+Install TextureForge 0.1.0 on my Mac, then use it to create a material for me.
+My first material is teal dragon scales with a subtle metallic finish.
+
+1. Check for Apple Silicon and macOS 15 or newer. If unsupported, explain the
+   limitation and stop. Check Git, Swift and the Xcode Command Line Tools.
+   Ask me only when a system dialog or administrator approval is required.
+2. Use https://github.com/ungurenko/TextureForge as the source. Clone it into
+   a new user-owned folder or reuse a verified clean checkout. Read README.md
+   and package.blood. Verify version 0.1.0. Preserve existing installs and projects.
+3. Use anomalyco/blood 0.0.25. If missing, get the macOS ARM64 archive from
+   https://github.com/anomalyco/blood/releases/tag/v0.0.25 and verify it against
+   SHA256SUMS.txt. Install it locally without replacing other compiler versions.
+4. From the repository root, run ./build.sh, blood --frozen test and
+   ./desktop/build.sh. Install the built app from desktop/.build/TextureForge.app
+   in ~/Applications. Link the absolute path of bin/textureforge into ~/.local/bin
+   if available. Keep the checkout in place. Run ./bin/textureforge doctor and
+   ./bin/textureforge list. Resolve build errors before continuing.
+5. Choose the closest preset and create three 512 px variations in a fresh folder.
+   For the default request, run this from the repository root with a new OUT path:
+   ./bin/textureforge variations --material dragon_scales --seed 42 --size 512 --count 3 --out "$OUT"
+   Inspect each preview.png and quality.json. If you can view images, tell me
+   which variant fits best and why. Otherwise show me the three files to choose.
+6. Render the selected recipe.json at 2048 px to a new folder using
+   ./bin/textureforge render --recipe "$RECIPE" --size 2048 --out "$FINAL"
+   Verify the base color, normal, roughness, metallic and height PNGs. Show me
+   the final preview and give me the app, CLI, recipe and export paths, plus
+   one exact command to reproduce the result. Use this local CLI for future
+   material requests in this project. Keep the files local.
+7. If Blender or Unity is present, explain which integration is available.
+   Ask before changing an existing scene, game project or editor installation.
+```
 
 ## 🎯 What is TextureForge?
 
@@ -185,4 +224,6 @@ Eyes and hair cards use dedicated UV layouts. For repeating surfaces, check the 
 
 ## 📄 Licensing
 
-The [Blood MIT notice](LICENSE-Blood.txt) covers Blood. The [Blender extension](integrations/blender/textureforge_blender/blender_manifest.toml) uses [GPL-3.0-or-later](integrations/blender/textureforge_blender/COPYING). No general open-source license has been granted for the remaining TextureForge code.
+TextureForge, including version 0.1.0, is available under the [MIT License](LICENSE). Keep the copyright and permission notice with copies or substantial portions of the software.
+
+Blood has its own [MIT notice](LICENSE-Blood.txt). The [Blender extension](integrations/blender/textureforge_blender/blender_manifest.toml) remains under [GPL-3.0-or-later](integrations/blender/textureforge_blender/COPYING).
