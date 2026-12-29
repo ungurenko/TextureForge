@@ -95,6 +95,7 @@ final class Editor: ObservableObject {
     private var lastDate = Date.distantPast
     private var autosaveWork: Task<Void, Never>?
     private let root: URL
+    let shaderProfiles: [UnityProfile]
     private let autosave: URL
     private let tmp: URL
 
@@ -107,6 +108,7 @@ final class Editor: ObservableObject {
         #else
         root = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Engine", isDirectory: true)
         #endif
+        shaderProfiles = UnityProfile.load(root: root)
         let support = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TextureForge", isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         autosave = support.appendingPathComponent("autosave.textureforge")
@@ -184,7 +186,8 @@ final class Editor: ObservableObject {
         }
         lastEdit = key; lastDate = now
         recipe = next; redoStack.removeAll()
-        schedulePreview(); scheduleAutosave()
+        if key != "shader" { schedulePreview() }
+        scheduleAutosave()
     }
     func binding<T>(_ path: WritableKeyPath<Recipe, T>, _ key: String) -> Binding<T> {
         Binding(get: { self.recipe[keyPath: path] }, set: { value in self.edit(key) { $0[keyPath: path] = value } })
@@ -260,13 +263,14 @@ final class Editor: ObservableObject {
             }
         }
     }
-    nonisolated static func runCLI(_ recipe: Recipe, executable: URL, temp: URL, image: Data?, size: Int, full: Bool = false, ticket: JobTicket? = nil, inputs: [String: Data] = [:], backend: String = "auto") throws -> URL {
+    nonisolated static func runCLI(_ recipe: Recipe, executable: URL, temp: URL, image: Data?, size: Int, full: Bool = false, unity: Bool = false, ticket: JobTicket? = nil, inputs: [String: Data] = [:], backend: String = "auto") throws -> URL {
         let fm = FileManager.default
         let job = temp.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: job, withIntermediateDirectories: true)
         let input = job.appendingPathComponent("recipe.json"), output = job.appendingPathComponent("maps", isDirectory: true)
         try JSONEncoder().encode(recipe).write(to: input, options: .atomic)
         var args = [full ? "generate" : "preview", "--recipe", input.path, "--out", output.path, "--size", String(size), "--seed", String(recipe.seed), "--backend", backend]
+        if unity { args += ["--target", "unity"] }
         if let image = image {
             let path = job.appendingPathComponent("source.png")
             try image.write(to: path); args += ["--input", path.path]
@@ -538,12 +542,28 @@ final class Editor: ObservableObject {
     func cancelExport() {
         exportWork?.cancel(); exportTicket?.cancel(); exporting = false; batchTotal = 0; status = "Экспорт отменён"
     }
-    func export() {
+    func revealUnityKit() {
+        let kit = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Engine/integrations/unity")
+        NSWorkspace.shared.activateFileViewerSelecting(["Editor", "Shaders"].map { kit.appendingPathComponent($0) })
+    }
+
+    func export() { chooseExportFolder(unity: false) }
+    func exportUnity() { chooseExportFolder(unity: true) }
+
+    private func chooseExportFolder(unity: Bool) {
         guard !exporting else { return }
         guard hasCLI else { error = ui("Генератор не найден по пути") + " " + cli.path; return }
-        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
         panel.prompt = ui("Экспортировать сюда"); panel.message = ui("Будет создана новая папка с картами материала.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
+        exportMaps(to: folder, unity: unity) { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+    }
+
+    func exportMaps(to folder: URL, unity: Bool, onSuccess: @escaping (URL) -> Void) {
+        guard !exporting else { return }
         let current = localized(recipe), executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         exporting = true; status = "Экспорт карт"
         let job = JobTicket()
@@ -551,7 +571,7 @@ final class Editor: ObservableObject {
         exportWork = Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.resolution, full: true, ticket: job, inputs: inputs, backend: mode)
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.resolution, full: true, unity: unity, ticket: job, inputs: inputs, backend: mode)
                     defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
                     try job.check()
                     let staging = folder.appendingPathComponent(".TextureForge-" + UUID().uuidString, isDirectory: true)
@@ -571,7 +591,9 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             exporting = false
             switch result {
-            case .success(let url): status = "Экспорт завершён · " + SurfaceRenderer.backend(url); NSWorkspace.shared.activateFileViewerSelecting([url])
+            case .success(let url):
+                status = "Экспорт завершён · " + SurfaceRenderer.backend(url)
+                onSuccess(url)
             case .failure(let e): self.error = e.localizedDescription; status = "Ошибка экспорта"
             }
         }

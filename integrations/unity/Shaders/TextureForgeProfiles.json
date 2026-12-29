@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "common": ["basecolor", "normal", "metallic_smoothness", "ao", "emission"],
+  "high_only": ["ao", "eye.height", "silk.mask", "leather.mask"],
+  "skip_low": ["normal"],
+  "profiles": [
+    {"id":"skin",       "sample":"skin_rose",       "surface":"opaque",      "extra":["thickness","subsurface"], "matchers":["skin"]},
+    {"id":"eye",        "sample":"eye_blue",        "surface":"opaque",      "extra":["mask","height"],          "matchers":["eye"]},
+    {"id":"hair",       "sample":"raven",           "surface":"cutout",      "extra":["anisotropy","mask"],      "matchers":["hair"]},
+    {"id":"fur",        "sample":"raven",           "surface":"cutout",      "extra":["height","mask"],          "matchers":[]},
+    {"id":"silk",       "sample":"brocade",         "surface":"opaque",      "extra":["anisotropy","mask"],      "matchers":["fabric.brocade"]},
+    {"id":"velvet",     "sample":"scarlet_cloth",   "surface":"opaque",      "extra":["height"],                 "matchers":[]},
+    {"id":"leather",    "sample":"embossed",        "surface":"opaque",      "extra":["cavity","mask"],          "matchers":["leather"]},
+    {"id":"metal",      "sample":"gold_engraving",  "surface":"opaque",      "extra":["anisotropy","mask"],      "matchers":["metal"]},
+    {"id":"gemstone",   "sample":"crystal",         "surface":"opaque",      "extra":["height","mask"],          "matchers":[]},
+    {"id":"crystal",    "sample":"crystal",         "surface":"transparent", "extra":["thickness","mask"],       "matchers":["fantasy.crystal"]},
+    {"id":"iridescent", "sample":"dragon_scales",   "surface":"opaque",      "extra":["height","mask"],          "matchers":["fantasy.scales"]},
+    {"id":"ice",        "sample":"ice",             "surface":"opaque",      "extra":["thickness","mask"],       "matchers":["nature.ice"]},
+    {"id":"lava",       "sample":"lava",            "surface":"opaque",      "extra":["mask"],                   "matchers":["nature.lava"]},
+    {"id":"organic",    "sample":"serpent",         "surface":"opaque",      "extra":["thickness","mask"],       "matchers":[]},
+    {"id":"magic",      "sample":"enchanted_steel", "surface":"opaque",      "extra":["mask"],                   "matchers":["metal.runes","fantasy.runes"]},
+    {"id":"holographic","sample":"runes",           "surface":"transparent", "extra":["mask"],                   "matchers":[]},
+    {"id":"ethereal",   "sample":"veil",            "surface":"transparent", "extra":["thickness"],              "matchers":["fabric.gauze"]}
+  ]
+}

@@ -18,6 +18,7 @@ Seed = Annotated[int, Field(ge=0, le=1_000_000_000)]
 Scale = Annotated[int, Field(ge=1, le=128)]
 Language = Literal["en", "ru"]
 Backend = Literal["auto", "cpu", "metal"]
+ShaderId = Annotated[str, Field(pattern=r"^[a-z]{2,32}$")]
 Profile = Literal["Cinematic", "High", "Medium", "Low", "Mobile"]
 Channel = Literal["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
                   "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy"]
@@ -58,6 +59,7 @@ class Recipe(StrictModel):
     category: str = Field(min_length=1, max_length=80)
     generator: str = Field(min_length=1, max_length=80)
     pattern: str = Field(min_length=1, max_length=80)
+    shader: ShaderId = "lit"
     description: str = Field(max_length=1000)
     tags: list[str] = Field(max_length=32)
     origin: Literal["TextureForge"] = "TextureForge"
@@ -216,6 +218,13 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     quality_file = out / "quality.json"
     quality = json.loads(quality_file.read_text()) if quality_file.is_file() else None
     files = [*maps.values(), str(recipe_file), str(out / "preview.png")]
+    shader_file = out / "shader.json"
+    shader = None
+    if shader_file.is_file():
+        shader = json.loads(shader_file.read_text())
+        if shader.get("version") != 1 or not shader.get("maps") or set(shader["maps"]) - maps.keys():
+            raise RuntimeError("Incomplete TextureForge shader export")
+        files.append(str(shader_file))
     if (out / "sources.json").is_file():
         files.append(str(out / "sources.json"))
     if quality:
@@ -224,6 +233,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     inputs = inputs or {}
     rec = dict(id="local:tf-" + uuid.uuid4().hex, provider="local", kind="material", title=actual["name"],
                tags=actual["tags"], description=actual["description"], maps=maps, preview=str(out / "preview.png"),
+               textureforge_shader=str(shader_file) if shader else None,
                textureforge_recipe=actual, textureforge_input=inputs.get("basecolor"), textureforge_inputs=inputs,
                textureforge_input_hashes=input_digests or {},
                textureforge_compute=compute, textureforge_filter=filter_name, textureforge_family=family, quality=quality, elapsed_ms=elapsed_ms,
@@ -235,7 +245,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     with db() as c:
         a = put(c, rec)
     return {**{k: a[k] for k in ("id", "path", "maps", "preview", "sha256", "dependencies")},
-            "seed": actual["seed"], "compute": compute, "quality": quality, "elapsed_ms": elapsed_ms,
+            "shader": shader, "seed": actual["seed"], "compute": compute, "quality": quality, "elapsed_ms": elapsed_ms,
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 
@@ -280,6 +290,8 @@ def generate(p):
             recipe_path = Path(f.name)
         cmd += ["--recipe", str(recipe_path)]
     cmd += ["--out", str(out), "--backend", p.get("backend", "auto")]
+    if p.get("shader") is not None:
+        cmd += ["--shader", p["shader"]]
     if p.get("size") is not None:
         cmd += ["--size", str(p["size"])]
     if p.get("seed") is not None:
@@ -360,7 +372,8 @@ def family(p):
     reserve(p["size"], len(specs[p["family"]]["presets"]))
     out = HOME / "derived" / ("textureforge-family-" + uuid.uuid4().hex)
     language = ["--language", p["language"]] if p.get("language") else []
-    _, elapsed = invoke(["family", *language, "--family", p["family"], "--rarity", p["rarity"],
+    shader = ["--shader", p["shader"]] if p.get("shader") else []
+    _, elapsed = invoke(["family", *language, *shader, "--family", p["family"], "--rarity", p["rarity"],
                          "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
     meta = {"id": p["family"], "rarity": p["rarity"], "spec": specs[p["family"]]}
     assets = [publish_folder(out / name, [], family=meta, elapsed_ms=elapsed) for name in specs[p["family"]]["presets"]]
@@ -404,7 +417,15 @@ def execute(p):
         a = verified(p["asset"])
         maps = a.get("maps", {})
         supported = {"basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity", "metallic_smoothness"}
-        maps = {k: verified_file(a, k)[0] for k in maps if k in supported}
+        if p["engine"] == "unity" and a.get("textureforge_shader"):
+            manifest = verified_artifact(a, a["textureforge_shader"], "shader.json")[0]
+            supported = set(json.loads(Path(manifest).read_text())["maps"])
+            if "shader" not in getattr(unity_tf, "CHANNELS", ()):
+                raise RuntimeError("This host needs the TextureForge shader-aware Unity bridge.")
+            maps = {k: verified_file(a, k)[0] for k in supported}
+            maps["shader"] = manifest
+        else:
+            maps = {k: verified_file(a, k)[0] for k in maps if k in supported}
         out = HOME / "derived" / ("tf-render-" + uuid.uuid4().hex)
         out.mkdir()
         if p["engine"] == "unity":
@@ -422,16 +443,17 @@ def register(m):
     @m.tool()
     def textureforge_schema(language: Language | None = None) -> dict[str, Any]:
         """List local presets and return the validated TextureForge recipe schema."""
-        return {**presets(), "engine": invoke(["doctor"])[0], "families": families(language), "recipe_schema": Recipe.model_json_schema()}
+        return {**presets(), "engine": invoke(["doctor"])[0], "families": families(language),
+                "unity_shaders": invoke(["shaders"])[0], "recipe_schema": Recipe.model_json_schema()}
 
     @m.tool()
     async def textureforge_generate(material: str | None = None, recipe: Recipe | None = None,
                                     input_asset: str | None = None, size: Size | None = None,
                                     seed: Seed | None = None, filter: Literal["seamless", "stylize"] | None = None,
                                     use_source_maps: bool = True, background: bool = False, backend: Backend = "auto",
-                                    language: Language | None = None) -> dict[str, Any]:
-        """Generate and catalog a material from one preset or recipe. Language sets built-in preset metadata. Optional input is a verified asset ID."""
-        p = dict(action="generate", backend=backend, language=language, material=material, recipe=recipe.model_dump() if recipe else None,
+                                    language: Language | None = None, shader: ShaderId | None = None) -> dict[str, Any]:
+        """Generate and catalog a material from one preset or recipe. Use shader="auto", "lit" or a profile ID from textureforge_schema."""
+        p = dict(action="generate", backend=backend, language=language, shader=shader, material=material, recipe=recipe.model_dump() if recipe else None,
                  input_asset=input_asset, size=size, seed=seed, filter=filter, use_source_maps=use_source_maps)
         return await jobs.submit("textureforge", p, background)
 
@@ -439,18 +461,18 @@ def register(m):
     async def textureforge_variations(material: str | None = None, asset: str | None = None,
                                       count: Annotated[int, Field(ge=2, le=12)] = 4, size: Size | None = None,
                                       seed: Seed | None = None, background: bool = False, backend: Backend = "auto",
-                                      language: Language | None = None) -> dict[str, Any]:
+                                      language: Language | None = None, shader: ShaderId | None = None) -> dict[str, Any]:
         """Generate and catalog 2–12 consecutive seeds from a preset or a TextureForge asset. Language applies to presets."""
-        return await jobs.submit("textureforge", dict(action="variations", backend=backend, language=language, material=material, asset=asset,
+        return await jobs.submit("textureforge", dict(action="variations", backend=backend, language=language, shader=shader, material=material, asset=asset,
                                                         count=count, size=size, seed=seed), background)
 
     @m.tool()
     async def textureforge_family(family: Literal["order", "celestial", "chimera", "immortal", "depths"],
                                   rarity: Literal["common", "rare", "relic"] = "rare", size: Size = 512,
                                   background: bool = False, backend: Backend = "auto",
-                                  language: Language | None = None) -> dict[str, Any]:
+                                  language: Language | None = None, shader: ShaderId | None = None) -> dict[str, Any]:
         """Generate and catalog a faction's material family with a shared rarity."""
-        return await jobs.submit("textureforge", dict(action="family", backend=backend, language=language, family=family, rarity=rarity, size=size), background)
+        return await jobs.submit("textureforge", dict(action="family", backend=backend, language=language, shader=shader, family=family, rarity=rarity, size=size), background)
 
     @m.tool()
     async def textureforge_analyze(asset: str, channel: Channel = "basecolor", background: bool = False) -> dict[str, Any]:

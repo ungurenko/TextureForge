@@ -7,8 +7,13 @@ pub struct Family {
     motif: str
     presets: Vec<str>
 }
-pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool,language: str) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
+pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool,language: str,args: Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
     if !one(id,"|order|celestial|chimera|immortal|depths|") || !one(rarity,"|common|rare|relic|") { return error("Unknown family or rarity") }
+    let target = arg(args,"--target","all")
+    let normal = arg(args,"--normal","gl")
+    let dx = normal == "dx"
+    let shader = arg(args,"--shader","")
+    if !shader.is_empty() && shader_sample(root,shader)?.is_empty() { return error("Unknown Unity shader. See textureforge shaders") }
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
     std.sys.Fs.make_dir_all(out)?
     std.sys.Fs.create_dir("$out/.writing")?
@@ -27,6 +32,10 @@ pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial:
         if mat.contains("/") || mat.contains("..") { return error("Invalid member") }
         let r = std.json.decode<Recipe>(std.sys.Fs.read_text("$root/presets/$mat.json")?)?
         if language == "en" { translate_preset(root,mat,mut r)? }
+        if !shader.is_empty() { r.shader = shader.clone() }
+        let binding = shader_binding(root,r,normal)?
+        if binding.id.is_empty() { return error("Unknown Unity shader or incompatible catalog. See textureforge shaders") }
+        let profile = export_plan(target,binding)
         r.resolution = size
         if rarity == "common" { r.wear = sat(r.wear*1.35); r.glow *= 0.26 }
         if rarity == "relic" && r.generator == "metal" {
@@ -39,12 +48,13 @@ pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial:
         if gpu {
             std.sys.Fs.create_dir("$dest/.writing")?
             defer { std.sys.Fs.remove("$dest/.writing") ?? () }
-            if !gpu_batch(dest,r,[],[],[],[],Cache {},false,false,"all","","family",0,1,1)? { return error(gpu_error(dest)) }
-            gpu_quality(dest,r,false)?
+            if !gpu_batch(dest,r,[],[],[],[],Cache {},dx,false,profile,"","family",0,1,1)? { return error(gpu_error(dest)) }
+            gpu_quality(dest,r,dx)?
         } else {
             let p = raster(r,[],[],[],[],serial)
-            export_maps(r,p,dest,false,false)?
+            export_maps(r,p,dest,dx,false,profile)?
         }
+        if target != "blender" { write_binding(dest,binding)? }
         std.sys.write_text("$dest/recipe.json",std.json.encode(r))?
     }
     std.sys.write_text("$out/family.json",std.json.encode(spec))?

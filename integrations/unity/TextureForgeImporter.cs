@@ -17,6 +17,146 @@ namespace TextureForgeIntegration
             "basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity", "metallic_smoothness"
         };
 
+        // These are data contracts for JsonUtility. A user export can only select a
+        // profile that exists in the catalog installed alongside the project shader.
+#pragma warning disable 0649
+        [Serializable] sealed class Catalog
+        {
+            public int version;
+            public string[] common, high_only, skip_low;
+            public Profile[] profiles;
+        }
+
+        [Serializable] sealed class Profile
+        {
+            public string id, surface;
+            public string[] extra;
+        }
+
+        [Serializable] sealed class Binding
+        {
+            public int version;
+            public string id, normal;
+            public int rotation;
+            public string[] maps;
+            [NonSerialized] public Shader shader;
+            [NonSerialized] public string surface;
+            public string Keyword => "_TF_" + id.ToUpperInvariant();
+        }
+#pragma warning restore 0649
+
+        static string Property(string channel) => channel switch
+        {
+            "basecolor" => "_BaseMap",
+            "normal" => "_BumpMap",
+            "metallic_smoothness" => "_MetallicGlossMap",
+            "ao" => "_OcclusionMap",
+            "emission" => "_EmissionMap",
+            "height" => "_ParallaxMap",
+            "mask" => "_MaskMap",
+            "thickness" => "_ThicknessMap",
+            "subsurface" => "_SubsurfaceMap",
+            "anisotropy" => "_AnisotropyMap",
+            "cavity" => "_CavityMap",
+            _ => throw new InvalidDataException("Unsupported TextureForge channel: " + channel)
+        };
+
+        static Binding ReadBinding(string source, TextureProfile profile)
+        {
+            string path = Path.Combine(source, "shader.json");
+            if (!File.Exists(path)) return null;
+            Shader shader = Shader.Find("TextureForge/Surface");
+            if (shader == null || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                throw new InvalidOperationException("Install the complete TextureForge Shaders folder under Assets (outside Editor). URP 17 is required.");
+            string shaderPath = AssetDatabase.GetAssetPath(shader);
+            string catalogPath = shaderPath.Substring(0, shaderPath.LastIndexOf('/') + 1) + "TextureForgeProfiles.json";
+            var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(catalogPath);
+            if (asset == null) throw new FileNotFoundException("Missing TextureForge shader catalog.", catalogPath);
+            Catalog catalog = JsonUtility.FromJson<Catalog>(asset.text);
+            Binding binding = JsonUtility.FromJson<Binding>(File.ReadAllText(path));
+            if (catalog?.version != 1 || catalog.common == null || catalog.high_only == null || catalog.skip_low == null
+                || binding?.version != 1 || string.IsNullOrEmpty(binding.id)
+                || (binding.normal != "gl" && binding.normal != "dx")
+                || binding.rotation < 0 || binding.rotation > 270 || binding.rotation % 90 != 0)
+                throw new InvalidDataException("Invalid or incompatible TextureForge shader.json.");
+            Profile spec = catalog.profiles?.FirstOrDefault(p => p.id == binding.id);
+            if (spec?.extra == null || !shader.keywordSpace.FindKeyword(binding.Keyword).isValid
+                || binding.maps == null || !catalog.common.Concat(spec.extra).SequenceEqual(binding.maps))
+                throw new InvalidDataException("Unknown TextureForge shader profile or mismatched maps: " + binding.id);
+            foreach (string channel in binding.maps)
+            {
+                if (shader.FindPropertyIndex(Property(channel)) < 0)
+                    throw new InvalidDataException("Shader is missing a property for " + channel);
+                string png = Path.Combine(source, channel + ".png");
+                if (!File.Exists(png)) throw new FileNotFoundException(binding.id + " requires " + channel + ".png", png);
+            }
+            // All tiers can use the same export. Do not retain references to
+            // maps that the selected shader variant never samples.
+            string tier = Tier(profile);
+            bool Matches(string[] rules, string channel) => rules.Contains(channel) || rules.Contains(binding.id + "." + channel);
+            binding.maps = binding.maps.Where(channel =>
+                (tier == "_TF_HIGH" || !Matches(catalog.high_only, channel)) &&
+                (tier != "_TF_LOW" || !Matches(catalog.skip_low, channel))).ToArray();
+            binding.shader = shader;
+            binding.surface = spec.surface;
+            return binding;
+        }
+
+        static string Tier(TextureProfile profile) => profile switch
+        {
+            TextureProfile.Cinematic or TextureProfile.High => "_TF_HIGH",
+            TextureProfile.Medium => "",
+            _ => "_TF_LOW"
+        };
+
+        static Material CreateSpecialized(Binding binding, TextureProfile profile, string folder)
+        {
+            var material = new Material(binding.shader) { name = "TextureForge" };
+            material.EnableKeyword(binding.Keyword);
+            if (Tier(profile) != "") material.EnableKeyword(Tier(profile));
+            material.SetFloat("_Direction", binding.rotation);
+            if (binding.id == "crystal") material.SetFloat("_Depth", .085f);
+            foreach (string channel in binding.maps)
+            {
+                string path = folder + "/" + channel + ".png";
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (texture == null) throw new InvalidDataException("Cannot load " + path);
+                material.SetTexture(Property(channel), texture);
+            }
+            if (binding.surface == "transparent")
+            {
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = (int)RenderQueue.Transparent;
+                material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_ZWrite", 0);
+                material.SetShaderPassEnabled("ShadowCaster", false);
+                material.SetShaderPassEnabled("DepthOnly", false);
+                material.SetShaderPassEnabled("DepthNormalsOnly", false);
+            }
+            else if (binding.surface == "cutout")
+            {
+                material.SetOverrideTag("RenderType", "TransparentCutout");
+                material.renderQueue = (int)RenderQueue.AlphaTest;
+                material.SetFloat("_Cull", (float)CullMode.Off);
+                material.SetFloat("_AlphaToMask", 1);
+                material.SetFloat("_Cutoff", binding.id == "fur" ? .19f : .4f);
+            }
+            // Replace generated maps on reimport, keeping artist adjustments
+            // only when the previous material uses this same response.
+            var previous = AssetDatabase.LoadAssetAtPath<Material>(folder + "/TextureForge.mat");
+            if (previous != null && previous.shader == binding.shader && previous.IsKeywordEnabled(binding.Keyword))
+            {
+                foreach (string key in new[] { "_Strength", "_Speed", "_Depth", "_Cutoff" })
+                    material.SetFloat(key, previous.GetFloat(key));
+                material.SetColor("_BaseColor", previous.GetColor("_BaseColor"));
+                material.SetColor("_EffectColor", previous.GetColor("_EffectColor"));
+                material.SetTextureScale("_BaseMap", previous.GetTextureScale("_BaseMap"));
+                material.SetTextureOffset("_BaseMap", previous.GetTextureOffset("_BaseMap"));
+            }
+            return material;
+        }
+
         static string ProjectRoot => Directory.GetParent(Application.dataPath).FullName;
 
         // The destination is an Assets-relative folder. Existing files are replaced in place,
@@ -32,9 +172,10 @@ namespace TextureForgeIntegration
                 throw new ArgumentException("Destination must be under Assets.");
             if (!File.Exists(Path.Combine(sourceDirectory, "basecolor.png")))
                 throw new FileNotFoundException("TextureForge basecolor.png is required.");
+            Binding binding = ReadBinding(sourceDirectory, profile);
             Directory.CreateDirectory(fullFolder);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            foreach (string channel in Channels)
+            foreach (string channel in binding?.maps ?? Channels)
             {
                 string src = Path.Combine(sourceDirectory, channel + ".png");
                 if (!File.Exists(src)) continue;
@@ -42,8 +183,11 @@ namespace TextureForgeIntegration
                 if (Path.GetFullPath(src) != Path.GetFullPath(dest)) File.Copy(src, dest, true);
                 string path = assetFolder + "/" + channel + ".png";
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-                Configure(path, channel, profile);
+                Configure(path, channel, profile, binding?.normal == "dx");
             }
+
+            if (binding != null)
+                return SaveMaterial(assetFolder, CreateSpecialized(binding, profile, assetFolder));
 
             string ChannelPath(string channel) => assetFolder + "/" + channel + ".png";
             bool Has(string channel) => File.Exists(Path.Combine(sourceDirectory, channel + ".png"));
@@ -142,6 +286,11 @@ namespace TextureForgeIntegration
                 fresh.SetFloat("_ZWrite", 0); fresh.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 fresh.SetOverrideTag("RenderType", "Transparent"); fresh.renderQueue = (int)RenderQueue.Transparent;
             }
+            return SaveMaterial(assetFolder, fresh);
+        }
+
+        static Material SaveMaterial(string assetFolder, Material fresh)
+        {
             string materialPath = assetFolder + "/TextureForge.mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
             if (existing == null) { AssetDatabase.CreateAsset(fresh, materialPath); existing = fresh; }
@@ -150,7 +299,7 @@ namespace TextureForgeIntegration
             return existing;
         }
 
-        static void Configure(string path, string channel, TextureProfile profile)
+        static void Configure(string path, string channel, TextureProfile profile, bool flipGreen = false)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new InvalidOperationException("No texture importer for " + path);
@@ -159,7 +308,7 @@ namespace TextureForgeIntegration
             importer.textureType = channel == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importer.sRGBTexture = channel == "basecolor" || channel == "emission";
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
-            if (channel == "normal") importer.flipGreenChannel = false; // TextureForge exports OpenGL +Y.
+            if (channel == "normal") importer.flipGreenChannel = flipGreen;
             // URP Lit samples the green channel for parallax; TextureForge height is grayscale.
             if (channel == "height") importer.swizzleG = TextureImporterSwizzle.R;
             importer.mipmapEnabled = true; importer.isReadable = false;
@@ -193,9 +342,15 @@ namespace TextureForgeIntegration
 
         internal static void Verify(string folder, string source, TextureProfile profile, Material material)
         {
+            Binding binding = ReadBinding(source, profile);
             int maxSize = profile == TextureProfile.Cinematic ? 8192 : profile == TextureProfile.High ? 4096
                 : profile == TextureProfile.Medium ? 2048 : 1024;
-            foreach (string channel in Channels)
+            if (binding != null && (material == null || material.shader != binding.shader
+                || !material.IsKeywordEnabled(binding.Keyword)
+                || material.IsKeywordEnabled("_TF_HIGH") != (Tier(profile) == "_TF_HIGH")
+                || material.IsKeywordEnabled("_TF_LOW") != (Tier(profile) == "_TF_LOW")))
+                throw new InvalidOperationException("Incorrect TextureForge shader or quality level.");
+            foreach (string channel in binding?.maps ?? Channels)
             {
                 if (!File.Exists(Path.Combine(source, channel + ".png"))) continue;
                 string path = folder + "/" + channel + ".png";
@@ -206,6 +361,10 @@ namespace TextureForgeIntegration
                     || !importer.GetPlatformTextureSettings("Android").overridden
                     || !importer.GetPlatformTextureSettings("iPhone").overridden)
                     throw new InvalidOperationException("Invalid import settings: " + path);
+                if (binding != null && (material.GetTexture(Property(channel)) == null
+                    || AssetDatabase.GetAssetPath(material.GetTexture(Property(channel))) != path
+                    || (channel == "normal" && importer.flipGreenChannel != (binding.normal == "dx"))))
+                    throw new InvalidOperationException("Invalid shader texture binding: " + path);
                 if (channel == "height" && profile == TextureProfile.Cinematic)
                 {
                     var desktop = importer.GetPlatformTextureSettings("Standalone");
@@ -219,6 +378,7 @@ namespace TextureForgeIntegration
                 if (channel == "height" && importer.swizzleG != TextureImporterSwizzle.R)
                     throw new InvalidOperationException("URP height must sample red in its green channel.");
             }
+            if (binding != null) return;
             if (material == null || material.GetTexture("_BaseMap") == null
                 || (File.Exists(Path.Combine(source, "normal.png")) && material.GetTexture("_BumpMap") == null)
                 || (File.Exists(Path.Combine(source, "height.png")) && material.GetTexture("_ParallaxMap") == null)

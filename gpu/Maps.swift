@@ -98,6 +98,7 @@ func exportMaps(device: MTLDevice, queue: MTLCommandQueue, library: MTLLibrary,
         if i == 17 {
             if pack.isEmpty { continue }
         } else {
+            if target.hasPrefix("|") && !target.contains("|\(names[i])|") { continue }
             if target == "unity" && i > 8 && i != 16 { continue }
             if target == "blender" && (i == 8 || i == 9) { continue }
             if fast && ![0,1,2,3,6,16].contains(i) { continue }

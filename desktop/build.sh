@@ -11,6 +11,11 @@ cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
 cp -R "$HERE"/Resources/*.lproj "$APP/Contents/Resources/"
 cp -R "$ROOT/locales" "$APP/Contents/Resources/Engine/"
 cp -R "$ROOT/families" "$APP/Contents/Resources/Engine/"
+KIT="$APP/Contents/Resources/Engine/integrations/unity"
+mkdir -p "$KIT/Editor" "$KIT/Shaders"
+cp "$ROOT/integrations/unity/TextureForgeImporter.cs" "$KIT/Editor/"
+cp "$ROOT/LICENSE" "$KIT/Shaders/TextureForgeLicense.txt"
+cp "$ROOT"/integrations/unity/Shaders/*.{json,shader,hlsl} "$KIT/Shaders/"
 for file in forge textureforge tf-metal; do
   cp "$ROOT/bin/$file" "$APP/Contents/Resources/Engine/bin/$file"
 done

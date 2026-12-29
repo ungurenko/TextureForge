@@ -98,6 +98,7 @@ pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,targ
     let names = maps()
     for i in 0..names.len() {
         let name = names[i]
+        if target.starts_with("|") && !one(name,target) { continue }
         if target == "unity" && i > 8 && i != 16 { continue }
         if target == "blender" && (i == 8 || i == 9) { continue }
         if fast && i != 0 && i != 1 && i != 2 && i != 3 && i != 6 && i != 16 { continue }

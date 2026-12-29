@@ -13,7 +13,7 @@ pub fn error(msg: str) -> u8 needs { std.sys.Stdio } {
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks } fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
     let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
     if args.is_empty() || args[0] == "--help" {
-        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend auto|cpu|metal, --language en|ru (built-in preset and family metadata), --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
+        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | shaders | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --shader lit|auto|ID (see shaders), --backend auto|cpu|metal, --language en|ru (built-in preset and family metadata), --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
         return 0
     }
     let invalid = check_options(args)
@@ -21,6 +21,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let op = args[0]
     let language = arg(args,"--language",std.sys.Env.var("TEXTUREFORGE_LANGUAGE") ?? "ru")
     if !one(language,"|en|ru|") { return error("Use --language en or ru") }
+    if op == "shaders" { std.sys.Stdio.write_out(std.json.encode(shader_catalog(dir)?))?; return 0 }
     if op == "patterns" { std.sys.Stdio.write_out(registry())?; return 0 }
     if op == "list" {
         let names: Vec<str> = []
@@ -45,7 +46,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     if op == "family" {
         let size = std.num.parse_u64(arg(args,"--size","512"))?
         let use_gpu = backend == "metal" || (backend == "auto" && installed && !serial && size >= 1024 && (invoke_gpu(["check"]) ?? false))
-        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial,language)?
+        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial,language,args)?
     }
     if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
     let input = arg(args,"--input","")
@@ -57,6 +58,10 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         return 0
     }
     let mat = arg(args,"--material","silver")
+    if args.contains("--shader") && !args.contains("--material") && !args.contains("--recipe") && op != "reference" {
+        mat = shader_sample(dir,arg(args,"--shader","lit"))?
+        if mat.is_empty() { return error("Unknown Unity shader. See textureforge shaders") }
+    }
     if mat.contains("/") || mat.contains("..") { return error("Invalid preset id") }
     let ref = op == "reference"
     let palette: Vec<Vec<u64>> = []
@@ -82,6 +87,9 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     r.seed = seed.to_u32()
     let msg = validate(r)
     if !msg.is_empty() { return error(msg) }
+    r.shader = arg(args,"--shader",r.shader)
+    let binding = shader_binding(dir,r,arg(args,"--normal","gl"))?
+    if binding.id.is_empty() { return error("Unknown Unity shader or incompatible catalog. See textureforge shaders") }
     let out = arg(args,"--out","TextureForge-$mat-$seed")
     if arg(args,"--cache","") == out { return error("Separate output and cache directories") }
     if args.contains("--node") && (!args.contains("--cache") || index_of(r.graph,arg(args,"--node","")) >= r.graph.len() || r.resolution*r.resolution*r.graph.len() > 67108864) {
@@ -170,7 +178,9 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     }
     let dx = arg(args,"--normal","gl") == "dx"
     let fast = op == "preview" && !args.contains("--mesh")
-    let profile = arg(args,"--target","all")
+    let destination = arg(args,"--target","all")
+    let use_shader = op != "preview" && destination != "blender"
+    let profile = if use_shader { export_plan(destination,binding) } else { destination.clone() }
     let batch = std.num.min(32u64,67108864u64/(n*n))
     for i in 0..count {
         let target = if count == 1 { out.clone() } else { "$out/$i" }
@@ -200,6 +210,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
             for value in cache.buffers[id] { bytes.push(byte(value)); bytes.push(0); bytes.push(0); bytes.push(255) }
             std.sys.Fs.write_atomic("$target/node.png",encode_channels(bytes,n,1))?
         }
+        if use_shader { write_binding(target,binding)? }
         record_inputs(target,args,filter)?
         std.sys.Fs.write_atomic("$target/recipe.json",std.json.encode(r))?
         if args.contains("--mesh") { blender_preview(dir,target,args)? }

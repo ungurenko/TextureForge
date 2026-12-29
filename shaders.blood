@@ -1,0 +1,81 @@
+namespace forge
+
+// The editor, Blood exporter and Unity importer ship the same small catalog.
+// User recipes select a profile, never a shader path, keyword or file name.
+@derive(std.Json)
+pub struct ShaderProfile {
+    id: str
+    sample: str
+    surface: str
+    extra: Vec<str>
+    matchers: Vec<str>
+}
+@derive(std.Json)
+pub struct ShaderCatalog {
+    version: u64
+    common: Vec<str>
+    high_only: Vec<str>
+    skip_low: Vec<str>
+    profiles: Vec<ShaderProfile>
+}
+@derive(std.Json)
+pub struct ShaderBinding {
+    version: u64 = 1
+    id: str = "lit"
+    normal: str = "gl"
+    rotation: u64 = 0
+    maps: Vec<str> = []
+}
+
+pub fn shader_catalog(root: str) -> ShaderCatalog needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    std.json.decode<ShaderCatalog>(std.sys.Fs.read_text("$root/integrations/unity/Shaders/TextureForgeProfiles.json")?)?
+}
+
+// A profile-only invocation starts with compatible UVs and masks.
+pub fn shader_sample(root: str,id: str) -> str needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    if id == "lit" || id == "auto" { return "silver" }
+    let catalog = shader_catalog(root)?
+    for p in catalog.profiles {
+        if p.id == id { return p.sample.clone() }
+    }
+    ""
+}
+
+pub fn shader_binding(root: str,r: Recipe,normal: str) -> ShaderBinding needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    if r.shader == "lit" { return ShaderBinding {} }
+    let catalog = shader_catalog(root)?
+    if catalog.version != 1 { return ShaderBinding { id:"" } }
+    let id = r.shader.clone()
+    if id == "auto" {
+        // A specific pattern (e.g. metal.runes) wins over its generator.
+        id = "lit"
+        for key in ["${r.generator}.${r.pattern}",r.generator.clone()] {
+            for p in catalog.profiles {
+                if p.matchers.contains(key) { id = p.id.clone(); break }
+            }
+            if id != "lit" { break }
+        }
+        if id == "lit" { return ShaderBinding {} }
+    }
+    for p in catalog.profiles {
+        if p.id == id {
+            let channels = catalog.common.clone()
+            for extra in p.extra { channels.push(extra.clone()) }
+            return ShaderBinding { id:id.clone(),normal:normal.clone(),rotation:r.rotation,maps:move channels }
+        }
+    }
+    ShaderBinding { id:"" }
+}
+
+// Only the compact Unity export drops maps. The full export stays editable.
+pub fn export_plan(target: str,binding: ShaderBinding) -> str {
+    if target != "unity" || binding.id == "lit" { return target.clone() }
+    let plan = "|preview|"
+    for channel in binding.maps { plan = "${plan}${channel}|" }
+    plan
+}
+pub fn write_binding(dir: str,binding: ShaderBinding) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if binding.id != "lit" {
+        std.sys.Fs.write_atomic("$dir/shader.json",std.json.encode(binding))?
+    }
+}

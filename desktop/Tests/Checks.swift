@@ -70,6 +70,27 @@ struct Checks {
             let restored = Editor(supportDirectory: folder, preferences: preferences)
             try require(restored.language == .en, "Saved language")
             restored.shutdown()
+            try require(editor.shaderProfiles.count == 17, "Unity catalog")
+            try require(editor.shaderProfiles.allSatisfy { $0.name(in: .en) != $0.name(in: .ru) }, "Profile labels")
+            editor.edit("shader") { $0.shader = "metal" }
+            let encodedProfile = try JSONEncoder().encode(editor.recipe)
+            let unityRecipe = try JSONDecoder().decode(Recipe.self, from: encodedProfile)
+            try require(unityRecipe.shader == "metal", "Preserve profile across a save")
+            var outputs = [URL]()
+            for unity in [true, false] {
+                editor.exportMaps(to: folder, unity: unity) { outputs.append($0) }
+                try await wait { !editor.exporting }
+                try require(editor.error == nil, "Material export: " + (editor.error ?? ""))
+            }
+            try require(outputs.count == 2 && outputs[0] != outputs[1], "Export must keep the previous material")
+            let unity = outputs[0]
+            let sidecar = try JSONSerialization.jsonObject(with: Data(contentsOf: unity.appendingPathComponent("shader.json"))) as? [String:Any]
+            try require(sidecar?["id"] as? String == "metal" && !FileManager.default.fileExists(atPath: unity.appendingPathComponent("roughness.png").path), "Compact Unity export")
+            try require(FileManager.default.fileExists(atPath: outputs[1].appendingPathComponent("roughness.png").path), "Full export keeps editable maps")
+            let published = try Recipe.decode(Data(contentsOf: unity.appendingPathComponent("recipe.json")))
+            try require(published.shader == unityRecipe.shader && published.seed == unityRecipe.seed, "Published recipe")
+            editor.undo()
+            try require(editor.recipe == originalRecipe, "Undo shader choice")
             editor.nameBinding.wrappedValue = "Шёлк / Custom"
             editor.language = .ru
             try require(editor.displayName == "Шёлк / Custom", "Custom name in Russian")

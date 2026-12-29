@@ -63,6 +63,9 @@ struct Capture {
                     if let steel = editor.library.first(where: { $0.tags.contains("enchanted_steel") }) {
                         editor.selectPreset(steel)
                     }
+                    editor.edit("shader") { $0.shader = "magic" }
+                    while editor.busy { try? await Task.sleep(nanoseconds: 80_000_000) }
+                    await shot("Unity")
                     editor.selectedSection = "Слои"
                     await shot("Layers")
                     editor.recipe.graph = [GraphNode(id: "noise", op: "perlin")]

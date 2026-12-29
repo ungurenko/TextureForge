@@ -123,6 +123,21 @@ struct MaterialEditor: View {
             SectionTitle(title: editor.ui("Основные свойства"), icon: "circle.lefthalf.filled")
             TextField(editor.ui("Название материала"), text: editor.nameBinding).textFieldStyle(.roundedBorder)
                 .font(.system(size: 12))
+            Picker(editor.ui("Шейдер Unity"), selection: Binding(
+                get: { editor.recipe.shader ?? "lit" },
+                set: { id in editor.edit("shader") { $0.shader = id == "lit" ? nil : id } }
+            )) {
+                Text("URP Lit").tag("lit")
+                Text(editor.ui("Авто")).tag("auto")
+                Divider()
+                ForEach(editor.shaderProfiles) { profile in
+                    Text(profile.name(in: editor.language)).tag(profile.id)
+                }
+            }.font(.system(size: 12))
+            if let shader = editor.recipe.shader, shader != "lit" {
+                Text(editor.ui("Здесь видны карты. Эффект шейдера появится в Unity."))
+                    .font(.system(size: 11)).foregroundStyle(p.muted).fixedSize(horizontal: false, vertical: true)
+            }
             ColorField(title: editor.ui("Базовый цвет"), hex: editor.binding(\.color, "color"))
             ColorField(title: editor.ui("Акцент"), hex: editor.binding(\.accent, "accent"))
             ParameterSlider(title: editor.ui("Шероховатость"), value: editor.binding(\.roughness, "roughness"))

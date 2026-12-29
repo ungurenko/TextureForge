@@ -278,3 +278,9 @@
 "Язык" = "Language";
 "Добавить слой" = "Add Layer";
 "Добавить узел" = "Add Node";
+
+"Шейдер Unity" = "Unity shader";
+"Здесь видны карты. Эффект шейдера появится в Unity." = "This preview shows the maps. View the shader effect in Unity.";
+"Экспорт для Unity…" = "Export for Unity…";
+"Показать файлы для Unity в Finder" = "Show Unity Files in Finder";
+"Варианты экспорта" = "Export options";

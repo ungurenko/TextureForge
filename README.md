@@ -14,7 +14,7 @@
 
 Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
-[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
+[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
@@ -78,6 +78,9 @@ My first material is teal dragon scales with a subtle metallic finish.
    Keep the files local. Use this CLI for future material requests in this project.
 6. If Blender or Unity is present, explain which integration is available.
    Ask before changing an existing scene, game project or editor installation.
+   The v0.2.0 download supports standard URP Lit. For specialized Unity shaders,
+   follow integrations/unity/README.md on main and verify "$TF" shaders
+   using the CLI built from that same revision.
 ```
 
 ## 🎯 What is TextureForge?
@@ -162,7 +165,17 @@ For a more involved example, [imperial.json](recipes/imperial.json) multiplies t
 A full export writes **16 maps and a preview**, plus the resolved `recipe.json` and `quality.json`. Treat color and emission as sRGB. Treat normals, height, roughness and other data maps as linear. Thickness, cavity and occlusion derived from a height field are approximations. Inspect the material on your own geometry.
 
 - **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/TextureForge-Blender-1.0.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
-- **Unity URP 17.x** · Copy [TextureForgeImporter.cs](integrations/unity/TextureForgeImporter.cs) into an Editor folder. Choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
+- **Unity URP 17.x** · For standard Lit materials, copy [TextureForgeImporter.cs](integrations/unity/TextureForgeImporter.cs) into an Editor folder. Choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
+
+### TextureForge Shaders for Unity
+
+The [source build](#build-the-cli-and-editor) adds **17 shader profiles** for materials such as eyes, hair, silk, leather, brushed metal and refractive crystal. [Compare each profile with URP Lit](docs/shaders.png) under identical lighting. The v0.2.0 Mac download predates these profiles.
+
+1. In the Mac editor, choose **Export ▾ → Show Unity Files in Finder**. Copy the `Editor` and `Shaders` folders into `Assets/TextureForge/` in a URP project.
+2. Set **Material → Unity shader** to **Auto** or a specific profile, then choose **Export ▾ → Export for Unity…**. The editor previews the texture maps. Unity renders the specialized effect.
+3. In Unity, choose **Tools → TextureForge → Import → High**, select the export folder, then a destination. Apply `TextureForge.mat` to your mesh. For cheaper distance variants, import again to a separate folder at Medium or Mobile and assign the materials in a Unity LOD Group.
+
+The same profiles work from the CLI, recipes and Game Assets MCP. The [Unity guide](integrations/unity/README.md) lists the required maps, three shader tiers, material controls and setup for transparent surfaces.
 
 ## ⌨️ CLI cookbook
 
@@ -178,6 +191,8 @@ The Game Assets MCP adapter accepts `language` (`en` or `ru`) in `textureforge_s
 | List procedural patterns | `./bin/textureforge patterns` |
 | Preview a sphere in Blender | `./bin/textureforge preview --material marble --mesh sphere --light studio --size 512 --seed 42 --out work/marble` |
 | Export a Unity set | `./bin/textureforge export --recipe recipes/imperial.json --target unity --out work/armor` |
+| List Unity shader profiles (source build) | `./bin/textureforge shaders` |
+| Export glowing engraved steel (source build) | `./bin/textureforge export --target unity --shader magic --size 1024 --out work/moon` |
 | Generate a family | `./bin/textureforge family --family order --rarity relic --size 512 --out work/order` |
 | Inspect an image | `./bin/textureforge analyze --input work/dragon/basecolor.png` |
 | Build a local gallery | `./gallery.sh Library en` or `./gallery.sh Library-ru ru` (requires Node.js and Swift) |
@@ -228,6 +243,7 @@ flowchart LR
 | [surface.blood](surface.blood) · [graph.blood](graph.blood) · [cache.blood](cache.blood) | Surface generation, ordered mask dependencies and cached node results |
 | [metal.blood](metal.blood) · [GPU kernels](gpu) | Blood validates and packs the recipe. Swift runs Metal compute and parallel PNG compression. |
 | [desktop](desktop) | SwiftUI and SceneKit editor, project files and export jobs |
+| [shaders.blood](shaders.blood) · [Unity](integrations/unity/README.md) | Profile selection, map dependencies, URP shader library and Unity material importer |
 | [MCP adapter](integrations/mcp/textureforge.py) | Extension for an existing Game Assets MCP host. Its catalog, job system and registry are external dependencies. For standalone automation, call the CLI directly. |
 
 **Automation contract**
@@ -247,11 +263,14 @@ python3 tests/languages.py
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
 .venv/bin/python tests/check.py --metal
+.venv/bin/python tests/shaders.py --metal
 .venv/bin/python tests/metal.py
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrations/blender/tests/check.py
 ```
 
 The language checks compare all 52 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
+
+With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 17 profiles in a disposable URP project. See the [Unity test instructions](integrations/unity/README.md#verify-the-integration) for optional platform compiler checks.
 
 </details>
 

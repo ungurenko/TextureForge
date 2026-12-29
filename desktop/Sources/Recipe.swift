@@ -29,6 +29,8 @@ struct Recipe: Codable, Equatable {
     var name = "Новый материал"
     var category = "metal"
     var generator = "metal"
+    // Absence means legacy URP Lit, including projects saved before shader profiles.
+    var shader: String?
     var pattern = "plain"
     var description = ""
     var tags: [String] = []

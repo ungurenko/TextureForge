@@ -8,7 +8,7 @@ pub fn check_options(args: Vec<str>) -> str {
         if seen.contains(name) { return "Duplicate flag $name" }
         seen.push(name.clone())
         if name == "--serial" { i += 1; continue }
-        if !one(name,"|--padding|--anatomy|--geometry|--input|--out|--material|--recipe|--size|--seed|--count|--filter|--height-input|--roughness-input|--mask-input|--language|--backend|--normal|--cache|--family|--rarity|--mesh|--light|--tiles|--target|--format|--node|--pack|--gamma|--contrast|--saturation|--warmth|--flatten|") { return "Unknown option $name" }
+        if !one(name,"|--padding|--anatomy|--geometry|--input|--out|--material|--recipe|--size|--seed|--count|--filter|--height-input|--roughness-input|--mask-input|--language|--backend|--normal|--cache|--family|--rarity|--mesh|--light|--tiles|--target|--shader|--format|--node|--pack|--gamma|--contrast|--saturation|--warmth|--flatten|") { return "Unknown option $name" }
         if i+1 == args.len() || args[i+1].starts_with("--") || args[i+1].is_empty() { return "Missing value for $name" }
         i += 2
     }
@@ -23,6 +23,7 @@ pub fn check_options(args: Vec<str>) -> str {
     if seen.contains("--mesh") && args[0] != "preview" { return "Use preview for mesh rendering" }
     if seen.contains("--format") && args[0] != "process" { return "Use process for format conversion" }
     if seen.contains("--count") && args[0] != "variations" && args[0] != "reference" { return "Use variations for --count" }
+    if seen.contains("--shader") && (!one(args[0],"|generate|render|export|variations|reference|family|") || arg(args,"--target","all") == "blender") { return "Use --shader for a full or Unity material export" }
     if !one(arg(args,"--target","all"),"|unity|blender|all|") { return "Unknown export target" }
     if args.contains("--mesh") && arg(args,"--normal","gl") != "gl" { return "Blender preview requires OpenGL normals" }
     if !one(arg(args,"--format","png"),"|png|jpg|webp|tga|") { return "Unsupported output format" }

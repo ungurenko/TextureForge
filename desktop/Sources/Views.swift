@@ -103,10 +103,17 @@ struct Header: View {
             Button(action: editor.export) { Label(editor.ui("Экспорт"), systemImage: "square.and.arrow.up") }
                 .buttonStyle(ForgeButton(primary: true)).disabled(editor.exporting)
             Menu {
+                Button(editor.ui("Экспорт для Unity…"), action: editor.exportUnity)
+                Button(editor.ui("Показать файлы для Unity в Finder"), action: editor.revealUnityKit)
+                Divider()
                 Button(editor.ui("Экспорт карт…"), action: editor.export)
                 Button(editor.ui("Пакет вариантов…")) { editor.batchDialog = true }
-            } label: { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted) }
-                .menuStyle(.borderlessButton).fixedSize().disabled(editor.exporting)
+            } label: {
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(p.muted).frame(width: 24, height: 28).contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(editor.exporting)
+            .accessibilityLabel(editor.ui("Варианты экспорта")).help(editor.ui("Варианты экспорта"))
         }
         .padding(.leading, 84).padding(.trailing, 20).frame(height: 60)
         .background(p.panel)

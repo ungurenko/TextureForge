@@ -134,6 +134,9 @@ struct TextureForgeApp: App {
             CommandGroup(replacing: .saveItem) {
                 Button(editor.ui("Сохранить"), action: editor.save).keyboardShortcut("s")
                 Button(editor.ui("Сохранить как…"), action: editor.saveAs).keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(editor.ui("Экспорт для Unity…"), action: editor.exportUnity)
+                Button(editor.ui("Показать файлы для Unity в Finder"), action: editor.revealUnityKit)
+                Divider()
                 Button(editor.ui("Экспорт карт…"), action: editor.export).keyboardShortcut("e", modifiers: [.command, .shift])
                 Button(editor.ui("Пакетный экспорт…")) { editor.batchDialog = true }
             }

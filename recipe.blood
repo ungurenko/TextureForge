@@ -35,6 +35,7 @@ pub struct Recipe {
     seed: u32 = 42
     resolution: u64 = 512
     generator: str
+    shader: str = "lit"
     pattern: str = "plain"
     color: str = "#a8b8c6"
     accent: str = "#dbc084"
