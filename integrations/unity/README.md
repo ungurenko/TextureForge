@@ -2,7 +2,7 @@
 
 Choose a material response in TextureForge. The exporter writes the maps and a small `shader.json` file. Import the directory into Unity to create a material that uses those maps.
 
-**Availability** · The shader kit is in the source tree after v0.2.0. Build the [CLI and editor](../../README.md#build-the-cli-and-editor) from this revision. The original v0.2.0 download supports the standard Lit workflow.
+TextureForge 0.3.0 includes the importer and all 17 profiles in the [Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.3.0). If you only need the Unity files, [download the Unity URP kit](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-Unity-URP.zip).
 
 [![Unity URP Lit and TextureForge High renders of the same materials](../../docs/shaders.png)](../../docs/shaders.png)
 
@@ -11,7 +11,7 @@ Each pair uses the same recipe, geometry, lights and camera. The left image uses
 ## Try a material
 
 1. Use a project with the **Universal Render Pipeline** active. The tested versions are Unity 6000.7.1f1 and URP 17.7.0. Work in Linear color space.
-2. Copy [TextureForgeImporter.cs](TextureForgeImporter.cs) into `Assets/TextureForge/Editor/`. Copy the whole [Shaders](Shaders) directory to `Assets/TextureForge/Shaders/` outside Editor. From a new Mac build, choose **Export ▾ → Show Unity Files in Finder** and copy both selected folders under `Assets/TextureForge/`. Install one copy per project.
+2. Install one copy of the kit. From the ZIP, put the extracted `TextureForge` folder under `Assets`. From the Mac app, choose **Export ▾ → Show Unity Files in Finder** and copy both folders into `Assets/TextureForge/`. From source, copy [TextureForgeImporter.cs](TextureForgeImporter.cs) into `Assets/TextureForge/Editor/` and [Shaders](Shaders) into `Assets/TextureForge/Shaders/`.
 3. In the Mac inspector, choose **Material → Unity shader**. Select **Auto** for a matched profile or pick one explicitly. Choose **Export ▾ → Export for Unity…**. The editor uses SceneKit to preview PBR maps. Unity renders the profile itself.
 4. In Unity choose **Tools → TextureForge → Import → High**. Select the generated material folder, then a dedicated destination folder under `Assets`. Drag `TextureForge.mat` onto a mesh with UVs, normals and tangents.
 
@@ -53,11 +53,11 @@ Import one material per desired quality level. For distance changes, import into
 
 | Import menu | Shader tier | Desktop texture cap | Material texture inputs |
 | --- | --- | --- | --- |
-| Cinematic / High | High | 8192 / 4096 | 6–7, including normals, occlusion and full detail |
-| Medium | Medium | 2048 | 5–6, omitting occlusion, eye height, leather and silk detail masks |
-| Low / Mobile | Low | 1024 | 4–5, also omitting the normal map and screen refraction |
+| Cinematic / High | High | 8192 / 4096 | 6–8, including normals, occlusion and full detail |
+| Medium | Medium | 2048 | 5–7, omitting occlusion, eye height, leather and silk detail masks |
+| Low / Mobile | Low | 1024 | 4–6, also omitting the normal map and screen refraction |
 
-The importer sets mipmaps, linear data textures and ASTC overrides for iPhone and Android. The figures count TextureForge maps bound to the material. URP supplies lighting, shadow and camera textures separately. Mobile caps are at most 2048, or 1024 on Low and Mobile.
+The importer sets mipmaps, linear data textures and ASTC overrides for iPhone and Android. The figures count TextureForge maps bound to the material. Hair Studio cards use one additional flow map, included in the upper bound. URP supplies lighting, shadow and camera textures separately. Mobile caps are at most 2048, or 1024 on Low and Mobile.
 
 - **Effect strength** blends the response with its base. **Effect tint** colors the additional light. The original emission map still contributes at zero strength.
 - **Fibre angle** rotates the directional highlight on hair, metal and silk. The Hair Studio flow map already encodes the rotation of the strands, so the importer starts that angle at zero. **Optical depth** controls the eye, crystal and internal layers. **Motion speed** animates lava, magic, holographic and ethereal profiles. Set it to zero for repeatable comparisons.

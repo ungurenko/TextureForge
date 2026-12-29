@@ -6,7 +6,7 @@ A hair card is a small mesh that carries many visible strands in a texture. It c
 
 ## Make a pair of brows
 
-1. Build the [source version](../README.md#build-the-cli-and-editor) and open **Hair Studio** above the Library search field.
+1. Open [TextureForge 0.3.0 for Mac](https://github.com/ungurenko/TextureForge/releases/tag/v0.3.0) and choose **Hair Studio** above the Library search field.
 2. Select **Eyebrow**. Switch to the skin-tone background. Set arch height first, then adjust the density and spread. Inspect the tail at the intended screen size.
 3. Save a variant with **+**. Use **Compare** to check the silhouette and root color. Check alpha on both light and dark backgrounds.
 4. Save the project and export the first brow into its own folder. Turn on **Mirror horizontally** and export the second brow to another folder. Change the seed for slight asymmetry. The generator updates the strand directions when it reflects the curves.
@@ -26,7 +26,7 @@ A hair card is a small mesh that carries many visible strands in a texture. It c
 
 ## Reproduce an export
 
-Run these commands in the repository after building the CLI. Use fresh output paths.
+Use these commands from a source build, or replace `./bin/textureforge` with `"/Applications/TextureForge.app/Contents/Resources/Engine/bin/textureforge"` for the Mac download. Use fresh output paths.
 
 ```sh
 ./bin/textureforge generate --material studio_brows --size 1024 --language en --backend cpu --out work/first-brow
