@@ -278,6 +278,7 @@ struct LayerEditor: View {
 struct GraphEditor: View {
     @EnvironmentObject var editor: Editor
     @Environment(\.palette) private var p
+    private static let inputOps: Set<String> = ["add", "multiply", "max", "min", "invert"]
     private let operations = ["perlin", "worley", "value", "wave", "add", "multiply", "max", "min", "invert", "constant"]
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -288,12 +289,12 @@ struct GraphEditor: View {
                     ForEach(operations, id: \.self) { op in
                         Button(editor.ui(operationTitle(op))) {
                             editor.edit("add-node-" + UUID().uuidString) {
-                                if ["add", "multiply", "max", "min", "invert"].contains(op), $0.graph.isEmpty {
+                                if Self.inputOps.contains(op), $0.graph.isEmpty {
                                     $0.graph.append(GraphNode(id: "constant", op: "constant"))
                                 }
                                 let input = $0.graph.last?.id ?? ""
                                 var node = GraphNode(id: "node-" + String(UUID().uuidString.prefix(6)), op: op)
-                                if ["add", "multiply", "max", "min", "invert"].contains(op) { node.a = input; node.b = input }
+                                if Self.inputOps.contains(op) { node.a = input; node.b = input }
                                 $0.graph.append(node)
                             }
                         }
@@ -325,10 +326,10 @@ struct GraphEditor: View {
                     Text(node.id).font(.system(size: 10, design: .monospaced)).foregroundStyle(p.muted)
                     Picker(editor.ui("Операция"), selection: binding(index, \.op, node.op, "op")) {
                         ForEach(operations, id: \.self) { op in
-                            Text(editor.ui(operationTitle(op))).tag(op).disabled(index == 0 && ["add", "multiply", "max", "min", "invert"].contains(op))
+                            Text(editor.ui(operationTitle(op))).tag(op).disabled(index == 0 && Self.inputOps.contains(op))
                         }
                     }.font(.system(size: 11))
-                    if ["add", "multiply", "max", "min", "invert"].contains(node.op) {
+                    if Self.inputOps.contains(node.op) {
                         inputPicker(editor.ui("Вход A"), index, binding(index, \.a, node.a, "a"))
                         if node.op != "invert" { inputPicker(editor.ui("Вход B"), index, binding(index, \.b, node.b, "b")) }
                     } else if node.op == "constant" {
@@ -355,14 +356,12 @@ struct GraphEditor: View {
             return editor.recipe.graph[index][keyPath: path]
         }, set: { value in
             editor.edit("node-\(index)-\(key)") {
-                if $0.graph.indices.contains(index) {
-                    $0.graph[index][keyPath: path] = value
-                    if key == "op", ["add", "multiply", "max", "min", "invert"].contains($0.graph[index].op), index > 0 {
-                        let input = $0.graph[index - 1].id
-                        if $0.graph[index].a.isEmpty { $0.graph[index].a = input }
-                        if $0.graph[index].b.isEmpty { $0.graph[index].b = input }
-                    }
-                }
+                guard $0.graph.indices.contains(index) else { return }
+                $0.graph[index][keyPath: path] = value
+                guard key == "op", index > 0, Self.inputOps.contains($0.graph[index].op) else { return }
+                let input = $0.graph[index - 1].id
+                if $0.graph[index].a.isEmpty { $0.graph[index].a = input }
+                if $0.graph[index].b.isEmpty { $0.graph[index].b = input }
             }
         })
     }

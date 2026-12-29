@@ -45,6 +45,14 @@ namespace TextureForgeIntegration
         }
 #pragma warning restore 0649
 
+        internal static int MaxSize(TextureProfile profile) => profile switch
+        {
+            TextureProfile.Cinematic => 8192,
+            TextureProfile.High => 4096,
+            TextureProfile.Medium => 2048,
+            _ => 1024
+        };
+
         static string Property(string channel) => channel switch
         {
             "basecolor" => "_BaseMap",
@@ -316,8 +324,7 @@ namespace TextureForgeIntegration
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new InvalidOperationException("No texture importer for " + path);
-            int maxSize = profile == TextureProfile.Cinematic ? 8192 : profile == TextureProfile.High ? 4096
-                : profile == TextureProfile.Medium ? 2048 : profile == TextureProfile.Low ? 1024 : 1024;
+            int maxSize = MaxSize(profile);
             importer.textureType = channel == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importer.sRGBTexture = channel == "basecolor" || channel == "emission";
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
@@ -359,8 +366,7 @@ namespace TextureForgeIntegration
         internal static void Verify(string folder, string source, TextureProfile profile, Material material)
         {
             Binding binding = ReadBinding(source, profile);
-            int maxSize = profile == TextureProfile.Cinematic ? 8192 : profile == TextureProfile.High ? 4096
-                : profile == TextureProfile.Medium ? 2048 : 1024;
+            int maxSize = MaxSize(profile);
             if (binding != null && (material == null || material.shader != binding.shader
                 || !material.IsKeywordEnabled(binding.Keyword)
                 || material.IsKeywordEnabled("_TF_HIGH") != (Tier(profile) == "_TF_HIGH")

@@ -183,7 +183,7 @@ extension Checks {
         try require(other.inVFX && other.effects?.recipe == edited, "Native project open")
         let raw = folder.appendingPathComponent("VFX-recipe.json")
         try VFXEngine.write(edited,to: raw)
-        editor.inVFX = false
+        editor.leaveEffects()
         editor.receiveDrop([raw])
         try require(editor.inVFX && studio.recipe == edited && studio.document.project == nil, "Recipe drop")
         let bad = folder.appendingPathComponent("VFX-bad.json")

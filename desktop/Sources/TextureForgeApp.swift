@@ -103,29 +103,24 @@ struct MainWindow: View {
     }
 }
 
-@MainActor
-final class BatchOptions: ObservableObject {
-    @Published var count = 4
-}
-
 struct BatchExportSheet: View {
     @EnvironmentObject var editor: Editor
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
-    @StateObject private var options = BatchOptions()
+    @StudioState private var count = 4
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(editor.ui("Пакет вариантов")).font(.system(size: 20, weight: .semibold)).foregroundStyle(p.text)
             Text(editor.displayName).font(.system(size: 13, weight: .medium)).foregroundStyle(p.muted)
-            Stepper(editor.ui("Количество") + " · \(options.count)", value: $options.count, in: 2...min(1000, max(2, 1_000_000_001 - editor.recipe.seed)))
+            Stepper(editor.ui("Количество") + " · \(count)", value: $count, in: 2...min(1000, max(2, 1_000_000_001 - editor.recipe.seed)))
             Text(String(format: editor.ui("Размер %d × %d. Seed от %d до %d. Для каждого варианта будет создана папка с картами."),
-                        editor.recipe.resolution, editor.recipe.resolution, editor.recipe.seed, editor.recipe.seed + options.count - 1))
+                        editor.recipe.resolution, editor.recipe.resolution, editor.recipe.seed, editor.recipe.seed + count - 1))
                 .font(.system(size: 12)).foregroundStyle(p.muted).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button(editor.ui("Отмена")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(editor.ui("Выбрать папку…")) {
-                    let n = options.count
+                    let n = count
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { editor.chooseBatchFolder(count: n) }
                 }.buttonStyle(ForgeButton(primary: true)).keyboardShortcut(.defaultAction)
@@ -183,7 +178,7 @@ struct EditorCommands: Commands {
             }.keyboardShortcut("m", modifiers: [.command, .shift])
             Button("VFX Composer", action: editor.enterComposer).keyboardShortcut("k", modifiers: [.command, .shift])
             Button(editor.inVFX && !editor.inComposer ? editor.ui("К материалам") : "VFX Studio") {
-                if editor.inVFX && !editor.inComposer { editor.inVFX = false } else { editor.enterVFX() }
+                if editor.inVFX && !editor.inComposer { editor.leaveEffects() } else { editor.enterVFX() }
             }.keyboardShortcut("v", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {

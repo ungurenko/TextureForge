@@ -2,7 +2,6 @@
 from pathlib import Path
 import sys
 import bpy
-from mathutils import Vector
 
 path = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
 if path.exists() or path.suffix != '.blend':

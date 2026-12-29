@@ -11,7 +11,6 @@ import sys
 import unicodedata
 
 import bpy
-from mathutils import Vector
 
 
 def load(path):

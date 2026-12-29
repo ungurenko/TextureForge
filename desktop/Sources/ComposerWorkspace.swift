@@ -58,7 +58,7 @@ struct ComposerWorkspace: View {
                     else if let url = editor.effects?.latestExport { model.latest = url }
                 }
                 Divider()
-                Button(model.ui("К материалам")) { editor.inVFX = false }
+                Button(model.ui("К материалам")) { editor.leaveEffects() }
             } label: { Label(model.ui("Файл"),systemImage:"folder") }
                 .menuStyle(.borderlessButton).fixedSize()
             Button { model.save() } label: { Label(model.ui("Сохранить"),systemImage:"square.and.arrow.down") }

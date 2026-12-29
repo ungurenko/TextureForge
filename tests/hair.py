@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import json
 import numpy as np
-from check import ROOT, run, read, validate, digest
+from check import run, read, validate, digest
 
 
 def verify_card(path, bands, cov, horizontal):

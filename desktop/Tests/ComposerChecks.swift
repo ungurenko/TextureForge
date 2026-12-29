@@ -42,7 +42,7 @@ extension Checks {
         let saved = m.doc, file = folder.appendingPathComponent("scene.json")
         try m.write(file)
         m.replace(original)
-        editor.inVFX = false
+        editor.leaveEffects()
         editor.receiveDrop([file])
         try require(editor.inComposer && m.doc == saved && !m.dirty,"Open composition JSON")
         m.persist()
@@ -88,6 +88,10 @@ extension Checks {
         }
         editor.enterVFX()
         try require(!editor.inComposer && editor.inVFX,"Return to VFX Studio")
+        editor.enterComposer()
+        try require(editor.inVFX && editor.inComposer && m.doc == saved, "Reopen composition from VFX Studio")
+        editor.toggleLibrary()
+        try require(editor.inLibrary && !editor.inVFX && !editor.inComposer, "Library exits both effect modes")
         print("PASS Composer: events, keys, drag undo, recovery, nested kits and \(frames) frames compared to Blood")
     }
 }

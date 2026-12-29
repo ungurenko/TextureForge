@@ -37,6 +37,11 @@ pub fn encode_height(pixels: [Surface],n: u64) -> Vec<u8> {
     }
     png_bytes(scan.view_of(),n,16,0)
 }
+pub fn gray_pixels(w: [f32],n: u64) -> Vec<u8> {
+    let data = Vec.filled<u8>(n*n*4,255)
+    for i in 0..n*n { data[i*4] = byte(w[i]) }
+    encode_channels(data,n,1)
+}
 @overflow(wrap)
 pub fn encode_channels(data: [u8],n: u64,channels: u64) -> Vec<u8> {
     let scan = Vec.filled<u8>(n*(n*channels+1),0)

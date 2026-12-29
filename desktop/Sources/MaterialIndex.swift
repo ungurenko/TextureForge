@@ -73,7 +73,7 @@ enum LibraryScope: String, CaseIterable {
 
 extension Editor {
     func toggleLibrary() {
-        if inVFX { inVFX = false }
+        leaveEffects()
         if !inLibrary {
             let item = inStudio ? studio.material?.recipe.name : nil
             if libraryFocus.isEmpty {
@@ -101,8 +101,7 @@ extension Editor {
         materialIndex.title(generator + "." + pattern, language) ?? ui(PatternCatalog.title(pattern))
     }
 
-    func matches(_ item: Recipe, query: String) -> Bool {
-        let tokens = MaterialIndex.tokens(query)
+    func matches(_ item: Recipe, tokens: [String]) -> Bool {
         if tokens.isEmpty { return true }
         let terms = materialIndex.terms[item.name] ?? MaterialIndex.fold(
             ([item.name, item.description, item.category, generatorLabel(item.generator),

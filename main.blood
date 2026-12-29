@@ -61,13 +61,31 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     }
     if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
     let input = arg(args,"--input","")
-    if op == "analyze" {
-        if input.is_empty() { return error("Missing --input") }
-        let src = image.decode(std.sys.Fs.read(input)?,image.Caps { max_pixels:67108864 })?
-        let report = analyze(src.pixels,src.w.to_u64(),src.h.to_u64())
-        std.sys.Stdio.write_out(std.json.encode(report))?
-        return 0
-    }
+    if op == "analyze" { return run_analysis(input)? }
+    return run_material(args,dir,language,input,backend,installed)?
+}
+
+priv fn run_analysis(input: str) -> u8 needs { std.sys.Stdio,std.sys.Fs } fails { std.sys.IoError,image.Error } {
+    if input.is_empty() { return error("Missing --input") }
+    let src = image.decode(std.sys.Fs.read(input)?,image.Caps { max_pixels:67108864 })?
+    let report = analyze(src.pixels,src.w.to_u64(),src.h.to_u64())
+    std.sys.Stdio.write_out(std.json.encode(report))?
+    return 0
+}
+
+priv struct RenderPlan {
+    recipe: Recipe
+    binding: ShaderBinding
+    out: str
+    count: u64
+    backend: str
+    gpu: bool
+}
+
+priv fn run_material(args: Vec<str>,dir: str,language: str,input: str,backend: str,installed: bool) -> u8
+    needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
+    fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
+    let op = args[0]
     let mat = arg(args,"--material","silver")
     if args.contains("--shader") && !args.contains("--material") && !args.contains("--recipe") && op != "reference" {
         mat = shader_sample(dir,arg(args,"--shader","lit"))?
@@ -108,15 +126,26 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     }
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
     let n = r.resolution
-    let gpu = backend == "metal" || (backend == "auto" && installed && !serial && (n >= 1024 || (count >= 4 && n >= 512) || (count >= 16 && n >= 256)))
+    let gpu = backend == "metal" || (backend == "auto" && installed && !args.contains("--serial") && (n >= 1024 || (count >= 4 && n >= 512) || (count >= 16 && n >= 256)))
+    let plan = RenderPlan { recipe:move r,binding:move binding,out:move out,count:count,backend:backend.clone(),gpu:gpu }
+    return process_inputs(args,dir,input,move plan)?
+}
+
+priv fn process_inputs(args: Vec<str>,dir: str,input: str,move plan: RenderPlan) -> u8
+    needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
+    fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
+    let op = args[0]
+    let ref = op == "reference"
+    let n = plan.recipe.resolution
+    let out = plan.out.clone()
     let filter = if op == "seamless" { "seamless" } else { arg(args,"--filter","none") }
     if !one(filter,"|none|seamless|blur|horizontal|edges|dilate|erode|stylize|distance|") { return error("Unknown image filter") }
     if input.is_empty() && (op == "atlas" || op == "process" || filter != "none") { return error("Missing --input") }
     let spec = arg(args,"--pack","zero,zero,zero,one").split(",")
     if spec.len() != 4 { return error("Specify four packing channels") }
     for ch in spec { if !one(ch,"|metallic|roughness|smoothness|height|mask|opacity|one|zero|") { return error("Invalid packing channel") } }
-    if !r.dependencies.is_empty() && input.is_empty() { return error("Resolve recipe dependencies and supply --input") }
-    if r.generator == "source" && (input.is_empty() || ref) { return error("Source material requires --input") }
+    if !plan.recipe.dependencies.is_empty() && input.is_empty() { return error("Resolve recipe dependencies and supply --input") }
+    if plan.recipe.generator == "source" && (input.is_empty() || ref) { return error("Source material requires --input") }
     let flatten = std.num.parse_f64(arg(args,"--flatten","0"))?
     if !(flatten >= 0.0 && flatten <= 1.0) || (flatten > 0.0 && (input.is_empty() || ref)) { return error("Use --flatten 0..1 with an input") }
     let gamma = std.num.parse_f64(arg(args,"--gamma","1"))?
@@ -140,12 +169,12 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     if op == "atlas" { return atlas(input,out,n,padding)? }
     let filtered = false
     if op == "seamless" { tile_proof(out,data,n,"before")? }
-    if gpu && (corrections || filter != "none") {
+    if plan.gpu && (corrections || filter != "none") {
         let result = gpu_filter(out,data,n,filter,gamma,saturation,contrast,warmth)?
         if result.is_empty() {
-            if backend == "metal" { return error(gpu_error(out)) }
+            if plan.backend == "metal" { return error(gpu_error(out)) }
             std.sys.Stdio.eprintln(gpu_error(out))
-            gpu = false
+            plan.gpu = false
         } else { data = move result; filtered = true }
     }
     if corrections && !filtered { correct(mut data,gamma.to_f32(),saturation.to_f32(),contrast.to_f32(),warmth.to_f32()) }
@@ -169,6 +198,30 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         std.sys.Stdio.write_out(std.json.encode(report))?
         return 0
     }
+    let images = RenderInputs { data:move data,height:move height,rough:move rough,mask:move mask,filter:move filter,spec:move spec }
+    return render_variations(args,dir,move plan,images)?
+}
+
+priv struct RenderInputs {
+    data: Vec<u8>
+    height: Vec<f32>
+    rough: Vec<u8>
+    mask: Vec<u8>
+    filter: str
+    spec: Vec<str>
+}
+
+priv fn render_variations(args: Vec<str>,dir: str,move plan: RenderPlan,images: RenderInputs) -> u8
+    needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
+    fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.json.Bad,image.Error } {
+    let op = args[0]
+    let r = move plan.recipe
+    let n = r.resolution
+    let seed = r.seed.to_u64()
+    let count = plan.count
+    let out = plan.out
+    let gpu = plan.gpu
+    let serial = args.contains("--serial")
     let start = std.sys.Clock.now()
     let cache = make_cache(r,arg(args,"--cache",""))?
     if args.contains("--anatomy") {
@@ -191,7 +244,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let fast = op == "preview" && !args.contains("--mesh")
     let destination = arg(args,"--target","all")
     let use_shader = op != "preview" && destination != "blender"
-    let profile = if use_shader { export_plan(destination,binding) } else { destination.clone() }
+    let profile = if use_shader { export_plan(destination,plan.binding) } else { destination.clone() }
     let studio = is_groom(r)
     let batch = if studio { 1u64 } else { std.num.min(32u64,67108864u64/(n*n)) }
     for i in 0..count {
@@ -200,9 +253,9 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         r.seed = (seed+i).to_u32()
         if studio { cache.fibres = groom(r) }
         if gpu && i%batch == 0 {
-            if !gpu_batch(out,r,data,height,rough,mask,cache,dx,fast,profile,arg(args,"--pack",""),op,i,std.num.min(batch,count-i),count)? {
+            if !gpu_batch(out,r,images.data,images.height,images.rough,images.mask,cache,dx,fast,profile,arg(args,"--pack",""),op,i,std.num.min(batch,count-i),count)? {
                 let reason = gpu_error(out)
-                if backend == "metal" || i > 0 || std.sys.Fs.list(out)?.len() != 1 { return error(reason) }
+                if plan.backend == "metal" || i > 0 || std.sys.Fs.list(out)?.len() != 1 { return error(reason) }
                 std.sys.Stdio.eprintln(reason)
                 gpu = false
             }
@@ -211,22 +264,20 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
             if !fast { gpu_quality(target,r,dx)? }
         } else {
             let begin = std.sys.Clock.now()
-            let pixels = raster(r,data,height,rough,mask,serial,cache)
+            let pixels = raster(r,images.data,images.height,images.rough,images.mask,serial,cache)
             std.sys.Fs.make_dir_all(target)?
             if op == "benchmark" { std.sys.write_text("$target/raster-ns.txt","${std.sys.Clock.now()-begin}")? }
             export_maps(r,pixels,target,dx,fast,profile)?
-            if args.contains("--pack") { std.sys.Fs.write_atomic("$target/packed.png",pack_data(pixels,n,spec))? }
+            if args.contains("--pack") { std.sys.Fs.write_atomic("$target/packed.png",pack_data(pixels,n,images.spec))? }
         }
         if args.contains("--node") {
             let id = index_of(r.graph,arg(args,"--node",""))
             if id >= cache.buffers.len() { return error("Node preview requires an existing node and --cache within 256 MiB") }
-            let bytes = Vec.with_capacity<u8>(n*n*4)
-            for value in cache.buffers[id] { bytes.push(byte(value)); bytes.push(0); bytes.push(0); bytes.push(255) }
-            std.sys.Fs.write_atomic("$target/node.png",encode_channels(bytes,n,1))?
+            std.sys.Fs.write_atomic("$target/node.png",gray_pixels(cache.buffers[id],n))?
         }
-        if studio && !fast { write_fibres(target,cache.fibres,n,data,r,destination != "unity")? }
-        if use_shader { write_binding(target,binding)? }
-        record_inputs(target,args,filter)?
+        if studio && !fast { write_fibres(target,cache.fibres,n,images.data,r,destination != "unity")? }
+        if use_shader { write_binding(target,plan.binding)? }
+        record_inputs(target,args,images.filter)?
         std.sys.Fs.write_atomic("$target/recipe.json",std.json.encode(r))?
         if args.contains("--mesh") { blender_preview(dir,target,args)? }
         if count > 1 { std.sys.Stdio.eprintln("${i+1}/$count") }

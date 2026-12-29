@@ -149,64 +149,27 @@ struct LibraryPane: View {
     @EnvironmentObject var editor: Editor
     @Environment(\.palette) private var p
     var body: some View {
+        let items = editor.filtered
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(editor.ui("Библиотека")).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
                 Spacer()
-                Text("\(editor.filtered.count)").font(.system(size: 11, weight: .semibold, design: .monospaced))
+                Text("\(items.count)").font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(p.muted).padding(.horizontal, 7).padding(.vertical, 3).background(p.raised, in: Capsule())
             }.padding(.horizontal, 16).padding(.top, 20)
-            LibraryLaunchButton().padding(.horizontal, 14).padding(.top, 12)
-            Button(action: editor.enterMaterialStudio) {
-                HStack {
-                    Image(systemName: "cube.transparent")
-                    Text("Material Studio").fontWeight(.semibold)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
+            Group {
+                WorkspaceButton.library(editor)
+                WorkspaceButton(title: "Material Studio", icon: "cube.transparent",
+                                hint: editor.ui("Материалы, маски и декали на 3D-модели"), action: editor.enterMaterialStudio)
+                WorkspaceButton(title: "VFX Studio", icon: "sparkles", shortcut: "⇧⌘V",
+                                hint: editor.ui("Открыть редактор визуальных эффектов"), action: editor.enterVFX)
+                WorkspaceButton(title: "VFX Composer", icon: "rectangle.stack.badge.play", shortcut: "⇧⌘K",
+                                hint: editor.ui("Слой и ключи"), action: editor.enterComposer)
+                if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
+                    WorkspaceButton(title: "Hair Studio", icon: "comb",
+                                    hint: editor.ui("Редактор волос, меха, бровей и ресниц"), action: editor.enterHairStudio)
                 }
-                .foregroundStyle(p.accent).padding(10)
-                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
-            .help(editor.ui("Материалы, маски и декали на 3D-модели"))
-            Button(action: editor.enterVFX) {
-                HStack {
-                    Image(systemName: "sparkles")
-                    Text("VFX Studio").fontWeight(.semibold)
-                    Spacer()
-                    Text("⇧⌘V").font(.caption.monospaced())
-                }
-                .foregroundStyle(p.accent).padding(10)
-                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
-            .help(editor.ui("Открыть редактор визуальных эффектов"))
-            Button(action: editor.enterComposer) {
-                HStack {
-                    Image(systemName: "rectangle.stack.badge.play")
-                    Text("VFX Composer").fontWeight(.semibold)
-                    Spacer()
-                    Text("⇧⌘K").font(.caption.monospaced())
-                }
-                .foregroundStyle(p.accent).padding(10)
-                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
-            .help(editor.ui("Слой и ключи"))
-            if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
-                Button(action: editor.enterHairStudio) {
-                    HStack {
-                        Image(systemName: "comb")
-                        Text("Hair Studio").fontWeight(.semibold)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption)
-                    }
-                    .foregroundStyle(p.accent).padding(10)
-                    .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
-                .help(editor.ui("Редактор волос, меха, бровей и ресниц"))
-            }
+            }.padding(.horizontal, 14).padding(.top, 12)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.muted)
                 TextField(editor.ui("Поиск материалов"), text: $editor.query).textFieldStyle(.plain).font(.system(size: 12))
@@ -234,7 +197,7 @@ struct LibraryPane: View {
             Rectangle().fill(p.border).frame(height: 1)
             ScrollView {
                 LazyVStack(spacing: 5) {
-                    ForEach(editor.filtered, id: \.name) { item in
+                    ForEach(items, id: \.name) { item in
                         let selected = item.name == editor.selectedPreset
                         HStack(spacing: 9) {
                             Button { editor.selectPreset(item) } label: {
@@ -256,7 +219,7 @@ struct LibraryPane: View {
                         .background(selected ? p.selected : Color.clear, in: RoundedRectangle(cornerRadius: 9))
                         .overlay { RoundedRectangle(cornerRadius: 9).stroke(selected ? p.accent.opacity(0.75) : .clear, lineWidth: 1) }
                     }
-                    if editor.filtered.isEmpty {
+                    if items.isEmpty {
                         Text(editor.ui("Материалы не найдены")).font(.system(size: 12)).foregroundStyle(p.muted).padding(14)
                     }
                 }.padding(9)

@@ -8,7 +8,7 @@ import signal
 import subprocess
 import time
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 from mcp.server.fastmcp import Image
@@ -250,9 +250,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     from db import db, get, put, record_file, sha, license_info
     recipe_file = out / "recipe.json"
     actual = Recipe.model_validate_json(recipe_file.read_text()).model_dump()
-    channels = ("basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
-                "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy", "flow", "strand")
-    maps = {k: str(out / (k + ".png")) for k in channels if (out / (k + ".png")).is_file()}
+    maps = {k: str(out / (k + ".png")) for k in get_args(Channel) if (out / (k + ".png")).is_file()}
     if not all(k in maps for k in ("basecolor", "normal", "roughness", "metallic")) or not (out / "preview.png").is_file():
         raise RuntimeError("TextureForge output is missing required maps or preview")
     quality_file = out / "quality.json"

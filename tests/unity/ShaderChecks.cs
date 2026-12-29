@@ -44,6 +44,9 @@ public static class ShaderChecks
         Directory.CreateDirectory(Path.Combine(lab, "renders"));
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         ShaderUtil.allowAsyncCompilation = false;
+        var sizes = new[] { TextureProfile.Cinematic, TextureProfile.High, TextureProfile.Medium,
+                            TextureProfile.Low, TextureProfile.Mobile }.Select(TextureForgeImporter.MaxSize);
+        Require(sizes.SequenceEqual(new[] { 8192, 4096, 2048, 1024, 1024 }), "Texture size limits");
         Studio();
         string fixtures = Path.Combine(lab, "fixtures");
         var paths = Directory.GetDirectories(fixtures).Where(d => File.Exists(Path.Combine(d, "shader.json")))

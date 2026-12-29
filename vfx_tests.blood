@@ -1,5 +1,14 @@
 namespace forge
 
+test "effect commands preserve option errors and precedence" {
+    assert effect_options(["vfx","list","--recipe"],true) == "vfx list does not accept options"
+    assert effect_options(["compose","bake","--preset"],false) == "Unexpected composer option --preset"
+    assert effect_options(["vfx","validate","--quality"],true) == "Unexpected VFX option --quality"
+    assert effect_options(["compose","export","--recipe","x","--recipe"],false) == "Duplicate flag --recipe"
+    assert effect_options(["vfx","export","--recipe","  "],true) == "Missing value for --recipe"
+    assert effect_options(["compose","export","--quality","bad"],false) == "Specify a composition with --recipe"
+}
+
 test "VFX identifiers and budgets are portable" {
     assert vfx_id("ice_orb")
     assert !vfx_id("../ice_orb") && !vfx_id("Ice")

@@ -40,11 +40,6 @@ pub fn studio_pixels(m: KitMaterial,home: str,n: u64,mut cache: Cache) -> Vec<Su
     }
     pixels
 }
-pub fn gray_pixels(w: [f32],n: u64) -> Vec<u8> {
-    let data = Vec.filled<u8>(n*n*4,255)
-    for i in 0..n*n { data[i*4] = byte(w[i]) }
-    encode_channels(data,n,1)
-}
 pub fn bake_studio_part(k: Kit,g: StudioMesh,index: u64,ch: Chart,shells: SegmentTree,v: Variant,n: u64,root: str,home: str,out: str,sub: str,draft: bool,layers: bool) -> KitEntry
     needs { std.tasks.Tasks,std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock } fails { std.sys.Nonzero,image.Error,std.sys.IoError,std.Malformed,std.json.Bad } {
     let p = k.parts[index]

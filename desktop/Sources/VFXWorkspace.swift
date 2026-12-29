@@ -71,7 +71,7 @@ private struct VFXHeader: View {
                 Button(editor.ui("Сохранить рецепт JSON…")) { studio.save(json: true) }
                 Button(editor.ui("Сохранить комплект Unity…"), action: studio.chooseKit)
                 Divider()
-                Button(editor.ui("К материалам")) { editor.inVFX = false }
+                Button(editor.ui("К материалам")) { editor.leaveEffects() }
             } label: {
                 Label(editor.ui("Файл"), systemImage: "folder").font(.system(size: 13, weight: .medium))
             }.menuStyle(.borderlessButton).fixedSize()
@@ -116,7 +116,7 @@ private struct VFXShelf: View {
         let entries = studio.entries
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Button { editor.inVFX = false } label: {
+                Button { editor.leaveEffects() } label: {
                     Label(editor.ui("К материалам"), systemImage: "chevron.left")
                 }.font(.system(size: 12, weight: .medium)).buttonStyle(.plain).foregroundStyle(p.accent)
                 Button(action: editor.enterComposer) {

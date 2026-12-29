@@ -47,18 +47,10 @@ final class Editor: ObservableObject {
     let studio: MaterialStudio
     let effects: VFXStudio?
     let composer: Composer
-    @Published var inComposer = false
-    @Published var inVFX = false {
-        didSet {
-            guard inVFX != oldValue else { return }
-            if inVFX {
-                if !inComposer { effects?.start() }
-            } else {
-                inComposer = false
-                effects?.suspend()
-            }
-        }
-    }
+    private enum EffectMode { case off, studio, composer }
+    @Published private var effectMode: EffectMode = .off
+    var inVFX: Bool { effectMode != .off }
+    var inComposer: Bool { effectMode == .composer }
     @Published var inStudio = false
     let hairPreview = HairPreviewSettings()
     @Published var useGeneralEditor = false
@@ -173,13 +165,12 @@ final class Editor: ObservableObject {
     var cli: URL { root.appendingPathComponent("bin/textureforge") }
     var hasCLI: Bool { FileManager.default.isExecutableFile(atPath: cli.path) }
     var filtered: [Recipe] {
-        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokens = MaterialIndex.tokens(query.trimmingCharacters(in: .whitespacesAndNewlines))
         let current = language.resolved
         return library.filter { item in
             guard !favoritesOnly || favorites.contains(item.name),
                   category.isEmpty || item.category == category else { return false }
-            if search.isEmpty { return true }
-            return matches(item, query: search)
+            return matches(item, tokens: tokens)
         }.sorted { a, b in
             if a.name == "Орденская насечка" { return b.name != a.name }
             if b.name == "Орденская насечка" { return false }
@@ -225,7 +216,7 @@ final class Editor: ObservableObject {
         guard next != recipe else { return }
         let now = Date()
         if key != lastEdit || now.timeIntervalSince(lastDate) > 0.7 {
-            undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
+            undoStack.append(snapshot)
             if undoStack.count > 80 { undoStack.removeFirst() }
         }
         lastEdit = key; lastDate = now
@@ -248,11 +239,6 @@ final class Editor: ObservableObject {
             }
         }
     }
-    func select(_ item: Recipe) {
-        edit("preset-" + UUID().uuidString) { $0 = item }
-        selectedPreset = library.contains(where: { $0.name == item.name }) ? item.name : nil
-        channel = .material
-    }
     var hairPresets: [Recipe] {
         Recipe.cardPatterns.compactMap { pattern in
             library.first { $0.generator == "hair" && $0.pattern == pattern }
@@ -263,18 +249,23 @@ final class Editor: ObservableObject {
         inLibrary = false
         inStudio = false
         if inVFX { effects?.suspend() }
-        inComposer = true
-        inVFX = true
+        effectMode = .composer
     }
     func enterVFX() {
-        if inComposer { inComposer = false; effects?.start() }
-        guard effects != nil else { error = ui("Не найдена библиотека эффектов."); return }
+        guard let effects else { error = ui("Не найдена библиотека эффектов."); return }
         inLibrary = false
         inStudio = false
-        inVFX = true
+        guard effectMode != .studio else { return }
+        effectMode = .studio
+        effects.start()
+    }
+    func leaveEffects() {
+        guard inVFX else { return }
+        effectMode = .off
+        effects?.suspend()
     }
     func enterMaterialStudio() {
-        inVFX = false
+        leaveEffects()
         inStudio = true
         studio.start()
     }
@@ -287,18 +278,36 @@ final class Editor: ObservableObject {
         rememberMaterial(item)
         importGeneration = UUID()
         if item == recipe && sourceImage == nil && inputMaps.isEmpty { selectedPreset = item.name; return }
-        undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
+        undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
         recipe = item; sourceImage = nil; inputMaps = [:]; selectedPreset = item.name; channel = .material
         schedulePreview(); scheduleAutosave()
     }
+    private var snapshot: HistoryState {
+        HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps)
+    }
+    private func restore(_ state: HistoryState) {
+        recipe = state.recipe
+        sourceImage = state.sourceImage
+        inputMaps = state.inputMaps
+        selectedPreset = state.selectedPreset
+        lastEdit = ""
+        schedulePreview()
+        scheduleAutosave()
+    }
     func undo() {
         guard let old = undoStack.popLast() else { return }
-        redoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps)); recipe = old.recipe; sourceImage = old.sourceImage; inputMaps = old.inputMaps; selectedPreset = old.selectedPreset; lastEdit = ""; schedulePreview(); scheduleAutosave()
+        redoStack.append(snapshot)
+        restore(old)
     }
     func redo() {
         guard let next = redoStack.popLast() else { return }
-        undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps)); recipe = next.recipe; sourceImage = next.sourceImage; inputMaps = next.inputMaps; selectedPreset = next.selectedPreset; lastEdit = ""; schedulePreview(); scheduleAutosave()
+        undoStack.append(snapshot)
+        restore(next)
+    }
+    nonisolated private static func consumePreview(_ output: URL) -> TextureMaps {
+        defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+        return SurfaceRenderer.load(directory: output)
     }
     func schedulePreview() {
         work?.cancel(); ticket?.cancel()
@@ -318,9 +327,7 @@ final class Editor: ObservableObject {
                     let size = current.isHairCard ? min(256, current.previewSize) : 256
                     let output = try Self.runCLI(current, executable: executable, temp: temp, image: image,
                                                  size: size, full: current.isHairCard, ticket: job, inputs: inputs, backend: mode)
-                    let maps = SurfaceRenderer.load(directory: output)
-                    try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
-                    return .success(maps)
+                    return .success(Self.consumePreview(output))
                 } catch { return .failure(error) }
             }.value
             guard !Task.isCancelled else { return }
@@ -348,9 +355,7 @@ final class Editor: ObservableObject {
             let full = await Task.detached(priority: .userInitiated) { () -> Result<TextureMaps, Error> in
                 do {
                     let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.previewSize, full: true, ticket: job, inputs: inputs, backend: mode)
-                    let maps = SurfaceRenderer.load(directory: output)
-                    try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
-                    return .success(maps)
+                    return .success(Self.consumePreview(output))
                 } catch { return .failure(error) }
             }.value
             guard !Task.isCancelled else { return }
@@ -422,14 +427,9 @@ final class Editor: ObservableObject {
         try data.write(to: url, options: .atomic)
     }
     func save() {
-        if let url = projectURL {
-            do { try writeProject(to: url); status = "Проект сохранён" } catch { self.error = error.localizedDescription }
-            return
-        }
-        let panel = NSSavePanel(); panel.nameFieldStringValue = displayName + ".textureforge"
-        panel.allowedContentTypes = [.textureForge]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try writeProject(to: url); projectURL = url; status = "Проект сохранён" } catch { self.error = error.localizedDescription }
+        guard let url = projectURL else { saveAs(); return }
+        do { try writeProject(to: url); status = "Проект сохранён" }
+        catch { self.error = error.localizedDescription }
     }
     func open() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.textureForge, .json]; panel.allowsMultipleSelection = false
@@ -467,7 +467,7 @@ final class Editor: ObservableObject {
                     return
                 }
                 if document["studio_bundle"] != nil || (document["parts"] != nil && document["materials"] != nil) {
-                    inVFX = false
+                    leaveEffects()
                     inStudio = true
                     studio.open(url)
                     return
@@ -484,7 +484,7 @@ final class Editor: ObservableObject {
                 importedURL = nil; shape = .sphere
             }
             selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
-            inVFX = false; inStudio = false; useGeneralEditor = false
+            leaveEffects(); inStudio = false; useGeneralEditor = false
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
             status = "Проект открыт"
         } catch { self.error = error.localizedDescription }
@@ -541,7 +541,7 @@ final class Editor: ObservableObject {
         importGeneration = UUID()
         if kind == .basecolor && sourceImage == image { return }
         if kind != .basecolor && inputMaps[kind.rawValue] == image { return }
-        undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
+        undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
         if kind == .basecolor { sourceImage = image }
         else { inputMaps[kind.rawValue] = image }
@@ -672,7 +672,7 @@ final class Editor: ObservableObject {
     }
     func applyVariant(_ item: MaterialVariant) {
         importGeneration = UUID()
-        undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
+        undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
         recipe = item.recipe; sourceImage = item.sourceImage; inputMaps = item.inputMaps
         selectedPreset = nil; channel = .material
@@ -687,9 +687,7 @@ final class Editor: ObservableObject {
         compareWork = Task {
             let result = await Task.detached(priority: .userInitiated) { () -> TextureMaps in
                 if let output = try? Self.runCLI(item.recipe, executable: executable, temp: temp, image: image, size: item.recipe.isHairCard ? item.recipe.previewSize : 512, full: true, ticket: job, inputs: inputs, backend: mode) {
-                    let result = SurfaceRenderer.load(directory: output)
-                    try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
-                    return result
+                    return Self.consumePreview(output)
                 }
                 return TextureMaps(images: [:])
             }.value

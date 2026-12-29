@@ -239,6 +239,16 @@ struct Checks {
             try require(editor.compare == nil, "Close comparison")
             editor.applyVariant(variant)
             try require(editor.sourceImage != nil && editor.inputMaps.count == 3, "Apply variant sources")
+            editor.undo()
+            try require(editor.recipe == saved.recipe && editor.sourceImage == saved.sourceImage &&
+                        editor.inputMaps == saved.inputMaps, "Undo restores all previous inputs")
+            editor.redo()
+            try require(editor.recipe == variant.recipe && editor.sourceImage == variant.sourceImage &&
+                        editor.inputMaps == variant.inputMaps, "Redo restores all variant inputs")
+            editor.save()
+            let updated = try JSONDecoder().decode(ProjectFile.self, from: Data(contentsOf: file))
+            try require(editor.projectURL == file && updated.inputMaps == variant.inputMaps &&
+                        updated.sourceImage == variant.sourceImage, "Save reuses the open project path")
             let obj = folder.appendingPathComponent("triangle.obj")
             try "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n".write(to: obj, atomically: true, encoding: .utf8)
             editor.receiveDrop([obj])

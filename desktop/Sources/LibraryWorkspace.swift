@@ -1,21 +1,33 @@
 import AppKit
 import SwiftUI
 
-struct LibraryLaunchButton: View {
-    @EnvironmentObject private var editor: Editor
+struct WorkspaceButton: View {
     @Environment(\.palette) private var p
+    let title: String
+    let icon: String
+    var shortcut: String? = nil
+    let hint: String
+    var spacing: CGFloat? = nil
+    var minSpace: CGFloat? = nil
+    let action: () -> Void
+
+    @MainActor static func library(_ editor: Editor) -> Self {
+        Self(title: "Material Library", icon: "square.grid.2x2", shortcut: "⌘L",
+             hint: editor.ui("Открыть каталог материалов"), spacing: 8, minSpace: 0, action: editor.toggleLibrary)
+    }
+
     var body: some View {
-        Button(action: editor.toggleLibrary) {
-            HStack(spacing: 8) {
-                Image(systemName: "square.grid.2x2")
-                Text("Material Library").fontWeight(.semibold)
-                Spacer(minLength: 0)
-                Text("⌘L").font(.caption.monospaced())
+        Button(action: action) {
+            HStack(spacing: spacing) {
+                Image(systemName: icon)
+                Text(title).fontWeight(.semibold)
+                Spacer(minLength: minSpace)
+                if let shortcut { Text(shortcut).font(.caption.monospaced()) }
+                else { Image(systemName: "chevron.right").font(.caption) }
             }
             .foregroundStyle(p.accent).padding(10)
             .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
-        }.buttonStyle(.plain)
-        .help(editor.ui("Открыть каталог материалов"))
+        }.buttonStyle(.plain).help(hint)
     }
 }
 

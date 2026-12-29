@@ -97,7 +97,7 @@ private struct StudioMaterialControls: View {
             .popover(isPresented: $browser, arrowEdge: .leading) {
                 StudioMaterialBrowser(kit: kit, linked: links.count > 1)
             }
-            LibraryLaunchButton()
+            WorkspaceButton.library(editor)
             HStack(spacing: 6) {
                 Label(String(format: editor.ui("Связей в проекте — %d"), links.count), systemImage: "link")
                     .foregroundStyle(p.muted).help(links.joined(separator: "\n"))
@@ -206,6 +206,8 @@ private struct StudioMaterialBrowser: View {
     var linked: Bool
 
     var body: some View {
+        let tokens = MaterialIndex.tokens(query)
+        let match = { (item: Recipe) in editor.matches(item, tokens: tokens) }
         VStack(alignment: .leading, spacing: 12) {
             Picker(editor.ui("Выбрать материал"), selection: $project) {
                 Text(editor.ui("Библиотека")).tag(false)
@@ -246,10 +248,6 @@ private struct StudioMaterialBrowser: View {
                     .font(.caption).foregroundStyle(p.muted).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(16).frame(width: 350)
-    }
-
-    private func match(_ item: Recipe) -> Bool {
-        editor.matches(item, query: query)
     }
 
     private func button(_ item: Recipe, subtitle: String, active: Bool = false, links: [String]? = nil,
