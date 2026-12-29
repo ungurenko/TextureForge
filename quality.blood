@@ -30,6 +30,22 @@ pub fn quality(r: Recipe,pixels: [Surface],data: [u8],dx: bool) -> Quality {
         matte = std.f32.max(matte,p.rough)
         gloss = std.f32.min(gloss,p.rough)
     }
+    quality_report(r,data,dx,Stats { nonfinite:bad,height_min:low,height_max:high,roughness_min:gloss,roughness_max:matte })
+}
+@derive(std.Json)
+pub struct Stats {
+    nonfinite: u64
+    height_min: f32
+    height_max: f32
+    roughness_min: f32
+    roughness_max: f32
+}
+pub fn quality_report(r: Recipe,data: [u8],dx: bool,stats: Stats) -> Quality {
+    let bad = stats.nonfinite
+    let low = stats.height_min
+    let high = stats.height_max
+    let gloss = stats.roughness_min
+    let matte = stats.roughness_max
     let report = analyze(data,r.resolution,r.resolution)
     let periodic = !one(r.generator,"|skin|eye|hair|")
     let notes: Vec<str> = []

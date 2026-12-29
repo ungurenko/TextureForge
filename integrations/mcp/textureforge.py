@@ -16,6 +16,7 @@ Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Seed = Annotated[int, Field(ge=0, le=1_000_000_000)]
 Scale = Annotated[int, Field(ge=1, le=128)]
+Backend = Literal["auto", "cpu", "metal"]
 Profile = Literal["Cinematic", "High", "Medium", "Low", "Mobile"]
 Channel = Literal["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
                   "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy"]
@@ -191,6 +192,11 @@ def input_maps(asset, use_maps=True):
     return result, [asset]
 
 
+def computation(out, filename="metal.json"):
+    path = out / filename
+    return json.loads(path.read_text()) if path.is_file() else {"backend": "cpu"}
+
+
 def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapsed_ms=None, input_digests=None):
     from db import db, get, put, record_file, sha, license_info
     recipe_file = out / "recipe.json"
@@ -207,12 +213,13 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
         files.append(str(out / "sources.json"))
     if quality:
         files.append(str(quality_file))
+    compute = computation(out)
     inputs = inputs or {}
     rec = dict(id="local:tf-" + uuid.uuid4().hex, provider="local", kind="material", title=actual["name"],
                tags=actual["tags"], description=actual["description"], maps=maps, preview=str(out / "preview.png"),
                textureforge_recipe=actual, textureforge_input=inputs.get("basecolor"), textureforge_inputs=inputs,
                textureforge_input_hashes=input_digests or {},
-               textureforge_filter=filter_name, textureforge_family=family, quality=quality, elapsed_ms=elapsed_ms,
+               textureforge_compute=compute, textureforge_filter=filter_name, textureforge_family=family, quality=quality, elapsed_ms=elapsed_ms,
                dependencies=deps, input_hashes={i: get(i).get("sha256") for i in deps},
                changes={"tool": "TextureForge", "recipe": actual, "inputs": inputs, "filter": filter_name, "family": family},
                license="inherited" if deps else "original", author="TextureForge procedural generation",
@@ -221,7 +228,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     with db() as c:
         a = put(c, rec)
     return {**{k: a[k] for k in ("id", "path", "maps", "preview", "sha256", "dependencies")},
-            "seed": actual["seed"], "quality": quality, "elapsed_ms": elapsed_ms,
+            "seed": actual["seed"], "compute": compute, "quality": quality, "elapsed_ms": elapsed_ms,
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 
@@ -263,7 +270,7 @@ def generate(p):
             json.dump(recipe, f, ensure_ascii=False)
             recipe_path = Path(f.name)
         cmd += ["--recipe", str(recipe_path)]
-    cmd += ["--out", str(out)]
+    cmd += ["--out", str(out), "--backend", p.get("backend", "auto")]
     if p.get("size") is not None:
         cmd += ["--size", str(p["size"])]
     if p.get("seed") is not None:
@@ -314,8 +321,9 @@ def image_operation(p):
     out = HOME / "derived" / ("textureforge-process-" + uuid.uuid4().hex)
     reserve(p["size"])
     metrics, elapsed = invoke(["process", "--input", path, "--filter", p["filter"],
-                               "--size", str(p["size"]), "--out", str(out)])
+                               "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
     file = out / "result.png"
+    compute = computation(out, "filter-metal.json")
     if sha(path) != source_digest:
         raise ValueError("Source map changed while TextureForge was running")
     if not file.is_file():
@@ -325,13 +333,13 @@ def image_operation(p):
                dependencies=[p["asset"]], input_hashes={p["asset"]: get(p["asset"])["sha256"]},
                license="inherited", terms="See dependencies", author="TextureForge processing",
                changes={"tool": "TextureForge", "operation": "process", "filter": p["filter"], "channel": p["channel"]},
-               textureforge_seed=(source.get("textureforge_recipe") or {}).get("seed", source.get("textureforge_seed")),
+               textureforge_compute=compute, textureforge_seed=(source.get("textureforge_recipe") or {}).get("seed", source.get("textureforge_seed")),
                textureforge_source={"asset": p["asset"], "channel": p["channel"], "sha256": source_digest},
                hashes={str(file): sha(file)}, quality=metrics, elapsed_ms=elapsed, **record_file(file))
     with db() as c:
         a = put(c, rec)
     return {"id": a["id"], "path": a["path"], "preview": a["preview"], "quality": metrics,
-            "elapsed_ms": elapsed, "seed": rec["textureforge_seed"],
+            "elapsed_ms": elapsed, "compute": compute, "seed": rec["textureforge_seed"],
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 
@@ -343,7 +351,7 @@ def family(p):
     reserve(p["size"], len(specs[p["family"]]["presets"]))
     out = HOME / "derived" / ("textureforge-family-" + uuid.uuid4().hex)
     _, elapsed = invoke(["family", "--family", p["family"], "--rarity", p["rarity"],
-                         "--size", str(p["size"]), "--out", str(out)])
+                         "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
     meta = {"id": p["family"], "rarity": p["rarity"], "spec": specs[p["family"]]}
     assets = [publish_folder(out / name, [], family=meta, elapsed_ms=elapsed) for name in specs[p["family"]]["presets"]]
     return {"family": meta, "assets": assets, "elapsed_ms_total": elapsed}
@@ -376,7 +384,7 @@ def execute(p):
         recipe = {**a["textureforge_recipe"], **(p.get("changes") or {})}
         if p.get("seed") is not None:
             recipe["seed"] = p["seed"]
-        return generate({"recipe": recipe, "input_asset": a.get("textureforge_input"),
+        return generate({"recipe": recipe, "backend": p.get("backend", "auto"), "input_asset": a.get("textureforge_input"),
                          "filter": a.get("textureforge_filter"),
                          "use_source_maps": bool(set(a.get("textureforge_inputs") or {}) & {"height", "roughness"})})
     if action == "render":
@@ -404,32 +412,32 @@ def register(m):
     @m.tool()
     def textureforge_schema() -> dict[str, Any]:
         """List local presets and return the validated TextureForge recipe schema."""
-        return {**presets(), "families": families(), "recipe_schema": Recipe.model_json_schema()}
+        return {**presets(), "engine": invoke(["doctor"])[0], "families": families(), "recipe_schema": Recipe.model_json_schema()}
 
     @m.tool()
     async def textureforge_generate(material: str | None = None, recipe: Recipe | None = None,
                                     input_asset: str | None = None, size: Size | None = None,
                                     seed: Seed | None = None, filter: Literal["seamless", "stylize"] | None = None,
-                                    use_source_maps: bool = True, background: bool = False) -> dict[str, Any]:
+                                    use_source_maps: bool = True, background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
         """Generate and catalog a material from one preset or recipe. Optional base color input is a verified asset ID."""
-        p = dict(action="generate", material=material, recipe=recipe.model_dump() if recipe else None,
+        p = dict(action="generate", backend=backend, material=material, recipe=recipe.model_dump() if recipe else None,
                  input_asset=input_asset, size=size, seed=seed, filter=filter, use_source_maps=use_source_maps)
         return await jobs.submit("textureforge", p, background)
 
     @m.tool()
     async def textureforge_variations(material: str | None = None, asset: str | None = None,
                                       count: Annotated[int, Field(ge=2, le=12)] = 4, size: Size | None = None,
-                                      seed: Seed | None = None, background: bool = False) -> dict[str, Any]:
+                                      seed: Seed | None = None, background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
         """Generate and catalog 2–12 consecutive seeds from a preset or a TextureForge asset."""
-        return await jobs.submit("textureforge", dict(action="variations", material=material, asset=asset,
+        return await jobs.submit("textureforge", dict(action="variations", backend=backend, material=material, asset=asset,
                                                         count=count, size=size, seed=seed), background)
 
     @m.tool()
     async def textureforge_family(family: Literal["order", "celestial", "chimera", "immortal", "depths"],
                                   rarity: Literal["common", "rare", "relic"] = "rare", size: Size = 512,
-                                  background: bool = False) -> dict[str, Any]:
+                                  background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
         """Generate and catalog a faction's material family with a shared rarity."""
-        return await jobs.submit("textureforge", dict(action="family", family=family, rarity=rarity, size=size), background)
+        return await jobs.submit("textureforge", dict(action="family", backend=backend, family=family, rarity=rarity, size=size), background)
 
     @m.tool()
     async def textureforge_analyze(asset: str, channel: Channel = "basecolor", background: bool = False) -> dict[str, Any]:
@@ -438,16 +446,16 @@ def register(m):
 
     @m.tool()
     async def textureforge_process(asset: str, filter: Filter, channel: Channel = "basecolor", size: Size = 512,
-                                   background: bool = False) -> dict[str, Any]:
+                                   background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
         """Filter a verified image channel and catalog the result with inherited rights."""
-        return await jobs.submit("textureforge", dict(action="process", asset=asset, channel=channel,
+        return await jobs.submit("textureforge", dict(action="process", backend=backend, asset=asset, channel=channel,
                                                         filter=filter, size=size), background)
 
     @m.tool()
     async def textureforge_edit(asset: str, changes: dict[str, Any] | None = None,
-                               seed: Seed | None = None, background: bool = False) -> dict[str, Any]:
+                               seed: Seed | None = None, background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
         """Create a new material from a cataloged recipe. Change fields or seed for a variation; original stays intact."""
-        return await jobs.submit("textureforge", dict(action="edit", asset=asset, changes=changes, seed=seed), background)
+        return await jobs.submit("textureforge", dict(action="edit", backend=backend, asset=asset, changes=changes, seed=seed), background)
 
     @m.tool()
     def textureforge_preview(asset: str):

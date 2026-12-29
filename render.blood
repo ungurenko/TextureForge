@@ -94,7 +94,7 @@ pub fn render_map(r: Recipe,pixels: [Surface],mode: u64,dx: bool) -> image.Image
     }
     image.Image { w:n.to_u32(),h:n.to_u32(),pixels:move data }
 }
-pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,gpu: bool,target: str = "all") needs { std.tasks.Tasks,std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock } fails { std.sys.Nonzero,image.Error,std.sys.IoError } {
+pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,target: str = "all") needs { std.tasks.Tasks,std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock } fails { std.sys.Nonzero,image.Error,std.sys.IoError } {
     let names = maps()
     for i in 0..names.len() {
         let name = names[i]
@@ -104,7 +104,7 @@ pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,gpu:
         {
             if i == 4 { std.sys.Fs.write_atomic("$out/$name.png",encode_height(pixels,r.resolution))?; continue }
             let start = std.sys.Clock.now()
-            let img = if gpu && i == 1 { gpu_normals(out,pixels,r.resolution,dx,r.tile_size)? } else { render_map(r,pixels,i,dx) }
+            let img = render_map(r,pixels,i,dx)
             if i == 1 { std.sys.Fs.write_atomic("$out/normal-ns.txt","${std.sys.Clock.now()-start}")? }
             if i == 0 && !fast { std.sys.Fs.write_atomic("$out/quality.json",std.json.encode(quality(r,pixels,img.pixels,dx)))? }
             let channels: u64 = match i { 0 | 8 | 16 => 4, 1 | 6 => 3, _ => 1 }

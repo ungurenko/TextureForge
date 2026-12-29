@@ -165,6 +165,18 @@ Run commands from the repository root. Each export needs a new or empty destinat
 | Build a local gallery | `./gallery.sh` (requires Node.js and Swift) |
 
 <a id="agent-guide"></a>
+## Metal acceleration in the source build
+
+Build the current source to use this feature. The original 0.1.0 release archive only accelerates normal maps. Run `bin/textureforge doctor` to check the GPU. Use the editor menu or pass `--backend auto`, `--backend cpu` or `--backend metal` to the CLI. An explicit Metal request fails if the adapter cannot run.
+
+```sh
+bin/textureforge benchmark --material silver --size 4096 --backend metal --out ./silver-gpu
+```
+
+Auto selects Metal for single materials starting at 1024 px, batches of four starting at 512 px and batches of sixteen starting at 256 px. Small single previews use Blood on CPU. Metal computes the procedural surface, layer graph and masks, then writes map channels in 512-row strips with overlapping borders. It also handles color adjustment, seamless blending, morphology, edge detection, distance fields and blur. Blood handles I/O, explicit node caches, atlas layout, UV padding, lighting removal and quality reports. The adapter compresses maps concurrently on CPU. PNG file sizes and rounding can differ between backends. Pin a backend for reproducible runs.
+
+Read `metal.json` for actual device timings and `filter-metal.json` for separate image operations. Compare end-to-end times with `python3 benchmarks/metal.py results.jsonl` using a fresh filename. GPU timings exclude setup, compression and disk I/O. The Swift build embeds shader source, so no standalone Metal compiler is needed.
+
 ## 🤖 For developers and AI agents
 
 ```mermaid
@@ -175,7 +187,7 @@ flowchart LR
   D --> E[Noise, patterns and layer graph]
   E --> F[Surface samples]
   F --> G[Map export]
-  F --> H[Optional Metal normals]
+  D --> H[Metal surfaces, masks and maps]
   H --> G
   G --> I[Blender or Unity]
 ```
@@ -184,7 +196,7 @@ flowchart LR
 |---|---|
 | [main.blood](main.blood) · [recipe.blood](recipe.blood) | CLI, validation, batch control and recipe schema |
 | [surface.blood](surface.blood) · [graph.blood](graph.blood) · [cache.blood](cache.blood) | Surface generation, ordered mask dependencies and cached node results |
-| [gpu/Normals.swift](gpu/Normals.swift) | Experimental Metal normal calculation with `--backend metal`. Other passes run on the CPU. |
+| [metal.blood](metal.blood) · [GPU kernels](gpu) | Blood validates and packs the recipe. Swift runs Metal compute and parallel PNG compression. |
 | [desktop](desktop) | SwiftUI and SceneKit editor, project files and export jobs |
 | [MCP adapter](integrations/mcp/textureforge.py) | Extension for an existing Game Assets MCP host. Its catalog, job system and registry are external dependencies. For standalone automation, call the CLI directly. |
 
@@ -204,6 +216,7 @@ blood --frozen test
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
 .venv/bin/python tests/check.py --metal
+.venv/bin/python tests/metal.py
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrations/blender/tests/check.py
 ```
 

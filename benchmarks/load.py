@@ -1,4 +1,4 @@
-"""Measure one local CPU batch, with system GPU utilization sampled via IOKit."""
+"""Measure one local batch, with system GPU utilization sampled via IOKit."""
 import json
 import os
 import re
@@ -39,7 +39,7 @@ def measure(directory):
                 gpu_device_pct_baseline=baseline, gpu_device_pct_samples=samples,
                 gpu_mean_pct=statistics.mean(samples) if samples and None not in samples else None,
                 output_bytes=sum(f.stat().st_size for f in directory.rglob('*') if f.is_file()),
-                backend="cpu", note="GPU metrics are system-wide, not attributable to TextureForge.")
+                note="GPU metrics are system-wide, not attributable to TextureForge.")
 
 if __name__ == "__main__":
     print(json.dumps(measure(Path(sys.argv[1])),indent=2))

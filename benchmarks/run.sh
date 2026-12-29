@@ -13,7 +13,7 @@ run(){
 }
 run batch variations --material silver --size 256 --count 100 --seed 42000
 for n in 256 512 1024 2048 4096 8192; do
- run "silver$n" benchmark --material silver --size "$n"
+ run "silver$n" benchmark --backend cpu --material silver --size "$n"
 done
 run serial benchmark --material silver --size 1024 --serial
 run metal benchmark --material silver --size 1024 --backend metal

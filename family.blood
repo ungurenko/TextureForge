@@ -7,7 +7,7 @@ pub struct Family {
     motif: str
     presets: Vec<str>
 }
-pub fn family(root: str,id: str,out: str,size: u64,rarity: str) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
+pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
     if !one(id,"|order|celestial|chimera|immortal|depths|") || !one(rarity,"|common|rare|relic|") { return error("Unknown family or rarity") }
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
     std.sys.Fs.make_dir_all(out)?
@@ -25,10 +25,17 @@ pub fn family(root: str,id: str,out: str,size: u64,rarity: str) -> u8 needs { st
         }
         let msg = validate(r)
         if !msg.is_empty() { return error(msg) }
-        let p = raster(r,[],[],[],[],false)
         let dest = "$out/$mat"
         std.sys.Fs.make_dir_all(dest)?
-        export_maps(r,p,dest,false,false,false)?
+        if gpu {
+            std.sys.Fs.create_dir("$dest/.writing")?
+            defer { std.sys.Fs.remove("$dest/.writing") ?? () }
+            if !gpu_batch(dest,r,[],[],[],[],Cache {},false,false,"all","","family",0,1,1)? { return error(gpu_error(dest)) }
+            gpu_quality(dest,r,false)?
+        } else {
+            let p = raster(r,[],[],[],[],serial)
+            export_maps(r,p,dest,false,false)?
+        }
         std.sys.write_text("$dest/recipe.json",std.json.encode(r))?
     }
     std.sys.write_text("$out/family.json",std.json.encode(spec))?

@@ -67,6 +67,7 @@ final class Editor: ObservableObject {
     @Published var busy = false
     @Published var exporting = false
     @Published var filtering = false
+    @Published var backend = "auto" { didSet { if backend != oldValue { schedulePreview() } } }
     @Published var status = "Готово"
     @Published var error: String?
     @Published var undoStack: [HistoryState] = []
@@ -197,7 +198,7 @@ final class Editor: ObservableObject {
     }
     func schedulePreview() {
         work?.cancel(); ticket?.cancel()
-        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps
+        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         guard hasCLI else { busy = false; status = "Генератор не найден"; return }
         let job = JobTicket()
         ticket = job
@@ -207,7 +208,7 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             let quick = await Task.detached(priority: .userInitiated) { () -> Result<TextureMaps, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: 256, ticket: job, inputs: inputs)
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: 256, ticket: job, inputs: inputs, backend: mode)
                     let maps = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return .success(maps)
@@ -222,7 +223,7 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             let full = await Task.detached(priority: .userInitiated) { () -> Result<TextureMaps, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: max(256, min(current.resolution, current.resolution >= 2048 ? 1024 : 512)), full: true, ticket: job, inputs: inputs)
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: max(256, min(current.resolution, current.resolution >= 2048 ? 1024 : 512)), full: true, ticket: job, inputs: inputs, backend: mode)
                     let maps = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return .success(maps)
@@ -231,18 +232,18 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             busy = false
             switch full {
-            case .success(let result): maps = result; status = "Превью обновлено"
+            case .success(let result): maps = result; status = "Превью обновлено · " + result.backend
             case .failure(let e): status = "Ошибка карт: \(e.localizedDescription)"
             }
         }
     }
-    nonisolated static func runCLI(_ recipe: Recipe, executable: URL, temp: URL, image: Data?, size: Int, full: Bool = false, ticket: JobTicket? = nil, inputs: [String: Data] = [:]) throws -> URL {
+    nonisolated static func runCLI(_ recipe: Recipe, executable: URL, temp: URL, image: Data?, size: Int, full: Bool = false, ticket: JobTicket? = nil, inputs: [String: Data] = [:], backend: String = "auto") throws -> URL {
         let fm = FileManager.default
         let job = temp.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: job, withIntermediateDirectories: true)
         let input = job.appendingPathComponent("recipe.json"), output = job.appendingPathComponent("maps", isDirectory: true)
         try JSONEncoder().encode(recipe).write(to: input, options: .atomic)
-        var args = [full ? "generate" : "preview", "--recipe", input.path, "--out", output.path, "--size", String(size), "--seed", String(recipe.seed)]
+        var args = [full ? "generate" : "preview", "--recipe", input.path, "--out", output.path, "--size", String(size), "--seed", String(recipe.seed), "--backend", backend]
         if let image = image {
             let path = job.appendingPathComponent("source.png")
             try image.write(to: path); args += ["--input", path.path]
@@ -414,7 +415,7 @@ final class Editor: ObservableObject {
     func filterImage(_ filter: String) {
         guard let image = sourceImage, hasCLI else { return }
         filterTicket?.cancel()
-        let job = JobTicket(), executable = cli, temp = tmp
+        let job = JobTicket(), executable = cli, temp = tmp, mode = backend
         let imageSize: Int = {
             guard let source = CGImageSourceCreateWithData(image as CFData, nil),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -433,7 +434,7 @@ final class Editor: ObservableObject {
                     try image.write(to: source)
                     let process = Process(), pipe = Pipe()
                     process.executableURL = executable
-                    process.arguments = ["process", "--input", source.path, "--filter", filter, "--size", String(imageSize), "--out", folder.appendingPathComponent("result").path]
+                    process.arguments = ["process", "--backend", mode, "--input", source.path, "--filter", filter, "--size", String(imageSize), "--out", folder.appendingPathComponent("result").path]
                     process.standardOutput = pipe; process.standardError = pipe
                     try job.start(process)
                     let message = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -492,11 +493,11 @@ final class Editor: ObservableObject {
         compare = item.recipe
         compareMaps = TextureMaps(images: [:])
         compareWork?.cancel(); compareTicket?.cancel()
-        let executable = cli, temp = tmp, image = item.sourceImage, inputs = item.inputMaps, job = JobTicket()
+        let executable = cli, temp = tmp, image = item.sourceImage, inputs = item.inputMaps, job = JobTicket(), mode = backend
         compareTicket = job
         compareWork = Task {
             let result = await Task.detached(priority: .userInitiated) { () -> TextureMaps in
-                if let output = try? Self.runCLI(item.recipe, executable: executable, temp: temp, image: image, size: 512, full: true, ticket: job, inputs: inputs) {
+                if let output = try? Self.runCLI(item.recipe, executable: executable, temp: temp, image: image, size: 512, full: true, ticket: job, inputs: inputs, backend: mode) {
                     let result = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return result
@@ -520,14 +521,14 @@ final class Editor: ObservableObject {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
         panel.prompt = "Экспортировать сюда"; panel.message = "Будет создана новая папка с картами материала."
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps
+        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         exporting = true; status = "Экспорт карт"
         let job = JobTicket()
         exportTicket = job
         exportWork = Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.resolution, full: true, ticket: job, inputs: inputs)
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.resolution, full: true, ticket: job, inputs: inputs, backend: mode)
                     defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
                     try job.check()
                     let staging = folder.appendingPathComponent(".TextureForge-" + UUID().uuidString, isDirectory: true)
@@ -547,7 +548,7 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             exporting = false
             switch result {
-            case .success(let url): status = "Экспорт завершён"; NSWorkspace.shared.activateFileViewerSelecting([url])
+            case .success(let url): status = "Экспорт завершён · " + SurfaceRenderer.backend(url); NSWorkspace.shared.activateFileViewerSelecting([url])
             case .failure(let e): self.error = e.localizedDescription; status = "Ошибка экспорта"
             }
         }
@@ -566,7 +567,7 @@ final class Editor: ObservableObject {
     func exportBatch(to folder: URL, count: Int) {
         guard !exporting, hasCLI, count >= 2, count <= 1000,
               recipe.seed >= 0, recipe.seed + count <= 1_000_000_001 else { return }
-        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps
+        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         let job = JobTicket()
         exportTicket = job; exporting = true; batchProgress = 0; batchTotal = count
         status = "Пакетный экспорт"
@@ -575,7 +576,7 @@ final class Editor: ObservableObject {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, Error> in
                 do {
                     let output = try Self.runVariations(current, executable: executable, temp: temp, folder: folder,
-                                                        image: image, inputs: inputs, count: count, ticket: job) { progress in
+                                                        image: image, inputs: inputs, count: count, ticket: job, backend: mode) { progress in
                         Task { @MainActor [weak self = self] in
                             guard let self = self, self.exportTicket === job, self.exporting else { return }
                             self.batchProgress = progress
@@ -587,13 +588,13 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled, exportTicket === job else { return }
             exporting = false; batchTotal = 0
             switch result {
-            case .success(let url): status = "Варианты экспортированы"; NSWorkspace.shared.activateFileViewerSelecting([url])
+            case .success(let url): status = "Варианты экспортированы · " + SurfaceRenderer.backend(url.appendingPathComponent("0")); NSWorkspace.shared.activateFileViewerSelecting([url])
             case .failure(let e): self.error = e.localizedDescription; status = "Ошибка экспорта"
             }
         }
     }
     nonisolated static func runVariations(_ recipe: Recipe, executable: URL, temp: URL, folder: URL,
-                                         image: Data?, inputs: [String: Data], count: Int, ticket: JobTicket,
+                                         image: Data?, inputs: [String: Data], count: Int, ticket: JobTicket, backend: String = "auto",
                                          progress: @escaping @Sendable (Int) -> Void) throws -> URL {
         let fm = FileManager.default, id = UUID().uuidString
         let work = temp.appendingPathComponent(id, isDirectory: true)
@@ -603,7 +604,7 @@ final class Editor: ObservableObject {
         let recipeURL = work.appendingPathComponent("recipe.json")
         try JSONEncoder().encode(recipe).write(to: recipeURL, options: .atomic)
         var args = ["variations", "--recipe", recipeURL.path, "--out", staging.path,
-                    "--size", String(recipe.resolution), "--seed", String(recipe.seed), "--count", String(count)]
+                    "--size", String(recipe.resolution), "--seed", String(recipe.seed), "--count", String(count), "--backend", backend]
         if let image = image {
             let url = work.appendingPathComponent("basecolor.png")
             try image.write(to: url); args += ["--input", url.path]

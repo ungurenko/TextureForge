@@ -6,9 +6,13 @@ import SwiftUI
 struct TextureMaps: @unchecked Sendable {
     var id = UUID()
     var images: [String: CGImage]
+    var backend = ""
 }
 
 enum SurfaceRenderer {
+    static func backend(_ dir: URL) -> String {
+        FileManager.default.fileExists(atPath: dir.appendingPathComponent("metal.json").path) ? "Metal" : "CPU"
+    }
     static func load(directory: URL) -> TextureMaps {
         var images: [String: CGImage] = [:]
         for name in ["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity", "smoothness", "metallic_smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy"] {
@@ -17,7 +21,7 @@ enum SurfaceRenderer {
                 images[name] = image
             }
         }
-        return TextureMaps(images: images)
+        return TextureMaps(images: images, backend: backend(directory))
     }
 }
 

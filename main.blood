@@ -13,7 +13,7 @@ pub fn error(msg: str) -> u8 needs { std.sys.Stdio } {
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks } fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
     let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
     if args.is_empty() || args[0] == "--help" {
-        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend cpu|metal, --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
+        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend auto|cpu|metal, --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
         return 0
     }
     let invalid = check_options(args)
@@ -29,11 +29,22 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         std.sys.Stdio.write_out("{\"presets\":${std.json.encode(names)}}\n")?
         return 0
     }
+    let backend = arg(args,"--backend",std.sys.Env.var("TEXTUREFORGE_BACKEND") ?? "auto")
+    let serial = args.contains("--serial")
+    if !one(arg(args,"--normal","gl"),"|gl|dx|") || !one(backend,"|auto|cpu|metal|") { return error("Invalid normal or backend") }
+    if serial && backend == "metal" { return error("--serial requires CPU") }
+    let installed = std.sys.Fs.exists("$dir/bin/tf-metal")?
     if op == "doctor" {
-        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.1.0\",\"blood\":\"0.0.25\",\"workers\":${std.tasks.Tasks.width()},\"presets\":${std.sys.Fs.list("$dir/presets")?.len()}}\n")?
+        let ready = installed && (invoke_gpu(["check"]) ?? false)
+        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.1.0\",\"blood\":\"0.0.25\",\"metal\":$ready,\"workers\":${std.tasks.Tasks.width()},\"presets\":${std.sys.Fs.list("$dir/presets")?.len()}}\n")?
         return 0
     }
-    if op == "family" { return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),std.num.parse_u64(arg(args,"--size","512"))?,arg(args,"--rarity","rare"))? }
+    if backend == "metal" && !installed { return error("Metal helper missing. Run build.sh on macOS") }
+    if op == "family" {
+        let size = std.num.parse_u64(arg(args,"--size","512"))?
+        let use_gpu = backend == "metal" || (backend == "auto" && installed && !serial && size >= 1024 && (invoke_gpu(["check"]) ?? false))
+        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial)?
+    }
     if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
     let input = arg(args,"--input","")
     if op == "analyze" {
@@ -43,7 +54,6 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         std.sys.Stdio.write_out(std.json.encode(report))?
         return 0
     }
-    if !one(arg(args,"--normal","gl"),"|gl|dx|") || !one(arg(args,"--backend","cpu"),"|cpu|metal|") { return error("Invalid normal or backend") }
     let mat = arg(args,"--material","silver")
     if mat.contains("/") || mat.contains("..") { return error("Invalid preset id") }
     let ref = op == "reference"
@@ -76,6 +86,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     }
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
     let n = r.resolution
+    let gpu = backend == "metal" || (backend == "auto" && installed && !serial && (n >= 1024 || (count >= 4 && n >= 512) || (count >= 16 && n >= 256)))
     let filter = if op == "seamless" { "seamless" } else { arg(args,"--filter","none") }
     if !one(filter,"|none|seamless|blur|horizontal|edges|dilate|erode|stylize|distance|") { return error("Unknown image filter") }
     if input.is_empty() && (op == "atlas" || op == "process" || filter != "none") { return error("Missing --input") }
@@ -96,10 +107,8 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let rough = load_image(arg(args,"--roughness-input",""),n)?
     let mask = load_image(arg(args,"--mask-input",""),n)?
     if ref && filter != "none" { return error("Process a reference before sampling") }
-    if gamma != 1.0 || saturation != 1.0 || contrast != 1.0 || warmth != 0.0 {
-        if data.is_empty() { return error("Corrections require an input image") }
-        correct(mut data,gamma.to_f32(),saturation.to_f32(),contrast.to_f32(),warmth.to_f32())
-    }
+    let corrections = gamma != 1.0 || saturation != 1.0 || contrast != 1.0 || warmth != 0.0
+    if corrections && data.is_empty() { return error("Corrections require an input image") }
     let padding = std.num.parse_u64(arg(args,"--padding","4"))?
     if padding > 128 { return error("Padding must be 0..128 pixels") }
     std.sys.Fs.make_dir_all(out)?
@@ -107,12 +116,19 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     defer { std.sys.Fs.remove("$out/.writing") ?? () }
     if std.sys.Fs.list(out)?.len() != 1 { return error("Output changed while preparing export") }
     if op == "atlas" { return atlas(input,out,n,padding)? }
+    let filtered = false
+    if op == "seamless" { tile_proof(out,data,n,"before")? }
+    if gpu && (corrections || filter != "none") {
+        let result = gpu_filter(out,data,n,filter,gamma,saturation,contrast,warmth)?
+        if result.is_empty() {
+            if backend == "metal" { return error(gpu_error(out)) }
+            std.sys.Stdio.eprintln(gpu_error(out))
+            gpu = false
+        } else { data = move result; filtered = true }
+    }
+    if corrections && !filtered { correct(mut data,gamma.to_f32(),saturation.to_f32(),contrast.to_f32(),warmth.to_f32()) }
     if filter != "none" {
-        if op == "seamless" {
-            std.sys.Fs.make_dir_all(out)?
-            tile_proof(out,data,n,"before")?
-        }
-        data = if filter == "distance" { distance(data,n) } else { filter_image(data,n,filter) }
+        if !filtered { data = if filter == "distance" { distance(data,n) } else { filter_image(data,n,filter) } }
 
         if filter == "seamless" {
             if !height.is_empty() { height = tile_heights(height,n) }
@@ -149,15 +165,31 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         let root = arg(args,"--geometry","")
         for ch in geo_names() { cache.geo.push(read_height("$root/$ch.png",n)?) }
     }
+    let dx = arg(args,"--normal","gl") == "dx"
+    let fast = op == "preview" && !args.contains("--mesh")
+    let profile = arg(args,"--target","all")
+    let batch = std.num.min(32u64,67108864u64/(n*n))
     for i in 0..count {
         let target = if count == 1 { out.clone() } else { "$out/$i" }
         r.seed = (seed+i).to_u32()
-        let begin = std.sys.Clock.now()
-        let pixels = raster(r,data,height,rough,mask,args.contains("--serial"),cache)
-        std.sys.Fs.make_dir_all(target)?
-        if op == "benchmark" { std.sys.write_text("$target/raster-ns.txt","${std.sys.Clock.now()-begin}")? }
-        export_maps(r,pixels,target,arg(args,"--normal","gl") == "dx",op == "preview" && !args.contains("--mesh"),arg(args,"--backend","cpu") == "metal",arg(args,"--target","all"))?
-        if args.contains("--pack") { std.sys.Fs.write_atomic("$target/packed.png",pack_data(pixels,n,spec))? }
+        if gpu && i%batch == 0 {
+            if !gpu_batch(out,r,data,height,rough,mask,cache,dx,fast,profile,arg(args,"--pack",""),op,i,std.num.min(batch,count-i),count)? {
+                let reason = gpu_error(out)
+                if backend == "metal" || i > 0 || std.sys.Fs.list(out)?.len() != 1 { return error(reason) }
+                std.sys.Stdio.eprintln(reason)
+                gpu = false
+            }
+        }
+        if gpu {
+            if !fast { gpu_quality(target,r,dx)? }
+        } else {
+            let begin = std.sys.Clock.now()
+            let pixels = raster(r,data,height,rough,mask,serial,cache)
+            std.sys.Fs.make_dir_all(target)?
+            if op == "benchmark" { std.sys.write_text("$target/raster-ns.txt","${std.sys.Clock.now()-begin}")? }
+            export_maps(r,pixels,target,dx,fast,profile)?
+            if args.contains("--pack") { std.sys.Fs.write_atomic("$target/packed.png",pack_data(pixels,n,spec))? }
+        }
         if args.contains("--node") {
             let id = index_of(r.graph,arg(args,"--node",""))
             if id >= cache.buffers.len() { return error("Node preview requires an existing node and --cache within 256 MiB") }
@@ -170,8 +202,9 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
         if args.contains("--mesh") { blender_preview(dir,target,args)? }
         if count > 1 { std.sys.Stdio.eprintln("${i+1}/$count") }
     }
+    let used = if gpu { "metal" } else { "cpu" }
     let ms = (std.sys.Clock.now()-start)/1000000
-    std.sys.Stdio.write_out("{\"out\":${std.json.encode(out)},\"seed\":$seed,\"size\":${r.resolution},\"count\":$count,\"cache_hits\":${cache.hits},\"elapsed_ms\":$ms}\n")?
+    std.sys.Stdio.write_out("{\"out\":${std.json.encode(out)},\"seed\":$seed,\"size\":${r.resolution},\"count\":$count,\"backend\":\"$used\",\"cache_hits\":${cache.hits},\"elapsed_ms\":$ms}\n")?
     0
 }
 pub fn main() -> u8 {

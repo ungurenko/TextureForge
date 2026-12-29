@@ -78,6 +78,14 @@ struct Header: View {
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(p.text).lineLimit(1)
             }
             Spacer(minLength: 8)
+            Picker("Вычисления", selection: $editor.backend) {
+                Text("Авто").tag("auto")
+                Text("Metal").tag("metal")
+                Text("CPU").tag("cpu")
+            }
+            .labelsHidden().pickerStyle(.menu).frame(width: 92)
+            .help("Вычисления для превью, фильтров и экспорта. Авто выбирает режим по размеру и числу вариантов.")
+            .disabled(editor.exporting || editor.filtering)
             IconButton(icon: "arrow.uturn.backward", title: "Отменить ⌘Z", action: editor.undo).disabled(editor.undoStack.isEmpty).opacity(editor.undoStack.isEmpty ? 0.4 : 1)
             IconButton(icon: "arrow.uturn.forward", title: "Повторить ⇧⌘Z", action: editor.redo).disabled(editor.redoStack.isEmpty).opacity(editor.redoStack.isEmpty ? 0.4 : 1)
             Rectangle().fill(p.border).frame(width: 1, height: 24)

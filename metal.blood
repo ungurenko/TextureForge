@@ -1,20 +1,117 @@
 namespace forge
 
-pub fn gpu_normals(out: str,pixels: [Surface],n: u64,dx: bool,tile: f32) -> image.Image needs { std.sys.Process,std.sys.Env,std.sys.Fs } fails { std.sys.IoError,std.sys.Nonzero,image.Error } {
+// The validated recipe is lowered once per batch. See gpu/Types.metal for the ABI.
+pub fn enum_id(names: Vec<str>,name: str) -> u32 {
+    for i in 0..names.len() { if names[i] == name { return i.to_u32() } }
+    4294967295
+}
+pub fn node_id(r: Recipe,id: str) -> u32 {
+    let k = index_of(r.graph,id)
+    if k < 64 { k.to_u32() } else { 4294967295 }
+}
+pub fn send_rgb(mut bytes: std.bytes.Bytes,c: RGB) {
+    bytes.push_u32_le(c.r.to_bits())
+    bytes.push_u32_le(c.g.to_bits())
+    bytes.push_u32_le(c.b.to_bits())
+    bytes.push_u32_le(0)
+}
+pub fn gpu_params(r: Recipe,geo: bool,face: u32,flags: u32,dx: bool) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(112+48*r.layers.len()+24*r.graph.len())
+    b.push_u32_le(r.resolution.to_u32())
+    b.push_u32_le(r.seed)
+    b.push_u32_le(enum_id("metal leather fabric skin eye stone wood nature fantasy hair source noise pattern".split(" "),r.generator))
+    b.push_u32_le(enum_id(choices(r.generator),r.pattern))
+    b.push_u32_le(r.scale.to_u32())
+    b.push_u32_le(r.rotation.to_u32())
+    for f in [r.shape,r.roughness,r.metallic,r.depth,r.micro,r.wear,r.glow,r.tile_size] { b.push_u32_le(f.to_bits()) }
+    b.push_u32_le(r.layers.len().to_u32())
+    b.push_u32_le(r.graph.len().to_u32())
+    b.push_u32_le(if geo { 1 } else { 0 })
+    b.push_u32_le(face)
+    b.push_u32_le(flags)
+    b.push_u32_le(if dx { 1 } else { 0 })
+    send_rgb(mut b,color(r.color))
+    send_rgb(mut b,color(r.accent))
+    for l in r.layers {
+        b.push_u32_le(enum_id("scratches engraving dirt edge_wear rust emission color noise dust snow moss burn blood water corruption paint_damage".split(" "),l.type))
+        b.push_u32_le(enum_id("normal multiply screen overlay soft_light add subtract difference min max height mask".split(" "),l.blend))
+        b.push_u32_le(node_id(r,l.mask))
+        b.push_u32_le(l.seed)
+        b.push_u32_le(l.opacity.to_bits())
+        b.push_u32_le(if l.enabled { 1 } else { 0 })
+        b.push_u32_le(0)
+        b.push_u32_le(0)
+        send_rgb(mut b,color(l.color))
+    }
+    for node in r.graph {
+        b.push_u32_le(enum_id("constant perlin worley wave value invert add multiply max min".split(" "),node.op))
+        b.push_u32_le(node_id(r,node.a))
+        b.push_u32_le(node_id(r,node.b))
+        b.push_u32_le(node.scale.to_u32())
+        b.push_u32_le(node.seed)
+        b.push_u32_le(node.value.to_bits())
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+pub fn send_floats(path: str,values: [f32]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let b = std.bytes.Bytes.with_capacity(values.len()*4)
+    for x in values { b.push_u32_le(x.to_bits()) }
+    std.sys.Fs.write(path,std.bytes.Bytes.into_vec(move b))?
+}
+pub fn invoke_gpu(args: Vec<str>) -> bool needs { std.sys.Process,std.sys.Env } fails { std.sys.IoError,std.sys.Nonzero } {
     let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
-    let heights = std.bytes.Bytes.with_capacity(n*n*4)
-    for p in pixels { heights.push_u32_le(p.h.to_bits()) }
-    let input = "$out/.height-f32"
-    let output = "$out/.normal-rgba"
-    std.sys.Fs.write(input,std.bytes.Bytes.into_vec(move heights))?
-    defer { std.sys.Fs.remove(input) ?? () }
     let cmd = std.sys.command("$dir/bin/tf-metal")
-    cmd.args = [input.clone(),output.clone(),"$n",if dx { "dx" } else { "gl" },"$tile"]
-    cmd.timeout_ns = 60000000000
+    cmd.args = args.clone()
+    cmd.timeout_ns = 600000000000
     let response = std.sys.Process.run(cmd)?
-    defer { std.sys.Fs.remove(output) ?? () }
-    let bytes = std.sys.Fs.read(output)?
-    if bytes.len() != n*n*4 { fail image.Error.Malformed }
-    std.sys.write_text("$out/metal.json",response.stdout)?
-    image.Image { w:n.to_u32(),h:n.to_u32(),pixels:move bytes }
+    true
+}
+pub fn gpu_batch(out: str,r: Recipe,data: Vec<u8>,height: [f32],rough: Vec<u8>,mask: Vec<u8>,cache: Cache,dx: bool,fast: bool,profile: str,pack: str,op: str,i: u64,count: u64,total: u64) -> bool needs { std.sys.Process,std.sys.Env,std.sys.Fs } fails { std.sys.IoError } {
+    let dir = "$out/.writing"
+    let flags: u32 = 0
+    let face: u32 = 0
+    let bit: u32 = 1
+    defer {
+        for name in ["params","rgba","height","rough","mask"] { std.sys.Fs.remove("$dir/$name") ?? () }
+        for j in 0..cache.buffers.len() { std.sys.Fs.remove("$dir/node$j") ?? () }
+        for j in 0..cache.geo.len() { std.sys.Fs.remove("$dir/geo$j") ?? () }
+        for j in 0..cache.anatomy.len() { std.sys.Fs.remove("$dir/face$j") ?? () }
+    }
+    if !cache.buffers.is_empty() {
+        flags += 16
+        for j in 0..cache.buffers.len() { send_floats("$dir/node$j",cache.buffers[j])? }
+    }
+    if !data.is_empty() { std.sys.Fs.write("$dir/rgba",data)?; flags += 1 }
+    if !height.is_empty() { send_floats("$dir/height",height)?; flags += 2 }
+    if !rough.is_empty() { std.sys.Fs.write("$dir/rough",rough)?; flags += 4 }
+    if !mask.is_empty() { std.sys.Fs.write("$dir/mask",mask)?; flags += 8 }
+    for j in 0..cache.geo.len() { send_floats("$dir/geo$j",cache.geo[j])? }
+    for j in 0..cache.anatomy.len() {
+        if !cache.anatomy[j].is_empty() { send_floats("$dir/face$j",cache.anatomy[j])?; face += bit }
+        bit *= 2
+    }
+    std.sys.Fs.write("$dir/params",gpu_params(r,!cache.geo.is_empty(),face,flags,dx))?
+    invoke_gpu(["render",out.clone(),"$i","$count","$total",if fast { "fast" } else { "full" },profile.clone(),pack.clone(),op.clone()]) ?? false
+}
+pub fn gpu_quality(out: str,r: Recipe,dx: bool) needs { std.sys.Fs } fails { std.sys.IoError,std.json.Bad,std.Malformed,image.Error } {
+    defer { std.sys.Fs.remove("$out/.base-rgba") ?? (); std.sys.Fs.remove("$out/.stats") ?? () }
+    let bytes = std.sys.Fs.read("$out/.base-rgba")?
+    if bytes.len() != r.resolution*r.resolution*4 { fail image.Error.Malformed }
+    let stats = std.json.decode<Stats>(std.sys.Fs.read_text("$out/.stats")?)?
+    std.sys.Fs.write_atomic("$out/quality.json",std.json.encode(quality_report(r,bytes,dx,stats)))?
+}
+pub fn gpu_filter(out: str,data: Vec<u8>,n: u64,filter: str,gamma: f64,saturation: f64,contrast: f64,warmth: f64) -> Vec<u8> needs { std.sys.Fs,std.sys.Env,std.sys.Process } fails { std.sys.IoError } {
+    let dir = "$out/.writing"
+    defer { for name in ["rgba","result","metal.json"] { std.sys.Fs.remove("$dir/$name") ?? () } }
+    std.sys.Fs.write("$dir/rgba",data)?
+    if !(invoke_gpu(["filter",out.clone(),"$n",filter.clone(),"$gamma","$saturation","$contrast","$warmth"]) ?? false) { return [] }
+    let result = std.sys.Fs.read("$dir/result")?
+    if result.len() != n*n*4 { return [] }
+    std.sys.Fs.write_atomic("$out/filter-metal.json",std.sys.Fs.read("$dir/metal.json")?)?
+    move result
+}
+pub fn gpu_error(out: str) -> str needs { std.sys.Fs } {
+    let path = "$out/.writing/error"
+    defer { std.sys.Fs.remove(path) ?? () }
+    std.sys.Fs.read_text(path) ?? "Metal unavailable or interrupted. Run bin/tf-metal check or use --backend cpu"
 }

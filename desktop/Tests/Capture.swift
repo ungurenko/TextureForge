@@ -10,6 +10,7 @@ struct Capture {
         app.setActivationPolicy(.accessory)
         let support = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeCapture-" + UUID().uuidString)
         let editor = Editor(supportDirectory: support)
+        if let mode = ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_BACKEND"] { editor.backend = mode }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: MainWindow().environmentObject(editor))

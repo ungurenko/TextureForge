@@ -36,6 +36,12 @@ struct Checks {
             try require(editor.library.count >= 50, "Library")
             try await wait { !editor.busy }
             try require(editor.maps.images["basecolor"] != nil && editor.maps.images["height"] != nil, "Full maps")
+            for mode in ["metal", "cpu"] {
+                editor.backend = mode
+                try await wait { !editor.busy }
+                try require(editor.maps.backend.lowercased() == mode, "Preview backend " + mode)
+            }
+            editor.backend = "auto"
             let original = editor.recipe
             editor.edit("roughness") { $0.roughness = 0.76 }
             try require(editor.recipe.roughness == 0.76, "Edit")
