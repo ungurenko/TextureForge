@@ -1,0 +1,487 @@
+namespace forge
+
+// Local pigment coverage, linear albedo gain, signed relief and roughness offset.
+// Interpolate whole samples at overlaps, so color, mask and relief stay aligned.
+@derive(Copy)
+priv struct WildMark { dye: f32, gain: f32, h: f32, rough: f32 }
+
+priv fn wild_mark(dye: f32,gain: f32,h: f32,rough: f32) -> WildMark {
+    WildMark { dye,gain,h,rough }
+}
+priv fn wild_over(lo: WildMark,hi: WildMark,t: f32) -> WildMark {
+    wild_mark(mix(lo.dye,hi.dye,t),mix(lo.gain,hi.gain,t),mix(lo.h,hi.h,t),mix(lo.rough,hi.rough,t))
+}
+// Smooth periodic ridge with a unit period, using only float arithmetic.
+priv fn wild_wave(x: f32) -> f32 {
+    1.0-2.0*smooth(0.0,0.5,abs(frac(x)-0.5))
+}
+priv fn wild_line(x: f32,width: f32) -> f32 {
+    smooth(width,0.0,abs(frac(x+0.5)-0.5))
+}
+priv fn wild_id(x: f32,y: f32,nx: f32,ny: f32,s: u32) -> f32 {
+    let col = frac((x+0.5)/nx)*nx
+    let row = frac((y+0.5)/ny)*ny
+    noise.cell_hash01(col.to_u32()+512*row.to_u32(),s)
+}
+priv fn wild_grain(u: f32,v: f32,nx: i32,ny: i32,s: u32) -> f32 {
+    noise.periodic_perlin2(u*nx.to_f32(),v*ny.to_f32(),nx,ny,s)
+}
+
+// The single flight feather is for an existing wing mesh. Its shaft follows
+// u=0.5 without bending, letting the geometry supply the silhouette and curl.
+priv fn wild_quill(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let x = frac(u)-0.5
+    let w = 2.0*abs(x)
+    let side = x*(1.0-w)
+    let phase = v+(0.068+0.21*r.shape)*w*(1.0-0.38*w)+0.045*side+0.014*a+0.002*b
+    let shaft = smooth(0.049,0.006,w)
+    let lip = smooth(0.026,0.0,abs(w-0.048))
+    let bundle = wild_grain(u,phase,4,18,r.seed+114)
+    let strand = phase+0.0061*bundle+0.0032*wild_grain(u,phase,3,7,r.seed+155)
+    let fray = smooth(0.028,0.48,bundle+0.29*r.wear)*smooth(0.062,0.46,w)
+    let brush = wild_grain(u,strand,3,92,r.seed+87)
+    let fibers = wild_grain(u,strand,5,178,r.seed+235)*smooth(230.0,562.0,r.resolution.to_f32())
+    let barb = wild_wave(strand*44.0+0.092*brush+0.14*micro)
+    let fine = wild_wave(strand*123.0+0.14*brush)*smooth(225.0,530.0,r.resolution.to_f32())
+    let vane = (0.29*barb+0.24*fine+0.46*bundle+0.68*brush+0.67*fibers)*r.micro*(1.0-shaft)
+    let crack = fray*wild_line(strand*19.0+0.032*brush,0.091)*(0.49+0.73*r.wear)
+    let slit = smooth(0.29,0.74,brush+0.19*barb)*smooth(0.061,0.57,w)*r.wear
+    let dye = 0.18+0.59*shaft+0.15*side+0.19*(1.0-w)+0.13*vane-0.18*crack
+    let gain = 0.99+0.31*vane-0.73*crack-0.21*lip-0.49*slit
+    let relief = 0.23*shaft-0.09*lip+0.127*vane-0.19*crack-0.07*w-0.12*slit
+    wild_mark(dye,gain,relief,0.06*crack-0.06*shaft+0.11*slit)
+}
+
+// Short plumes drift in loose, overlapping tufts. The two independent
+// fiber directions follow a low-frequency curl instead of a row lattice.
+priv fn wild_down(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let wind = wild_grain(u,v,k,3,r.seed+670)
+    let bend = (0.18+0.39*r.shape)*wind+0.136*a
+    let x = u+bend/f
+    let y = v+0.092*a/f
+    let axis = wild_grain(x,y,k,k*2,r.seed+824)
+    let tuft = wild_grain(x,y,k*3,k*2,r.seed+321)
+    let curl = 0.095*wild_wave(v*f+0.49*axis)
+    let hair = wild_grain(x+curl/f,y,k*12,k*2,r.seed+673)
+    let fluff = wild_grain(x-0.57*curl/f,y,k*9,k*3,r.seed+275)
+    let filaments = mix(hair,fluff,smooth(-0.49,0.42,axis))*r.micro*smooth(11.0,29.0,r.resolution.to_f32()/f)
+    let gap = smooth(0.18,0.7,axis-0.38*tuft+0.17*micro+0.19*b)*r.wear
+    let dye = 0.47+0.24*tuft+0.45*filaments-0.38*gap
+    wild_mark(dye,0.914+0.095*tuft+0.21*filaments-0.49*gap,0.11*filaments+0.13*tuft-0.14*gap,0.06*tuft+0.082*gap)
+}
+
+priv fn wild_feather(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    if r.pattern == "flight" && r.scale == 1 { return wild_quill(r,u,v,a,b,micro) }
+    let slender = r.pattern == "flight" || r.pattern == "barred" || r.pattern == "ocellus"
+    if r.pattern == "down" { return wild_down(r,u,v,a,b,micro) }
+    let k = r.scale.to_f32()
+    let pitch = if slender { 0.17 } else { 0.34 }
+    let rows = 2.0*std.f32.max(1.0,std.f32.floor(k*pitch+0.5))
+    let drift = if r.pattern == "covert" { 0.22 } else { 0.13 }
+    let x = u*k+0.19+drift*a+0.14*wild_wave(v+0.17)
+    let y = v*rows+0.34+0.037*a
+    let detail = r.micro*smooth(12.0,52.0,r.resolution.to_f32()/rows)
+    let result = wild_mark(0.08,0.28,-0.26,0.14)
+    for j in 0..2 {
+        let cy = std.f32.floor(y)-j.to_f32()
+        let t = y-cy
+        let cx = x+frac(cy*0.5)
+        let id = wild_id(std.f32.floor(cx),cy,k,rows,r.seed+77)
+        let dx = 2.0*frac(cx)-1.0
+        let shift = (1.0-sq(dx))*(id-0.5)*(0.38-0.14*t)
+        let w = abs(dx+shift)
+        let fan = (0.096+0.24*r.shape)*w+0.115*sq(w)
+        let phase = t-fan+id*0.64+0.026*a+0.031*dx
+        let wisps = wild_wave(8.0*phase+0.27*id+0.084*b)
+        let barb = wild_wave(phase*24.0+0.073*wisps+0.091*micro)
+        let barbs = (0.61*barb+0.48*wisps+0.15*micro)*detail
+        let notch = smooth(0.58,0.96,w)*smooth(0.33,0.87,wisps+0.45*b)
+        let gaps = r.wear*(0.39+0.66*notch)*wild_line(phase*7.0+0.14*b,0.19)
+        let tip = if slender { 0.41*w+0.19*sq(w) } else { 0.42*sq(w) }
+        let edge = 1.67+0.19*(id-0.5)-t-tip+0.037*barbs-0.055*gaps
+        let side = 1.0-w-0.28*gaps
+        let border = std.f32.min(side,edge)
+        let mixWidth = 0.081
+        let cover = smooth(0.0,mixWidth,border)*smooth(0.0,0.23,t)
+        let shaft = smooth(0.082-0.03*t,0.0,w)
+        let glint = smooth(0.105,0.0,abs(border-0.084))
+        let tuft = 0.12*id+0.135*t+0.12*(1.0-w)
+        let dye = tuft+0.39*shaft+0.09*glint
+        let gain = 0.69+0.19*id+0.14*t+0.065*dx
+        if r.pattern == "covert" {
+            dye = 0.14+0.16*id+0.51*smooth(0.42,0.11,edge)+0.12*shaft
+        } else if r.pattern == "barred" {
+            let stripe = wild_wave(3.12*(phase-id*0.55)+0.051*barbs+0.061*a)
+            dye = 0.038+0.71*smooth(-0.2,0.48,stripe)+0.13*shaft
+        } else if r.pattern == "ocellus" {
+            let eye = length(w*1.27,(t-1.11)*2.91)+0.036*barbs+0.031*id
+            let band = smooth(0.155,0.04,abs(eye-0.82))
+            dye = 0.041+0.61*band+0.87*smooth(0.65,0.49,eye)-0.82*smooth(0.43,0.27,eye)
+            gain *= 0.65+0.39*smooth(0.29,0.52,eye)+0.16*shaft
+        }
+        let grain = barbs*(1.0-shaft)
+        let lip = smooth(0.155,0.0,border)
+        let relief = -0.084+0.12*t-0.088*sq(w)+0.112*shaft-0.09*lip+0.067*grain-0.12*gaps
+        let top = wild_mark(dye+0.067*grain,gain+0.23*grain-0.38*lip-0.36*gaps,relief,0.072*lip+0.044*w-0.041*shaft)
+        result = wild_over(result,top,cover)
+    }
+    result
+}
+
+// Plates can be irregular (carapace), paired wing cases, articulated bands,
+// tessellated shields or a field of hard spikes with collars at their bases.
+priv fn wild_chitin(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.19+0.14*a
+    let y = v*f+0.37+0.084*b
+    let hard = 0.045+0.102*r.shape
+    let scuff = r.wear*smooth(0.06,0.51,a+0.37*b+0.57*micro)
+    if r.pattern == "carapace" || r.pattern == "spiny" {
+        let c = cell((x+0.024*micro)/f,(y+0.015*micro)/f,k,r.seed+82)
+        let id = noise.cell_hash01(c.cell_id,r.seed)
+        let d = c.edge
+        let wall = smooth(0.0,hard*1.6,d)
+        let rim = smooth(hard,0.0,abs(d-hard*1.22))
+        let grit = wild_grain(u,v,k*6,k*5,r.seed+11)*r.micro
+        if r.pattern == "spiny" {
+            let spike = smooth(0.28+0.31*r.shape,0.0,c.f1)
+            let collar = smooth(0.081,0.0,abs(c.f1-0.18-0.23*r.shape))
+            let raised = wall*(0.14+0.16*id+0.43*spike+0.114*collar)
+            let dye = 0.095*rim+0.78*spike+0.21*collar+0.27*scuff
+            return wild_mark(dye,0.48+0.57*wall+0.16*grit,raised-0.24,0.09-0.19*spike+0.07*scuff)
+        }
+        let crack = smooth(hard*0.68,0.0,d)
+        let amber = crack*sat(0.41+1.23*a+0.96*b+0.37*grit)
+        let facet = sq(sat(1.0-c.f1))+0.24*grit+0.29*b
+        let chips = scuff*rim
+        let fracture = smooth(0.051,0.0,abs(b+0.26*grit+0.21*a))*smooth(0.32,0.036,d)*wall
+        let flake = smooth(0.08,0.35,grit+0.071*b)*wall*r.wear
+        let plate = wall*(0.22+0.108*id+0.139*facet+0.059*rim-0.17*chips+0.068*grit-0.087*fracture-0.13*flake)
+        let dye = 0.94*amber+0.024*rim+0.18*chips+0.057*fracture+0.068*flake
+        let gain = 0.49+wall*(0.33+0.36*id)+0.39*facet+0.12*rim+0.23*grit-0.36*fracture
+        return wild_mark(dye,gain,plate-0.23,0.12-0.17*wall+0.077*grit+0.21*chips)
+    }
+    if r.pattern == "elytra" {
+        let w = abs(frac(x+0.066*wild_wave(v))-0.5)*2.0
+        let mid = smooth(hard,0.0,w)
+        let side = smooth(0.78,1.0,w)
+        let arc = w+0.042*wild_wave(2.0*v)*w*(1.0-w)
+        let flutes = wild_line(arc*6.0+0.032*b,0.31)
+        let pit = flutes*wild_line(y*5.0+0.41*arc+0.16*a,0.35)*r.micro
+        let dome = 0.5+0.5*wild_wave(w)
+        let dye = 0.07+0.67*dome+0.24*scuff-0.25*pit
+        let relief = 0.21*dome-0.21*mid-0.13*side-0.062*pit-0.036*flutes
+        return wild_mark(dye,1.03-0.6*mid-0.51*side-0.38*pit-0.094*flutes,relief,0.11*pit-0.064*dome)
+    }
+    if r.pattern == "segmented" {
+        let bend = abs(wild_wave(u*2.0+0.055*a))
+        let band = y+(0.13+0.43*r.shape)*bend
+        let ramp = frac(band)
+        let cavity = wild_line(band,hard*1.43)
+        let lip = wild_line(band+0.115,0.091)
+        let crests = 0.5+0.5*wild_wave(x*2.0)
+        let dye = 0.047+0.19*crests+0.36*lip+0.09*wild_wave(band)+scuff*lip
+        let raised = 0.177*ramp*(1.0-cavity)+0.06*crests+0.084*lip-0.19*cavity
+        return wild_mark(dye,0.91+0.13*crests-0.58*cavity,raised-0.079,0.08*cavity-0.06*lip)
+    }
+    // A continuous diamond lattice built from two offset, bevelled shields.
+    let dx = 2.0*abs(frac(x)-0.5)
+    let dy = 2.0*abs(frac(y)-0.5)
+    let rev = dx+dy > 1.0
+    let w = if rev { 1.0-dx } else { dx }
+    let h = if rev { 1.0-dy } else { dy }
+    let d = 1.0-w-h-0.17*sq(w-h)
+    let plate = smooth(0.0,hard*1.35,d)
+    let keel = smooth(0.31,0.0,w)*plate
+    let bevel = smooth(0.15,0.0,abs(d-0.18))*plate
+    let dye = 0.11*plate+0.57*keel+0.15*bevel+0.41*scuff
+    wild_mark(dye,0.27+0.71*plate+0.14*bevel,0.23*plate+0.19*keel+0.082*bevel-0.21,0.1-0.18*plate+0.14*scuff)
+}
+
+priv fn wild_horn(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.32*a
+    let y = v*f+0.27+0.25*a
+    let grain = wild_grain(u+0.178*a/f,v,k*6,k,r.seed+333)
+    let fibre = wild_grain(u+0.32*a/f,v,k*14,k*2,r.seed+441)*r.micro
+    let split = smooth(0.24,0.77,grain+0.33*fibre)*r.wear
+    let thickness = 0.049+0.12*r.shape
+    if r.pattern == "annular" {
+        let t = y+0.14*wild_wave(u*3.0)+0.071*b+0.017*grain+0.009*micro
+        let ring = wild_line(t,thickness)
+        let lip = wild_line(t-0.125,0.16)
+        let flute = wild_line(t*3.0+0.074*b,0.34)*r.micro
+        let age = smooth(-0.2,0.63,a+0.35*grain)
+        let dye = 0.039+0.41*ring+0.19*flute+0.26*age+0.39*split+0.061*grain
+        let lift = 0.083*wild_wave(t)-0.11*ring+0.089*lip-0.051*flute+0.049*fibre
+        return wild_mark(dye,0.98+0.13*lip-0.16*ring+0.19*fibre+0.082*grain,lift-0.15*split,0.15*ring-0.049*lip+0.06*age)
+    }
+    if r.pattern == "striated" {
+        let marks = wild_wave(x+0.13*b+0.079*grain)
+        let stria = wild_line(4.0*x+0.34*grain+0.07*fibre,0.16+0.22*r.shape)
+        let stain = smooth(0.59,-0.43,a+0.26*grain)
+        let dye = 0.039+0.44*stain+0.12*marks+0.19*stria+0.15*fibre
+        let lift = 0.044*marks+0.047*grain+0.036*fibre-0.063*stria-0.17*split
+        return wild_mark(dye,0.99-0.49*split+0.12*fibre,lift,0.14*split+0.071*stria)
+    }
+    if r.pattern == "plates" {
+        let z = frac(2.0*u+0.071*a+0.16)-0.5
+        let keel = smooth(0.083,0.0,abs(z))
+        let w = 2.0*abs(z)
+        let band = y+(0.39+0.71*r.shape)*w+0.13*sq(w)+0.032*grain
+        let groove = wild_line(band,thickness)
+        let edge = wild_line(band+0.14,0.11)
+        let cut = smooth(0.89,1.0,w)
+        let ridge = frac(band)*(1.0-groove)
+        let steps = wild_line(band*4.0+0.19*b,0.34)*r.micro
+        let dye = 0.038+0.41*edge+0.19*keel+0.16*ridge+0.53*split*edge+0.067*steps
+        let relief = 0.21*ridge+0.054*edge-0.13*groove+0.11*keel-0.17*cut+0.061*steps
+        return wild_mark(dye,0.98-0.42*groove-0.52*cut+0.19*grain,relief-0.089+0.033*fibre,0.097*cut-0.084*edge)
+    }
+    let spiral = x+v*2.0+0.25*wild_wave(v)
+    let flank = wild_wave(spiral)
+    let groove = wild_line(spiral,thickness*1.55)
+    let ribs = wild_line(spiral*7.0+0.57*flank+0.13*grain,0.27)*r.micro
+    let dye = 0.34+0.23*flank+0.23*ribs+0.086*fibre
+    wild_mark(dye,1.0-0.59*groove-0.41*split,0.13*flank-0.11*groove+0.064*ribs-0.15*split,0.11*groove-0.03*flank)
+}
+
+priv fn wild_bone(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.26+0.32*a
+    let y = v*f+0.19+0.18*b
+    let patina = smooth(0.13,0.61,0.35*b-a+0.51*micro)*r.wear
+    if r.pattern == "lamellar" || r.pattern == "cortical" {
+        let grain = wild_grain(x/f,v,k*6,k,r.seed+44)
+        let pores = wild_grain(u+0.067*a/f,v,k*5,k*2,r.seed+12)
+        let channel = smooth(0.26,0.71,pores+0.28*micro)
+        if r.pattern == "lamellar" {
+            let band = x+v+0.21*wild_wave(v*3.0)+0.13*b+0.023*grain
+            let layer = wild_line(band,0.057+0.21*r.shape)
+            let ribbon = wild_line(band*4.0+0.15*grain,0.24)*r.micro
+            let bevel = wild_line(band-0.18,0.16)
+            let dye = 0.079+0.34*layer+0.096*ribbon+0.17*channel+0.3*patina
+            let lift = 0.046*wild_wave(band)-0.115*layer+0.054*bevel-0.039*ribbon-0.06*channel
+            return wild_mark(dye,0.96+0.11*bevel-0.22*channel+0.11*grain,lift,0.092*layer+0.054*channel)
+        }
+        let pit = smooth(0.58-0.49*r.shape,0.84-0.26*r.shape,pores+0.18*b)
+        let wall = smooth(0.48,0.0,abs(pores-0.23))
+        let fibre = wild_line(3.0*x+0.21*grain,0.27)*r.micro
+        let dye = 0.051+0.46*pit+0.25*patina+0.09*fibre+0.034*grain
+        let lift = 0.039*grain-0.18*pit+0.031*wall-0.028*fibre
+        return wild_mark(dye,0.99-0.48*pit+0.073*wall,lift,0.13*pit+0.049*fibre)
+    }
+    let c = cell((x+0.26*b+0.061*micro)/f,(y+0.19*a+0.034*micro)/f,k,r.seed+196)
+    if r.pattern == "spongy" {
+        let bars = smooth(0.17+0.42*r.shape,0.019,c.edge)
+        let bridge = smooth(0.32,0.69,c.f1+0.13*b)
+        let walls = sat(bars+bridge)
+        let well = smooth(0.47,0.042,c.f1)*(1.0-walls)
+        let dye = 0.72-0.65*walls+0.27*patina
+        return wild_mark(dye,0.68+0.32*walls-0.36*well,0.32*walls-0.23*well-0.13,0.13-0.094*walls)
+    }
+    let ring = c.f1+0.018*micro
+    let envelope = smooth(0.0,0.2,c.edge)
+    let canal = smooth(0.09+0.18*r.shape,0.025,ring)*envelope
+    let lamina = wild_line(6.0*ring,0.34)*envelope
+    let split = smooth(0.087,0.0,c.edge)*smooth(0.02,0.32,b)
+    let dye = 0.19+0.37*lamina+0.69*canal+0.49*split+0.31*patina
+    wild_mark(dye,0.93-0.49*canal-0.27*split,0.089*lamina-0.17*canal-0.093*split,0.12*split-0.081*lamina)
+}
+
+// A scallop radiates from its hinge. For fish scales only the exposed
+// crescent is ridged. Even row counts preserve the stagger at both edges.
+priv fn wild_fan(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale.to_f32()
+    let shell = r.pattern == "scallop"
+    let pitch = if shell { 0.47 } else { 0.81 }
+    let rows = 2.0*std.f32.max(1.0,std.f32.floor(k*pitch+0.5))
+    let x = u*k+0.28+0.11*a
+    let y = v*rows+0.21+0.069*b
+    let detail = r.micro*smooth(7.0,23.0,r.resolution.to_f32()/k)
+    let result = wild_mark(0.05,0.35,-0.23,0.16)
+    for j in 0..2 {
+        let cy = std.f32.floor(y)-j.to_f32()
+        let t = y-cy
+        let dx = x+frac(cy*0.5)
+        let id = wild_id(std.f32.floor(dx),cy,k,rows,r.seed+43)
+        let w = 2.0*frac(dx)-1.0
+        let radius = t+(0.27+0.45*r.shape)*sq(w)
+        let fan = 0.5+0.5*wild_wave(0.5+w*5.38/(t+0.29))
+        let contour = if shell { 0.14+0.061*fan } else { 0.0 }
+        let tip = 1.53+0.17*(id-0.5)+contour-radius
+        let width = if shell { 0.61+0.39*smooth(0.0,0.85,t) } else { 1.0 }
+        let border = std.f32.min(tip,width-abs(w))
+        let cover = smooth(0.0,0.083,border)*smooth(0.0,0.37,t)
+        let lip = smooth(0.133,0.0,abs(border-0.15))
+        let trim = smooth(0.17,0.0,border)
+        let etch = wild_line(radius*9.0+0.27*b+0.16*micro,0.36)*detail
+        let wear = r.wear*smooth(0.031,0.52,micro-0.43*b)*lip
+        let dye = 0.091+0.28*id+0.42*lip+0.1*t+0.11*etch
+        let lift = 0.15*t-0.079*sq(w)-0.11*trim+0.076*lip-0.024*etch
+        let gain = 0.67+0.28*t-0.41*trim+0.13*id-0.41*wear
+        if shell {
+            dye = 0.13+0.31*fan+0.13*id+0.19*lip+0.11*etch
+            lift += 0.172*fan-0.071
+            gain += 0.27*fan-0.171
+        } else {
+            let crescent = wild_line(tip*3.0+0.05*b,0.21)*smooth(0.74,0.22,tip)
+            lift += 0.042*crescent
+            dye += 0.23*crescent+0.078*wild_wave(w)
+        }
+        let top = wild_mark(dye,gain,lift-0.12-0.08*wear,0.077*trim+0.13*wear-0.074*lip)
+        result = wild_over(result,top,cover)
+    }
+    result
+}
+
+priv fn wild_shell(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    if r.pattern == "fishscale" || r.pattern == "scallop" { return wild_fan(r,u,v,a,b,micro) }
+    let k = r.scale
+    let f = k.to_f32()
+    let current = wild_grain(u,v,k,k*3,r.seed+97)
+    let sea = fb(u+0.24*b/f,v+0.38*a/f,k,r.seed+714)
+    let growth = v*f+0.32+0.84*a+0.34*sea+0.13*current
+    let etch = wild_line(4.0*growth+0.13*micro,0.27)*r.micro
+    let scratch = smooth(0.28,0.68,micro+0.36*b+0.18*a)*r.wear
+    if r.pattern == "nacre" {
+        let ripple = wild_wave(growth)
+        let blush = smooth(-0.49,0.61,sea+0.72*a+0.23*ripple)
+        let line = wild_line(growth,0.079+0.18*r.shape)
+        let dye = 0.067+0.62*blush+0.25*line+0.143*etch
+        let relief = 0.059*ripple+0.053*line-0.038*etch-0.151*scratch
+        return wild_mark(dye,0.96+0.16*sea+0.102*line-0.123*etch,relief,0.037*ripple-0.061*line+0.18*scratch)
+    }
+    if r.pattern == "abalone" {
+        let curve = 2.14*sea+0.84*a+0.19*current+u+v
+        let ribbon = wild_wave(curve)
+        let band = wild_line(curve,0.11+0.21*r.shape)
+        let filament = wild_line(curve*3.0+0.23*sea,0.23)*r.micro
+        let dye = 0.38+0.34*ribbon+0.071*sea+0.21*filament
+        let relief = 0.031*ribbon+0.042*filament-0.067*band-0.21*scratch
+        return wild_mark(dye,1.09-0.58*band+0.23*filament,relief,0.086*band-0.031*ribbon)
+    }
+    let shell = growth+0.24*wild_wave(u*2.0)+0.053*micro
+    let lip = wild_line(shell-0.15,0.18+0.19*r.shape)
+    let split = wild_line(shell+0.079,0.182)
+    let ridges = smooth(-0.39,0.24,sea+0.27*current)
+    let dye = 0.047+0.16*etch+0.34*ridges+0.27*lip+0.13*sea
+    let relief = 0.123*lip-0.13*split+0.068*etch+0.14*sea-0.21*scratch
+    wild_mark(dye,0.87-0.45*split+0.24*lip,relief,0.14*split-0.073*lip)
+}
+
+// Midrib, branching secondary veins and a finer, irregular reticulum.
+priv fn wild_leaf(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.32+0.31*a+0.12*wild_wave(v)
+    let y = v*f+0.17+0.079*a
+    let w = 2.0*abs(frac(x)-0.5)
+    let stem = smooth(0.054+0.078*r.shape,0.0,w)
+    let margin = smooth(0.88,1.0,w)
+    let arc = y-(0.114+0.34*r.shape)*w+0.071*sq(w)
+    let veins = wild_line(5.0*arc+0.06*b,0.169)*(1.0-0.44*w)
+    let stain = r.wear*smooth(0.17,0.61,0.52*b-a+0.41*micro)
+    if r.pattern == "fern" {
+        let local = arc*4.0+0.16*b+0.077*micro
+        let rib = wild_line(local,0.112)
+        let bend = abs(frac(local+0.5)-0.5)
+        let leaf = smooth(0.089,0.0,bend-0.28+0.49*sq(w)+0.064*b)*smooth(0.98,0.81,w)
+        let lines = wild_wave(w*9.0-bend*2.0+0.21*a)*r.micro
+        let blade = sat(leaf+stem)
+        let dye = 0.051+0.71*stem+leaf*(0.19+0.31*rib+0.27*w)+0.26*stain
+        let relief = 0.19*blade+0.075*rib*leaf+0.117*stem+0.031*lines*leaf
+        return wild_mark(dye,0.29+0.68*blade+0.18*lines*leaf,relief-0.16,0.14-0.19*blade)
+    }
+    if r.pattern == "palm" {
+        let pleat = (y-w*(0.33+0.52*r.shape))*3.0
+        let fold = wild_wave(pleat)
+        let cut = wild_line(pleat,0.156)*smooth(0.12,0.84,w)
+        let strands = wild_line(pleat*5.0+0.16*b,0.28)*r.micro
+        let dye = 0.24+0.21*fold+0.091*strands+0.42*stem+0.32*stain
+        let relief = 0.12*fold+0.042*strands+0.15*stem-0.127*cut-0.09*margin
+        return wild_mark(dye,0.93-0.49*cut+0.16*w,relief,0.12*cut-0.042*fold)
+    }
+    // Keep the lattice coordinates in cell units to avoid division drift at high scales.
+    let network = noise.periodic_worley2((x+0.09*b)*6.0,(arc+0.039*b)*6.0,k*6,k*6,0.86,r.seed+610)
+    let net = smooth(0.16+0.13*r.shape,0.0,network.edge)
+    if r.pattern == "skeleton" {
+        let ribs = sat(stem+veins+0.74*net)
+        let dye = 0.026+0.85*ribs*(1.0-0.61*stain)
+        // Primary veins sit above the paper-thin network that survives drying.
+        let relief = 0.057*ribs+0.073*veins+0.155*stem-0.058-0.13*stain
+        return wild_mark(dye,0.68+0.38*ribs,relief,0.071-0.16*ribs)
+    }
+    let dye = 0.11+0.54*stem+0.29*veins+0.13*net*r.micro+0.084*w+0.41*stain
+    let relief = 0.18*stem+0.092*veins+0.054*net*r.micro-0.097*margin-0.069*stain
+    wild_mark(dye,0.99-0.26*margin+0.067*net,relief-0.057,0.09*margin-0.054*veins+0.113*stain)
+}
+
+priv fn wild_bark(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32) -> WildMark {
+    let k = r.scale
+    let f = k.to_f32()
+    let bend = wild_grain(u,v,k,3,r.seed+341)
+    let x = u*f+0.34+0.48*a+0.26*bend+0.043*b
+    let y = v*f+0.22+0.31*a
+    let stria = wild_grain(x/f,v,k*6,k,r.seed+87)*r.micro
+    let decay = smooth(0.081,0.46,b-0.42*a+0.29*micro)*r.wear
+    let width = 0.084+0.19*r.shape
+    if r.pattern == "birch" {
+        let marks = wild_grain(u,v+0.18*a/f,k,k*8,r.seed+165)
+        let flecks = smooth(0.57-0.33*r.shape,0.71,marks+0.27*b+0.13*micro)
+        let tears = wild_line(y*2.0+0.13*b,width)*smooth(0.07,0.48,bend+0.17*a)
+        let curl = wild_line(y*2.0+0.13*b-0.159,width)*smooth(0.07,0.48,bend+0.17*a)
+        let dye = 0.026+0.91*flecks+0.42*tears+0.39*decay+0.059*marks
+        let lift = 0.067*curl-0.098*tears-0.127*flecks+0.035*marks
+        return wild_mark(dye,0.97-0.38*flecks+0.126*curl,lift,0.12*flecks-0.031*curl)
+    }
+    if r.pattern == "cedar" {
+        let strand = wild_line(x+0.097*stria,width)
+        let fibres = wild_line(3.0*x+0.31*bend+0.13*stria,0.26)
+        let dye = 0.21+0.16*stria+0.199*fibres+0.31*decay+0.12*bend
+        let relief = 0.082*bend-0.18*strand-0.072*fibres+0.064*stria
+        return wild_mark(dye,1.04-0.52*strand+0.14*stria-0.22*fibres,relief,0.083*strand-0.059*fibres)
+    }
+    let warped = x+0.052*micro
+    let vertical = if r.pattern == "oak" { (k+2)/3 } else { (k+1)/2 }
+    let stretch = vertical.to_f32()
+    let lat = v*stretch+0.096*b+0.16*a+0.25
+    let c = noise.periodic_worley2(warped,lat,k,vertical,0.86,r.seed+740)
+    let wall = smooth(0.0,width,c.edge)
+    let id = noise.cell_hash01(c.cell_id,r.seed+3)*wall
+    if r.pattern == "oak" {
+        let split = wild_line(1.74*bend+0.079*micro,width*0.41)*smooth(-0.15,0.43,b)
+        let dye = 0.021+0.32*wall+0.17*id+0.12*stria+0.33*decay
+        let relief = 0.27*wall+0.13*id-0.17*split+0.058*stria-0.12*decay
+        return wild_mark(dye,0.39+0.47*wall+0.18*id-0.21*split+0.23*stria,relief-0.23,0.13-0.16*wall)
+    }
+    let plate = smooth(0.0,0.17,c.edge+0.027*stria)
+    let curl = wild_line(c.edge*2.0-0.37,0.29)*plate
+    let scales = wild_line(c.f1*4.0+0.15*b,width)*plate
+    let dye = 0.063+0.36*id+0.13*curl+0.16*scales+0.21*decay
+    let relief = 0.26*wall+0.079*id+0.091*curl-0.038*scales+0.032*stria
+    wild_mark(dye,0.34+0.63*plate+0.24*curl+0.17*stria,relief-0.24,0.19-0.17*wall)
+}
+
+pub fn library_wild(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let m = match r.generator {
+        "feather" => wild_feather(r,u,v,a,b,micro),
+        "chitin" => wild_chitin(r,u,v,a,b,micro),
+        "horn" => wild_horn(r,u,v,a,b,micro),
+        "bone" => wild_bone(r,u,v,a,b,micro),
+        "shell" => wild_shell(r,u,v,a,b,micro),
+        "leaf" => wild_leaf(r,u,v,a,b,micro),
+        _ => wild_bark(r,u,v,a,b,micro),
+    }
+    let erosion = r.wear*smooth(0.11,0.56,a+0.38*b+0.48*micro)
+    let grain = 0.16*a+0.064*b+0.103*micro
+    p.mask = sat(m.dye)
+    p.col = mul(tint(base,accent,p.mask),std.f32.clamp(m.gain+grain-0.071*erosion,0.12,1.52))
+    p.h = 0.5+m.h+0.046*a+0.025*b+0.027*micro-0.074*erosion
+    p.rough += m.rough+0.081*erosion
+}

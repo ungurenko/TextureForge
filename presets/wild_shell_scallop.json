@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Морской гребешок",
+  "description": "Рёбра расходятся веером от основания к волнистому краю раковины.",
+  "category": "shell",
+  "tags": [
+    "shell",
+    "scallop",
+    "seashell",
+    "fan",
+    "wild_shell_scallop"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "shell",
+  "pattern": "scallop",
+  "shader": "lit",
+  "seed": 35797,
+  "resolution": 512,
+  "color": "#b77d78",
+  "accent": "#ffeaca",
+  "roughness": 0.41,
+  "metallic": 0,
+  "scale": 4,
+  "depth": 0.69,
+  "wear": 0.22,
+  "micro": 0.51,
+  "glow": 0,
+  "shape": 0.66,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#c68068",
+      "opacity": 0.14,
+      "enabled": true,
+      "seed": 35838,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

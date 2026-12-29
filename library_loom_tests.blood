@@ -1,0 +1,93 @@
+namespace forge
+
+priv fn loom_delta(a: Surface,b: Surface) -> f32 {
+    abs(a.col.r-b.col.r)+abs(a.col.g-b.col.g)+abs(a.col.b-b.col.b)+abs(a.mask-b.mask)+abs(a.h-b.h)+abs(a.rough-b.rough)+abs(a.m-b.m)+abs(a.alpha-b.alpha)
+}
+
+test "loom materials repeat across both edges at odd scales" {
+    let count: u64 = 0
+    for generator in "damascus mail embroidery lace textile hidework".split(" ") {
+        for pattern_name in choices(generator) {
+            let r = Recipe { version:1,name:"Wrap",generator:generator.clone(),pattern:pattern_name.clone(),scale:7,seed:50819 }
+            assert validate(r).is_empty()
+            for i in 0..31 {
+                let t = (i.to_f32()+0.5)/31.0
+                let l = surface(r,0.0,t,gray(0.13),gray(0.67),[],1.0)
+                let h = surface(r,1.0,t,gray(0.13),gray(0.67),[],1.0)
+                let top = surface(r,t,0.0,gray(0.13),gray(0.67),[],1.0)
+                let bottom = surface(r,t,1.0,gray(0.13),gray(0.67),[],1.0)
+                assert loom_delta(l,h) < 0.002
+                assert loom_delta(top,bottom) < 0.002
+            }
+            count += 1
+        }
+    }
+    assert count == 31
+}
+
+test "loom shape changes every design and only lace has holes" {
+    for generator in "damascus mail embroidery lace textile hidework".split(" ") {
+        for pattern_name in choices(generator) {
+            let r = Recipe { version:1,name:"Shape",generator:generator.clone(),pattern:pattern_name.clone(),scale:5,resolution:512,wear:0.3 }
+            let change: f32 = 0.0
+            let transparent = false
+            let thread = false
+            for i in 0..129 {
+                let u = (i.to_f32()+0.5)/129.0
+                let v = frac(0.3395+u*31.0)
+                r.shape = 0.0
+                let flat = surface(r,u,v,gray(0.13),gray(0.67),[],1.0)
+                r.shape = 1.0
+                let deep = surface(r,u,v,gray(0.13),gray(0.67),[],1.0)
+                change += loom_delta(flat,deep)
+                transparent = transparent || flat.alpha < 0.1
+                thread = thread || deep.alpha > 0.8
+                assert unit(deep.h) && unit(deep.rough) && unit(deep.mask) && unit(deep.alpha)
+            }
+            assert change > 0.1
+            assert transparent == (generator == "lace")
+            assert thread
+        }
+    }
+}
+
+test "loom wire and metal embroidery leave the backing dielectric" {
+    for generator in "mail embroidery".split(" ") {
+        for pattern_name in choices(generator) {
+            let r = Recipe { version:1,name:"Backing",generator:generator.clone(),pattern:pattern_name.clone(),scale:5,metallic:0.87,wear:0.0 }
+            let has_backing = false
+            let has_metal = false
+            for i in 0..211 {
+                let u = (i.to_f32()+0.24)/211.0
+                let v = frac(0.137+u*19.0)
+                let p = surface(r,u,v,gray(0.16),gray(0.67),[],1.0)
+                assert abs(p.m-r.metallic*p.mask) < 0.00001
+                has_backing = has_backing || p.m < 0.01
+                has_metal = has_metal || p.m > 0.65
+                assert p.alpha == 1.0
+            }
+            assert has_backing && has_metal
+        }
+    }
+}
+
+test "loom controls preserve channel ranges at minimum and maximum pitch" {
+    for generator in "damascus mail embroidery lace textile hidework".split(" ") {
+        for pattern_name in choices(generator) {
+            let r = Recipe { version:1,name:"Range",generator:generator.clone(),pattern:pattern_name.clone(),shape:1.0,wear:1.0,metallic:1.0,depth:1.0,glow:1.0,micro:1.0,rotation:90,seed:1000000000 }
+            for pass in 0..2 {
+                r.scale = if pass == 0 { 128 } else { 1 }
+                r.resolution = if pass == 0 { 32 } else { 8192 }
+                assert validate(r).is_empty()
+                for i in 0..37 {
+                    let u = (i.to_f32()+0.5)/37.0
+                    let v = frac(u*17.0)
+                    let p = surface(r,u,v,gray(0.7),gray(0.19),[],1.0)
+                    assert std.f32.is_finite(p.col.r+p.col.g+p.col.b+p.light.r+p.light.g+p.light.b)
+                    assert unit(p.h) && unit(p.m) && unit(p.alpha) && unit(p.mask)
+                    assert p.rough >= 0.045 && p.rough <= 1.0
+                }
+            }
+        }
+    }
+}

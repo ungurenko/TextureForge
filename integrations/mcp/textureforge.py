@@ -390,8 +390,11 @@ def family(p):
     return {"family": meta, "assets": assets, "elapsed_ms_total": elapsed}
 
 
-def execute(p):
+def execute(p, cancelled=None):
     action = p["action"]
+    if action == "studio":
+        import textureforge_studio
+        return textureforge_studio.execute(p, cancelled)
     if action == "generate":
         return generate(p)
     if action in {"analyze", "process"}:
@@ -447,6 +450,8 @@ def execute(p):
 
 def register(m):
     import jobs
+    import textureforge_studio
+    textureforge_studio.register(m)
     from db import register as register_asset
     from transfer import lockfile
 
@@ -455,6 +460,26 @@ def register(m):
         """List local presets and return the validated TextureForge recipe schema."""
         return {**presets(), "engine": invoke(["doctor"])[0], "families": families(language),
                 "unity_shaders": invoke(["shaders"])[0], "recipe_schema": Recipe.model_json_schema()}
+
+    @m.tool()
+    def textureforge_library(query: Annotated[str, Field(max_length=180)] = "",
+                             generator: Annotated[str, Field(pattern=r"^[a-z_]{0,40}$")] = "",
+                             category: Annotated[str, Field(pattern=r"^[a-z_]{0,40}$")] = "",
+                             language: Language | None = None,
+                             offset: Annotated[int, Field(ge=0)] = 0,
+                             limit: Annotated[int, Field(ge=1, le=50)] = 12) -> dict[str, Any]:
+        """Search the installed Material Library in English or Russian. Use a result id as material."""
+        args = ["library"]
+        for flag, value in (("--query", query.strip()), ("--generator", generator),
+                            ("--category", category), ("--language", language)):
+            if value:
+                if value.startswith("--") or "\0" in value:
+                    raise ValueError("Invalid search text")
+                args.extend((flag, value))
+        page, _ = invoke(args)
+        end = offset + limit
+        return {"total": page["count"], "items": page["items"][offset:end],
+                "next_offset": end if end < page["count"] else None}
 
     @m.tool()
     async def textureforge_generate(material: str | None = None, recipe: Recipe | None = None,
@@ -523,7 +548,7 @@ def register(m):
     def textureforge_register(asset: str, game_object: str) -> dict[str, Any]:
         """Record actual usage in the current project after verifying rights and all source hashes."""
         a = verified(asset)
-        if "textureforge_recipe" not in a:
-            raise ValueError("Expected a TextureForge material")
+        if "textureforge_recipe" not in a and a.get("textureforge_kit") != 1:
+            raise ValueError("Expected a TextureForge material or kit")
         with lockfile("receipts"):
             return register_asset(asset, game_object)

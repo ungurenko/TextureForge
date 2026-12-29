@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Брюшные пластины",
+  "description": "Поперечные пластины изгибаются на сгибах и перекрывают друг друга.",
+  "category": "chitin",
+  "tags": [
+    "chitin",
+    "segmented",
+    "abdomen",
+    "insect",
+    "wild_chitin_segmented"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "chitin",
+  "pattern": "segmented",
+  "shader": "lit",
+  "seed": 24251,
+  "resolution": 512,
+  "color": "#63362c",
+  "accent": "#d38d4b",
+  "roughness": 0.49,
+  "metallic": 0,
+  "scale": 8,
+  "depth": 0.66,
+  "wear": 0.17,
+  "micro": 0.44,
+  "glow": 0,
+  "shape": 0.51,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#fdc486",
+      "opacity": 0.19,
+      "enabled": true,
+      "seed": 24292,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

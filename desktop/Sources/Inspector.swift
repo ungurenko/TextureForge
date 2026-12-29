@@ -152,18 +152,17 @@ struct MaterialEditor: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Picker(editor.ui("Тип"), selection: Binding(get: { editor.recipe.generator }, set: editor.setGenerator)) {
                         ForEach(editor.patterns.keys.sorted(), id: \.self) { value in
-                            Text(editor.ui(categoryTitle(value))).tag(value)
+                            Text(editor.generatorLabel(value)).tag(value)
                         }
                     }.font(.system(size: 12))
                     Picker(editor.ui("Узор"), selection: editor.binding(\.pattern, "pattern")) {
                         let generator = editor.recipe.generator
                         let choices = editor.patterns[generator] ?? []
-                        let allowed = generator == "noise" || generator == "pattern" || choices.contains("plain") ? choices : ["plain"] + choices
-                        ForEach(Array(Set(allowed + [editor.recipe.pattern])).sorted(), id: \.self) { value in
-                            Text(editor.ui(PatternCatalog.title(value))).tag(value)
+                        ForEach(Array(Set(choices + [editor.recipe.pattern])).sorted(), id: \.self) { value in
+                            Text(editor.patternLabel(generator, value)).tag(value)
                         }
                     }.font(.system(size: 12))
-                    ParameterSlider(title: editor.recipe.generator == "skin" ? editor.ui("Складки") : editor.ui("Форма"), value: editor.binding(\.shape, "shape"))
+                    ParameterSlider(title: editor.shapeLabel(editor.recipe.generator), value: editor.binding(\.shape, "shape"))
                     Picker(editor.ui("Поворот"), selection: editor.binding(\.rotation, "rotation")) {
                         ForEach([0, 90, 180, 270], id: \.self) { Text("\($0)°").tag($0) }
                     }.font(.system(size: 12))
@@ -411,7 +410,7 @@ struct VariantsEditor: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Text("\(index + 1)").monospacedDigit()
-                                Text(editor.ui(PatternCatalog.title(variant.recipe.pattern)))
+                                Text(editor.patternLabel(variant.recipe.generator, variant.recipe.pattern))
                                     .multilineTextAlignment(.leading).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                 if variant.recipe.mirror == true {
                                     Image(systemName: "arrow.left.and.right")

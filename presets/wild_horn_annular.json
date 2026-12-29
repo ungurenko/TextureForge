@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Кольца роста рога",
+  "description": "Поперечные кольца и тонкие продольные волокна на светлом роге.",
+  "category": "horn",
+  "tags": [
+    "horn",
+    "annular",
+    "ram",
+    "tusk",
+    "wild_horn_annular"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "horn",
+  "pattern": "annular",
+  "shader": "lit",
+  "seed": 26921,
+  "resolution": 512,
+  "color": "#e4c69e",
+  "accent": "#67422d",
+  "roughness": 0.52,
+  "metallic": 0,
+  "scale": 8,
+  "depth": 0.72,
+  "wear": 0.2,
+  "micro": 0.64,
+  "glow": 0,
+  "shape": 0.52,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#9d7052",
+      "opacity": 0.2,
+      "enabled": true,
+      "seed": 26962,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

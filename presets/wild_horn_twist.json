@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Витой рог",
+  "description": "Светлые пряди закручиваются вокруг продольной оси рога.",
+  "category": "horn",
+  "tags": [
+    "horn",
+    "twist",
+    "spiral",
+    "ivory",
+    "wild_horn_twist"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "horn",
+  "pattern": "twist",
+  "shader": "lit",
+  "seed": 29363,
+  "resolution": 512,
+  "color": "#655773",
+  "accent": "#f4e7ca",
+  "roughness": 0.37,
+  "metallic": 0,
+  "scale": 5,
+  "depth": 0.58,
+  "wear": 0.13,
+  "micro": 0.61,
+  "glow": 0,
+  "shape": 0.58,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#eedabd",
+      "opacity": 0.17,
+      "enabled": true,
+      "seed": 29404,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

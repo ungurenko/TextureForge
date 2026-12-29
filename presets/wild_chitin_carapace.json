@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Янтарный панцирь",
+  "description": "Тёмные гранёные пластины с узкими янтарными прожилками в стыках.",
+  "category": "chitin",
+  "tags": [
+    "chitin",
+    "carapace",
+    "beetle",
+    "armor",
+    "wild_chitin_carapace"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "chitin",
+  "pattern": "carapace",
+  "shader": "lit",
+  "seed": 21193,
+  "resolution": 512,
+  "color": "#393237",
+  "accent": "#ff8e26",
+  "roughness": 0.55,
+  "metallic": 0,
+  "scale": 7,
+  "depth": 0.78,
+  "wear": 0.18,
+  "micro": 0.48,
+  "glow": 0.28,
+  "shape": 0.46,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#8e593a",
+      "opacity": 0.15,
+      "enabled": true,
+      "seed": 21234,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

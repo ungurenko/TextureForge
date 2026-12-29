@@ -81,7 +81,7 @@ namespace TextureForgeIntegration
                 || binding.rotation < 0 || binding.rotation > 270 || binding.rotation % 90 != 0)
                 throw new InvalidDataException("Invalid or incompatible TextureForge shader.json.");
             Profile spec = catalog.profiles?.FirstOrDefault(p => p.id == binding.id);
-            bool flow = binding.id == "hair" && binding.maps?.LastOrDefault() == "flow";
+            bool flow = (binding.id == "hair" || binding.id == "metal" || binding.id == "silk") && binding.maps?.LastOrDefault() == "flow";
             if (spec?.extra == null || !shader.keywordSpace.FindKeyword(binding.Keyword).isValid
                 || binding.maps == null || !catalog.common.Concat(spec.extra).Concat(flow ? new[] { "flow" } : Array.Empty<string>()).SequenceEqual(binding.maps))
                 throw new InvalidDataException("Unknown TextureForge shader profile or mismatched maps: " + binding.id);
@@ -161,6 +161,13 @@ namespace TextureForgeIntegration
             return material;
         }
 
+        internal static void CheckSource(string source, TextureProfile profile)
+        {
+            if (!File.Exists(Path.Combine(source, "basecolor.png")) || !File.Exists(Path.Combine(source, "recipe.json")))
+                throw new InvalidDataException("Incomplete Studio part: " + source);
+            ReadBinding(source, profile);
+        }
+
         static string ProjectRoot => Directory.GetParent(Application.dataPath).FullName;
 
         // The destination is an Assets-relative folder. Existing files are replaced in place,
@@ -182,6 +189,8 @@ namespace TextureForgeIntegration
             foreach (string channel in binding?.maps ?? Channels)
             {
                 string src = Path.Combine(sourceDirectory, channel + ".png");
+                if (channel == "mask" && File.Exists(Path.Combine(sourceDirectory, "shader_mask.png")))
+                    src = Path.Combine(sourceDirectory, "shader_mask.png");
                 if (!File.Exists(src)) continue;
                 string dest = Path.Combine(fullFolder, channel + ".png");
                 if (Path.GetFullPath(src) != Path.GetFullPath(dest)) File.Copy(src, dest, true);

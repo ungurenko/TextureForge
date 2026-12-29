@@ -5,15 +5,25 @@ ROOT="$(cd "$HERE/.." && pwd)"
 BUILD="$HERE/.build"
 APP="$BUILD/TextureForge.app"
 mkdir -p "$BUILD" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/TextureForge.iconset"
-swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
+swiftc -j 4 -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
 mkdir -p "$APP/Contents/Resources/Engine/bin"
 cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
 cp -R "$HERE"/Resources/*.lproj "$APP/Contents/Resources/"
 cp -R "$ROOT/locales" "$APP/Contents/Resources/Engine/"
+cp -R "$HERE/Resources/Swatches" "$APP/Contents/Resources/Engine/"
 cp -R "$ROOT/families" "$APP/Contents/Resources/Engine/"
+BLENDER="$APP/Contents/Resources/Engine/integrations/blender"
+mkdir -p "$APP/Contents/Resources/Engine/studio" "$BLENDER/textureforge_blender"
+cp "$ROOT/studio/atelier.json" "$ROOT/studio/atelier.obj" "$APP/Contents/Resources/Engine/studio/"
+cp "$ROOT"/integrations/blender/*.py "$BLENDER/"
+cp "$ROOT"/integrations/blender/textureforge_blender/{*.py,COPYING,blender_manifest.toml} "$BLENDER/textureforge_blender/"
 KIT="$APP/Contents/Resources/Engine/integrations/unity"
-mkdir -p "$KIT/Editor" "$KIT/Shaders"
+mkdir -p "$KIT/Editor" "$KIT/Shaders" "$APP/Contents/Resources/Engine/integrations/mcp"
+cp "$ROOT"/integrations/mcp/textureforge*.py "$APP/Contents/Resources/Engine/integrations/mcp/"
 cp "$ROOT/integrations/unity/TextureForgeImporter.cs" "$KIT/Editor/"
+if [ -f "$ROOT/integrations/unity/TextureForgeKits.cs" ]; then
+  cp "$ROOT/integrations/unity/TextureForgeKits.cs" "$KIT/Editor/"
+fi
 cp "$ROOT/LICENSE" "$KIT/Shaders/TextureForgeLicense.txt"
 cp "$ROOT"/integrations/unity/Shaders/*.{json,shader,hlsl} "$KIT/Shaders/"
 for file in forge textureforge tf-metal; do
@@ -38,8 +48,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>TextureForge</string>
 <key>CFBundleDisplayName</key><string>TextureForge</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>CFBundleIconFile</key><string>TextureForge</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>

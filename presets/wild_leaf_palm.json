@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Пальмовый лист",
+  "description": "Глубокие складки и продольные волокна на широких долях пальмового листа.",
+  "category": "leaf",
+  "tags": [
+    "leaf",
+    "palm",
+    "foliage",
+    "tropical",
+    "wild_leaf_palm"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leaf",
+  "pattern": "palm",
+  "shader": "lit",
+  "seed": 40289,
+  "resolution": 512,
+  "color": "#12463b",
+  "accent": "#82b55f",
+  "roughness": 0.39,
+  "metallic": 0,
+  "scale": 3,
+  "depth": 0.66,
+  "wear": 0.21,
+  "micro": 0.54,
+  "glow": 0,
+  "shape": 0.55,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#e0ec88",
+      "opacity": 0.12,
+      "enabled": true,
+      "seed": 40330,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

@@ -6,6 +6,50 @@ struct MainWindow: View {
     @EnvironmentObject var editor: Editor
     var body: some View {
         let palette = Palette(dark: editor.dark)
+        Group {
+            if editor.inLibrary {
+                LibraryWorkspace(studio: editor.studio)
+            } else if editor.inStudio {
+                StudioWorkspace().environmentObject(editor.studio)
+            } else {
+                standardEditor(palette)
+            }
+        }
+        .background(palette.bg)
+        .onDrop(of: [UTType.fileURL.identifier], isTargeted: $editor.dropTargeted) { providers in
+            guard let provider = providers.first else { return false }
+            guard provider.canLoadObject(ofClass: NSURL.self) else { return false }
+            provider.loadObject(ofClass: NSURL.self) { item, _ in
+                if let url = item as? URL { Task { @MainActor in editor.receiveDrop([url]) } }
+            }
+            return true
+        }
+        .overlay {
+            if editor.dropTargeted {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14).stroke(palette.accent, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
+                    Label(editor.ui("Отпустите карту, модель или проект"), systemImage: "arrow.down.doc")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
+                        .padding(16).background(palette.panel, in: RoundedRectangle(cornerRadius: 12))
+                }.padding(5).allowsHitTesting(false)
+            }
+        }
+        .confirmationDialog(editor.ui("Куда подключить карту?"), isPresented: $editor.dropPrompt, titleVisibility: .visible) {
+            ForEach(MapInput.allCases) { kind in Button(editor.ui(kind.title)) { editor.assignDrop(kind) } }
+            Button(editor.ui("Отмена"), role: .cancel) { editor.pendingDrop = nil }
+        } message: { Text(editor.pendingDrop?.lastPathComponent ?? "") }
+        .sheet(isPresented: $editor.batchDialog) { BatchExportSheet().environmentObject(editor) }
+        .environment(\.locale, Locale(identifier: editor.language.resolved.rawValue))
+        .environment(\.palette, palette)
+        .preferredColorScheme(editor.dark ? .dark : .light)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in editor.shutdown() }
+        .frame(minWidth: 1050, minHeight: 680)
+        .alert("TextureForge", isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })) {
+            Button(editor.ui("Закрыть")) { editor.error = nil }
+        } message: { Text(editor.error ?? "") }
+    }
+
+    private func standardEditor(_ palette: Palette) -> some View {
         VStack(spacing: 0) {
             Header()
             HStack(spacing: 0) {
@@ -52,38 +96,6 @@ struct MainWindow: View {
                 .background(palette.panel)
                 .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
         }
-        .background(palette.bg)
-        .onDrop(of: [UTType.fileURL.identifier], isTargeted: $editor.dropTargeted) { providers in
-            guard let provider = providers.first else { return false }
-            guard provider.canLoadObject(ofClass: NSURL.self) else { return false }
-            provider.loadObject(ofClass: NSURL.self) { item, _ in
-                if let url = item as? URL { Task { @MainActor in editor.receiveDrop([url]) } }
-            }
-            return true
-        }
-        .overlay {
-            if editor.dropTargeted {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14).stroke(palette.accent, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
-                    Label(editor.ui("Отпустите карту, модель или проект"), systemImage: "arrow.down.doc")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
-                        .padding(16).background(palette.panel, in: RoundedRectangle(cornerRadius: 12))
-                }.padding(5).allowsHitTesting(false)
-            }
-        }
-        .confirmationDialog(editor.ui("Куда подключить карту?"), isPresented: $editor.dropPrompt, titleVisibility: .visible) {
-            ForEach(MapInput.allCases) { kind in Button(editor.ui(kind.title)) { editor.assignDrop(kind) } }
-            Button(editor.ui("Отмена"), role: .cancel) { editor.pendingDrop = nil }
-        } message: { Text(editor.pendingDrop?.lastPathComponent ?? "") }
-        .sheet(isPresented: $editor.batchDialog) { BatchExportSheet().environmentObject(editor) }
-        .environment(\.locale, Locale(identifier: editor.language.resolved.rawValue))
-        .environment(\.palette, palette)
-        .preferredColorScheme(editor.dark ? .dark : .light)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in editor.shutdown() }
-        .frame(minWidth: 1050, minHeight: 680)
-        .alert("TextureForge", isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })) {
-            Button(editor.ui("Закрыть")) { editor.error = nil }
-        } message: { Text(editor.error ?? "") }
     }
 }
 
@@ -133,11 +145,42 @@ struct TextureForgeApp: App {
             CommandGroup(after: .appSettings) {
                 Menu(editor.ui("Язык")) { LanguagePicker().environmentObject(editor) }
             }
-            CommandGroup(replacing: .newItem) {
-                Button(editor.ui("Новый проект"), action: editor.newProject).keyboardShortcut("n")
-                Button(editor.ui("Открыть…"), action: editor.open).keyboardShortcut("o")
-            }
-            CommandGroup(replacing: .saveItem) {
+            EditorCommands(editor: editor, studio: editor.studio)
+        }
+    }
+}
+
+struct EditorCommands: Commands {
+    @ObservedObject var editor: Editor
+    @ObservedObject var studio: MaterialStudio
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Material Library") { editor.toggleLibrary() }.keyboardShortcut("l")
+            Divider()
+            Button(editor.ui("Новый проект")) {
+                editor.inLibrary = false
+                if editor.inStudio { studio.newProject() } else { editor.newProject() }
+            }.keyboardShortcut("n")
+            Button(editor.ui("Открыть…")) {
+                editor.inLibrary = false
+                if editor.inStudio { studio.chooseFile() } else { editor.open() }
+            }.keyboardShortcut("o")
+            Divider()
+            Button(editor.inStudio ? editor.ui("К библиотеке") : "Material Studio") {
+                editor.inLibrary = false
+                if editor.inStudio { editor.inStudio = false } else { editor.enterMaterialStudio() }
+            }.keyboardShortcut("m", modifiers: [.command, .shift])
+        }
+        CommandGroup(replacing: .saveItem) {
+            if editor.inStudio {
+                Button(editor.ui("Сохранить")) { studio.save() }.keyboardShortcut("s")
+                    .disabled(studio.project == nil || studio.loading)
+                Button(editor.ui("Сохранить как…")) { studio.save(as: true) }
+                    .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(studio.project == nil || studio.loading)
+                Button(editor.ui("Экспорт комплекта"), action: studio.chooseExport)
+                    .keyboardShortcut("e", modifiers: [.command, .shift]).disabled(studio.project == nil || studio.exporting || studio.loading)
+            } else {
                 Button(editor.ui("Сохранить"), action: editor.save).keyboardShortcut("s")
                 Button(editor.ui("Сохранить как…"), action: editor.saveAs).keyboardShortcut("s", modifiers: [.command, .shift])
                 Button(editor.ui("Сохранить рецепт JSON…"), action: editor.saveRecipe)
@@ -147,7 +190,12 @@ struct TextureForgeApp: App {
                 Button(editor.ui("Экспорт карт…"), action: editor.export).keyboardShortcut("e", modifiers: [.command, .shift])
                 Button(editor.ui("Пакетный экспорт…")) { editor.batchDialog = true }
             }
-            CommandGroup(replacing: .undoRedo) {
+        }
+        CommandGroup(replacing: .undoRedo) {
+            if editor.inStudio {
+                Button(editor.ui("Отменить"), action: studio.undo).keyboardShortcut("z").disabled(studio.undoStack.isEmpty)
+                Button(editor.ui("Повторить"), action: studio.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(studio.redoStack.isEmpty)
+            } else {
                 Button(editor.ui("Отменить"), action: editor.undo).keyboardShortcut("z").disabled(editor.undoStack.isEmpty)
                 Button(editor.ui("Повторить"), action: editor.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(editor.redoStack.isEmpty)
             }

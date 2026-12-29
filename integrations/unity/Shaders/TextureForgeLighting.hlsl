@@ -116,11 +116,17 @@ half4 TFFragment(TFVaryings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_
     half relief = TF_SAMPLE(_ParallaxMap, uv).r;
     half anisotropy = TF_SAMPLE(_AnisotropyMap, uv).r;
     float angle = radians(_Direction);
-#if defined(_TF_HAIR)
+#if defined(_TF_HAIR) || defined(_TF_SILK) || defined(_TF_METAL)
     if (_UseFlow > .5)
     {
         float2 flow = TF_SAMPLE(_FlowMap, uv).rg * 2 - 1;
-        if (dot(flow,flow) > .01) angle += atan2(flow.x,flow.y);
+        // Hair follows the weft. Brushed metal and silk use the warp.
+        // The signed RG vector is defined in the mesh UV tangent frame.
+        #if defined(_TF_HAIR)
+            if (dot(flow,flow) > .01) angle += atan2(flow.x,flow.y);
+        #else
+            if (dot(flow,flow) > .01) angle -= atan2(flow.y,flow.x);
+        #endif
     }
 #endif
     float3 warp = cos(angle) * frame[0] - sin(angle) * frame[1];

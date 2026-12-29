@@ -1,0 +1,176 @@
+namespace forge
+
+// The material library stays at recipe version 1. Projects add explicit bindings
+// and object-space edits, so a change of map resolution never moves a brush dab.
+@derive(Copy, std.Json)
+pub struct Dab {
+    x: f32, y: f32, z: f32
+    nx: f32, ny: f32, nz: f32
+}
+@derive(std.Json)
+pub struct Mark {
+    id: str
+    kind: str
+    enabled: bool = true
+    variant: str = ""
+    effect: str = "color"
+    material: str = ""
+    color: str = "#e4ba74"
+    opacity: f32 = 1.0
+    value: f32 = 0.6
+    radius: f32 = 0.1
+    hardness: f32 = 0.65
+    symmetry: bool = false
+    angle: f32 = 0.0
+    aspect: f32 = 1.0
+    pattern: str = "star"
+    file: str = ""
+    mask: str = "edge"
+    seed: u32 = 42
+    points: Vec<Dab> = []
+}
+@derive(std.Json)
+pub struct KitMaterial {
+    id: str
+    recipe: Recipe
+    input: str = ""
+}
+@derive(std.Json)
+pub struct Part {
+    id: str
+    name: str
+    group: str = ""
+    vertex_mix: f32 = 0.0
+    material: str
+    layers: Vec<Mark> = []
+}
+@derive(std.Json)
+pub struct Assignment { part: str, material: str }
+@derive(std.Json)
+pub struct Variant {
+    id: str
+    name: str
+    bindings: Vec<Assignment> = []
+}
+@derive(std.Json)
+pub struct Kit {
+    version: u64
+    name: str
+    model: str
+    resolution: u64 = 512
+    materials: Vec<KitMaterial>
+    parts: Vec<Part>
+    variants: Vec<Variant>
+}
+
+pub fn studio_id(s: str) -> bool {
+    if s.is_empty() || s.len() > 64 { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c != 45 && c != 95 && !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) { return false }
+    }
+    true
+}
+pub fn studio_name_equal(a: str,b: str) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        let x = a.byte(i)
+        let y = b.byte(i)
+        if (if x >= 65 && x <= 90 { x+32 } else { x }) != (if y >= 65 && y <= 90 { y+32 } else { y }) { return false }
+    }
+    true
+}
+pub fn studio_add_id(mut names: Vec<str>,id: str) -> bool {
+    if !studio_id(id) { return false }
+    for n in names { if studio_name_equal(n,id) { return false } }
+    names.push(id.clone())
+    true
+}
+pub fn studio_file(s: str,extension: str) -> bool {
+    if s.starts_with(".") || s.len() > 255 || s.len() <= extension.len() || s.contains("/") || s.contains("\\") || s.contains(":") { return false }
+    for i in 0..s.len() { if s.byte(i) < 32 { return false } }
+    // Reject a suffix starting in the middle of a UTF-8 scalar before slicing.
+    let start = s.len()-extension.len()
+    if s.byte(start) >= 128 { return false }
+    studio_name_equal(s[start..s.len()],extension)
+}
+pub fn home_of(file: str) -> str {
+    let end = file.len()
+    while end > 0 {
+        if file.byte(end-1) == 47 { return file[0..end].clone() }
+        end -= 1
+    }
+    "./"
+}
+pub fn kit_material(k: Kit,id: str) -> u64 {
+    for i in 0..k.materials.len() { if k.materials[i].id == id { return i } }
+    k.materials.len()
+}
+pub fn kit_part(k: Kit,id: str) -> u64 {
+    for i in 0..k.parts.len() { if k.parts[i].id == id { return i } }
+    k.parts.len()
+}
+pub fn binding_id(p: Part,v: Variant) -> str {
+    for b in v.bindings { if b.part == p.id { return b.material.clone() } }
+    p.material.clone()
+}
+pub fn validate_kit(k: Kit) -> str {
+    if k.version != 1 || k.name.is_empty() || !studio_file(k.model,".obj") { return "Expected a named version 1 kit with an adjacent OBJ file" }
+    if k.resolution < 32 || k.resolution > 4096 { return "Kit size must be 32..4096" }
+    if k.materials.is_empty() || k.materials.len() > 256 || k.parts.is_empty() || k.parts.len() > 128 || k.variants.is_empty() || k.variants.len() > 16 {
+        return "Kits support 1..256 materials, 1..128 parts and 1..16 variants"
+    }
+    let materials: Vec<str> = []
+    let parts: Vec<str> = []
+    let variants: Vec<str> = []
+    for m in k.materials {
+        if !studio_add_id(mut materials,m.id) { return "Invalid or duplicate material ID: ${m.id}" }
+        let issue = validate(m.recipe)
+        if !issue.is_empty() { return "${m.id}: $issue" }
+        if !m.input.is_empty() && !studio_file(m.input,".png") { return "Use an adjacent PNG for ${m.id}" }
+        if m.input.is_empty() && (m.recipe.generator == "source" || !m.recipe.dependencies.is_empty()) { return "Missing input for ${m.id}" }
+    }
+    for p in k.parts {
+        if !studio_add_id(mut parts,p.id) || studio_name_equal(p.id,"source") || studio_name_equal(p.id,"renders") || p.name.is_empty() || !unit(p.vertex_mix) || !materials.contains(p.material) || p.layers.len() > 128 {
+            return "Invalid surface, binding or layer count: ${p.id}"
+        }
+    }
+    for v in k.variants {
+        if !studio_add_id(mut variants,v.id) || studio_name_equal(v.id,"all") || studio_name_equal(v.id,"source") || studio_name_equal(v.id,"renders") || v.name.is_empty() { return "Invalid, duplicate or reserved variant: ${v.id}" }
+        let assigned: Vec<str> = []
+        for b in v.bindings {
+            if !parts.contains(b.part) || !materials.contains(b.material) || assigned.contains(b.part) { return "Missing part, material or repeated assignment in ${v.id}" }
+            assigned.push(b.part.clone())
+        }
+    }
+    for p in k.parts {
+        let layer_ids: Vec<str> = []
+        for m in p.layers {
+            if !studio_add_id(mut layer_ids,m.id) || (!m.variant.is_empty() && !variants.contains(m.variant)) { return "Invalid mark ID or variant in ${p.id}" }
+            if !one(m.kind,"|paint|smart|decal|") || !one(m.effect,"|color|material|roughness|height|wear|dirt|emission|direction|erase|gild|engrave|emboss|stitch|") ||
+                !one(m.mask,"|edge|border|cavity|low|dust|snow|moss|rust|scratches|wet|all|") ||
+                !one(m.pattern,"|star|laurel|sun|diamond|rune|rivet|wings|flower|cross|image|") { return "Unknown tool, effect, mask or stamp: ${m.id}" }
+            if m.effect == "material" && !materials.contains(m.material) { return "Unknown paint material in ${m.id}" }
+            if (!m.file.is_empty() && !studio_file(m.file,".png")) || (m.kind == "decal" && m.pattern == "image" && m.file.is_empty()) { return "Use an adjacent PNG for stamp ${m.id}" }
+            if !valid_color(m.color) || !unit(m.opacity) || !unit(m.hardness) || !unit(m.value) || !(m.radius > 0.0 && m.radius < 100000.0) ||
+                !(m.aspect >= 0.1 && m.aspect <= 10.0) || !(abs(m.angle) <= 36000.0) || m.seed > 1000000000 { return "Out of range mark: ${m.id}" }
+            if (m.kind != "smart" && m.points.is_empty()) || m.points.len() > 8192 { return "Expected 1..8192 samples for ${m.id}" }
+            for d in m.points {
+                let len = sq(d.nx)+sq(d.ny)+sq(d.nz)
+                if !(abs(d.x)+abs(d.y)+abs(d.z) < 1000000.0 && len > 0.00001 && len < 100.0) { return "Invalid position or surface normal in ${m.id}" }
+            }
+        }
+    }
+    ""
+}
+test "kit file references are flat and IDs are portable" {
+    assert !studio_file("../model.obj",".obj")
+    assert !studio_file("/secret.png",".png")
+    assert !studio_file("folder\\x.png",".png")
+    assert studio_file("модель 2.obj",".obj")
+    assert !studio_file("узорpng",".png")
+    let ids: Vec<str> = []
+    assert studio_add_id(mut ids,"Steel_01")
+    assert !studio_add_id(mut ids,"steel_01")
+    assert home_of("Ab/1.json") == "Ab/"
+}

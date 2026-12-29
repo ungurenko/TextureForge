@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Маховые перья",
+  "description": "Длинные золотистые опахала со светлым стержнем. При масштабе 1 одно перо занимает всю карту.",
+  "category": "feather",
+  "tags": [
+    "feather",
+    "flight",
+    "wing",
+    "quill",
+    "wild_feather_flight"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "feather",
+  "pattern": "flight",
+  "shader": "lit",
+  "seed": 17453,
+  "resolution": 512,
+  "color": "#b37a36",
+  "accent": "#fff3ce",
+  "roughness": 0.41,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.65,
+  "wear": 0.27,
+  "micro": 0.78,
+  "glow": 0,
+  "shape": 0.67,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#fff4cf",
+      "opacity": 0.12,
+      "enabled": true,
+      "seed": 17494,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

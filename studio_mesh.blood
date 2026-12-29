@@ -1,0 +1,205 @@
+namespace forge
+
+@derive(Copy)
+pub struct V3 { x: f32 = 0.0, y: f32 = 0.0, z: f32 = 0.0 }
+pub fn v3(x: f32,y: f32,z: f32) -> V3 { V3 { x,y,z } }
+pub fn plus(a: V3,b: V3) -> V3 { v3(a.x+b.x,a.y+b.y,a.z+b.z) }
+pub fn minus(a: V3,b: V3) -> V3 { v3(a.x-b.x,a.y-b.y,a.z-b.z) }
+pub fn times(a: V3,t: f32) -> V3 { v3(a.x*t,a.y*t,a.z*t) }
+pub fn dot(a: V3,b: V3) -> f32 { a.x*b.x+a.y*b.y+a.z*b.z }
+pub fn cross(a: V3,b: V3) -> V3 { v3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x) }
+pub fn length3(a: V3) -> f32 { std.f32.sqrt(dot(a,a)) }
+pub fn unit3(a: V3) -> V3 { times(a,1.0/std.f32.max(length3(a),1.0e-15)) }
+pub fn mix3(a: V3,b: V3,t: f32) -> V3 { plus(a,times(minus(b,a),t)) }
+pub fn project3(p: V3,a: V3,d: V3) -> f32 { sat(dot(minus(p,a),d)/std.f32.max(1.0e-16,dot(d,d))) }
+pub fn distance3(p: V3,a: V3,b: V3) -> f32 {
+    let d = minus(b,a)
+    length3(minus(p,plus(a,times(d,project3(p,a,d)))))
+}
+@derive(Copy)
+pub struct Corner { v: u64, t: u64, n: u64 }
+@derive(Copy)
+pub struct Tri { a: Corner, b: Corner, c: Corner }
+pub struct StudioMesh {
+    pos: Vec<V3> = []
+    pigment: Vec<RGB> = []
+    norm: Vec<V3> = [V3 {}]
+    uv: Vec<UV> = []
+    welded: Vec<u64> = []
+    faces: Vec<Vec<Tri>> = []
+    low: f32 = 1000000.0
+    high: f32 = -1000000.0
+    issue: str = ""
+}
+pub fn obj_number(s: str) -> f32 {
+    let num = std.num.parse_f64(s) ?? 1000000.0
+    if !(num >= -100000.0 && num <= 100000.0) { return 1000000.0 }
+    num.to_f32()
+}
+pub fn obj_index(s: str,total: u64) -> u64 {
+    let n = std.num.parse_i64(s) ?? 0
+    if n > 0 && n <= total.to_i64() { return n.to_u64()-1 }
+    if n < 0 && n >= -total.to_i64() { return (total.to_i64()+n).to_u64() }
+    total
+}
+pub fn obj_words(line: str) -> Vec<str> {
+    let words: Vec<str> = []
+    let i: u64 = 0
+    while i < line.len() {
+        if line.byte(i) <= 32 { i += 1; continue }
+        if line.byte(i) == 35 { break }
+        let start = i
+        while i < line.len() && line.byte(i) > 32 { i += 1 }
+        words.push(line[start..i].clone())
+    }
+    words
+}
+// Dominant-plane ear clipping preserves the original corner and UV indices.
+// Keep the original fan for convex polygons, including mildly non-planar quads.
+pub fn turn(a: V3,b: V3,c: V3,n: V3) -> f32 { dot(cross(minus(b,a),minus(c,a)),n) }
+pub fn triangulate_obj(pos: [V3],corners: [Corner],mut output: Vec<Tri>) -> bool {
+    let count = corners.len()
+    if count > 1024 || count < 3 { return false }
+    if count == 3 { output.push(Tri { a:corners[0],b:corners[1],c:corners[2] }); return true }
+    let area = V3 {}
+    let first = pos[corners[0].v]
+    for i in 1..count-1 {
+        area = plus(area,cross(minus(pos[corners[i].v],first),minus(pos[corners[i+1].v],first)))
+    }
+    let n = if abs(area.x) >= abs(area.y) && abs(area.x) >= abs(area.z) { v3(area.x,0.0,0.0) }
+        else if abs(area.y) >= abs(area.z) { v3(0.0,area.y,0.0) } else { v3(0.0,0.0,area.z) }
+    if length3(n) <= 1.0e-15 { return false }
+    let eps = 0.0000001*dot(n,n)
+    let convex = true
+    for i in 0..count {
+        if turn(pos[corners[i].v],pos[corners[(i+1)%count].v],pos[corners[(i+2)%count].v],n) < -eps { convex = false; break }
+    }
+    if convex {
+        for i in 1..count-1 { output.push(Tri { a:corners[0],b:corners[i],c:corners[i+1] }) }
+        return true
+    }
+    let index = Vec.with_capacity<u64>(count)
+    for i in 0..count { index.push(i) }
+    let size = count
+    while size > 3 {
+        let found = false
+        for i in 0..size {
+            let prev = (i+size-1)%size
+            let next = (i+1)%size
+            let a = corners[index[prev]]
+            let b = corners[index[i]]
+            let c = corners[index[next]]
+            let p = pos[a.v]
+            let q = pos[b.v]
+            let r = pos[c.v]
+            if turn(p,q,r,n) <= eps { continue }
+            let blocked = false
+            for j in 0..size {
+                if j == i || j == prev || j == next { continue }
+                let s = pos[corners[index[j]].v]
+                if turn(p,q,s,n) >= -eps && turn(q,r,s,n) >= -eps && turn(r,p,s,n) >= -eps { blocked = true; break }
+            }
+            if blocked { continue }
+            output.push(Tri { a,b,c })
+            for j in i..size-1 { index[j] = index[j+1] }
+            size -= 1
+            found = true
+            break
+        }
+        if !found { return false }
+    }
+    output.push(Tri { a:corners[index[0]],b:corners[index[1]],c:corners[index[2]] })
+    true
+}
+
+// Read only geometry. Neither mtllib nor an external file referenced from an
+// OBJ can cause a second read. Material names are keys in the kit, not paths.
+pub fn read_studio_mesh(k: Kit,src: str) -> StudioMesh {
+    let g = StudioMesh {}
+    for _ in k.parts { g.faces.push([]) }
+    let slot = kit_part(k,"default")
+    let weld = Map.new<str,u64>()
+    let count = 0u64
+    let row = 0u64
+    for line in src.lines() {
+        row += 1
+        let w = obj_words(line)
+        if w.is_empty() { continue }
+        if w[0] == "v" || w[0] == "vn" {
+            if w.len() < 4 { g.issue = "Missing vector at line $row"; return g }
+            let p = v3(obj_number(w[1]),obj_number(w[2]),obj_number(w[3]))
+            if abs(p.x)+abs(p.y)+abs(p.z) > 300000.0 { g.issue = "Invalid vector at line $row"; return g }
+            if w[0] == "vn" {
+                g.norm.push(unit3(p))
+            } else {
+                g.low = std.f32.min(g.low,p.y)
+                g.high = std.f32.max(g.high,p.y)
+                // UV splits and hard normals must not turn into artificial hems.
+                let key = "${(p.x+0.0).to_bits()}/${(p.y+0.0).to_bits()}/${(p.z+0.0).to_bits()}"
+                let index = weld.get(key) ?? g.pos.len()
+                if index == g.pos.len() { weld.insert(move key,index) }
+                g.welded.push(index)
+                g.pos.push(p)
+                let paint = gray(-1.0)
+                if w.len() >= 7 {
+                    let red = obj_number(w[4])
+                    let green = obj_number(w[5])
+                    let blue = obj_number(w[6])
+                    if !unit(red) || !unit(green) || !unit(blue) { g.issue = "Invalid vertex RGB at line $row"; return g }
+                    paint = rgb(linear(red),linear(green),linear(blue))
+                }
+                g.pigment.push(paint)
+            }
+        } else if w[0] == "vt" {
+            if w.len() < 3 { g.issue = "Missing UV at line $row"; return g }
+            let u = obj_number(w[1])
+            let v = obj_number(w[2])
+            if !(u >= -0.00001 && v >= -0.00001 && u <= 1.00001 && v <= 1.00001) {
+                g.issue = "Unwrap UVs into one 0..1 tile per part (line $row)"
+                return g
+            }
+            g.uv.push(UV { x:sat(u),y:1.0-sat(v) })
+        } else if w[0] == "usemtl" {
+            if w.len() != 2 { g.issue = "Expected a part ID at line $row"; return g }
+            slot = kit_part(k,w[1])
+            if slot >= k.parts.len() { g.issue = "OBJ surface ${w[1]} is missing from this kit"; return g }
+        } else if w[0] == "f" {
+            if slot >= k.parts.len() || w.len() < 4 { g.issue = "Missing usemtl or incomplete face at line $row"; return g }
+            let corners: Vec<Corner> = []
+            for j in 1..w.len() {
+                let s = w[j].split("/")
+                if s.len() < 2 || s.len() > 3 { g.issue = "Expected position/UV indices at line $row"; return g }
+                let v = obj_index(s[0],g.pos.len())
+                let t = obj_index(s[1],g.uv.len())
+                let n = if s.len() == 3 && !s[2].is_empty() { obj_index(s[2],g.norm.len()-1)+1 } else { 0u64 }
+                if v == g.pos.len() || t == g.uv.len() || n >= g.norm.len() { g.issue = "Bad OBJ index at line $row"; return g }
+                corners.push(Corner { v,t,n })
+            }
+            if !triangulate_obj(g.pos,corners,mut g.faces[slot]) { g.issue = "Cannot triangulate face at line $row; use prepare"; return g }
+            count += corners.len()-2
+        }
+        if g.pos.len() > 2000000 || g.uv.len() > 6000000 || g.norm.len() > 6000001 || count > 2000000 {
+            g.issue = "Model exceeds the Studio mesh budget"
+            return g
+        }
+    }
+    for i in 0..k.parts.len() {
+        if g.faces[i].is_empty() { g.issue = "Part ${k.parts[i].id} has no OBJ triangles"; return g }
+    }
+    g
+}
+pub fn face_n(g: StudioMesh,f: Tri) -> V3 {
+    unit3(cross(minus(g.pos[f.b.v],g.pos[f.a.v]),minus(g.pos[f.c.v],g.pos[f.a.v])))
+}
+pub fn corner_n(g: StudioMesh,c: Corner,fallback: V3) -> V3 {
+    let n = g.norm[c.n]
+    if dot(n,n) < 0.1 { fallback } else { n }
+}
+test "read negative face indices and preserve winding" {
+    let k = Kit { version:1,name:"Probe",model:"m.obj",materials:[],parts:[Part { id:"s",name:"Steel",material:"m" }],variants:[] }
+    let g = read_studio_mesh(k,"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl s\nf -3/1 -2/2 -1/3")
+    assert g.issue.is_empty()
+    assert g.faces[0].len() == 1
+    assert face_n(g,g.faces[0][0]).z > 0.99
+    assert !read_studio_mesh(k,"usemtl s\nf 1/1 2/2 3/3").issue.is_empty()
+}

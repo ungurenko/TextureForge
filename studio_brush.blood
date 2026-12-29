@@ -1,0 +1,224 @@
+namespace forge
+
+pub fn triangle_distance(p: V3,a: V3,b: V3,c: V3) -> f32 {
+    let n = unit3(cross(minus(b,a),minus(c,a)))
+    if dot(n,n) > 0.9 && dot(cross(minus(b,a),minus(p,a)),n) >= 0.0 &&
+        dot(cross(minus(c,b),minus(p,b)),n) >= 0.0 && dot(cross(minus(a,c),minus(p,c)),n) >= 0.0 {
+        return abs(dot(n,minus(p,a)))
+    }
+    std.f32.min(distance3(p,a,b),std.f32.min(distance3(p,b,c),distance3(p,c,a)))
+}
+// A thin detached lining can lie entirely inside the brush sphere. Bind each
+// dab to its closest triangle shell before evaluating coverage in texture space.
+pub fn shell_index(g: StudioMesh,part: u64,ch: Chart) -> SegmentTree {
+    let tree = SegmentTree {}
+    if ch.info.components <= 1 { return tree }
+    for i in 0..g.faces[part].len() {
+        let f = g.faces[part][i]
+        let a = g.pos[f.a.v]
+        let b = g.pos[f.b.v]
+        let c = g.pos[f.c.v]
+        tree.items.push(Segment { a:vmin(a,vmin(b,c)),b:vmax(a,vmax(b,c)),kind:i.to_u32(),component:ch.components[i] })
+    }
+    let count = tree.items.len()
+    segment_tree(mut tree,0,count,0)
+    tree
+}
+pub fn nearest_shell(g: StudioMesh,part: u64,tree: SegmentTree,p: V3,n: V3) -> u32 {
+    if tree.nodes.is_empty() { return 1 }
+    let i = 0u64
+    let best = 10000000.0f32
+    let group = 0u32
+    while i < tree.nodes.len() {
+        let node = tree.nodes[i]
+        if box_distance2(p,node) > best*best { i = node.next; continue }
+        i += 1
+        if node.next > i { continue }
+        for j in node.begin..node.end {
+            let item = tree.items[j]
+            let f = g.faces[part][item.kind.to_u64()]
+            let d = triangle_distance(p,g.pos[f.a.v],g.pos[f.b.v],g.pos[f.c.v])+0.000001*(1.0-dot(n,face_n(g,f)))
+            if d < best { group = item.component; best = d }
+        }
+    }
+    group
+}
+pub fn brush_path(m: Mark,g: StudioMesh,part: u64,shells: SegmentTree,side: f32) -> SegmentTree {
+    let path = SegmentTree {}
+    let prev = V3 {}
+    let up = V3 {}
+    let prev_shell = 0u32
+    for d in m.points {
+        let p = v3(d.x*side,d.y,d.z)
+        let n = unit3(v3(d.nx*side,d.ny,d.nz))
+        let shell = nearest_shell(g,part,shells,p,n)
+        let line = m.kind == "paint" && prev_shell == shell && dot(up,n) > 0.05
+        path.items.push(Segment { a:if line { prev } else { p },b:p,na:if line { up } else { n },nb:n,component:shell })
+        prev = p
+        up = n
+        prev_shell = shell
+    }
+    let count = path.items.len()
+    segment_tree(mut path,0,count,0)
+    path
+}
+pub struct Stencil { size: u64 = 0, pixels: Vec<u8> = [], alpha: bool = false }
+pub fn stencil_png(file: str) -> Stencil needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    let picture = image.decode(std.sys.Fs.read(file)?,image.Caps { max_pixels:16777216 })?
+    let n = std.num.min(2048u64,std.num.max(picture.w.to_u64(),picture.h.to_u64()))
+    let pixels = if picture.w.to_u64() == n && picture.h.to_u64() == n { move picture.pixels }
+        else { let square = image.resample(picture,n.to_u32(),n.to_u32(),.Bilinear)?; move square.pixels }
+    let alpha = false
+    for i in 0..n*n { if pixels[i*4+3] < 255 { alpha = true; break } }
+    Stencil { size:n,pixels:move pixels,alpha }
+}
+pub fn ink_at(stencil: Stencil,x: u64,y: u64) -> f32 {
+    let at = (y*stencil.size+x)*4
+    if stencil.alpha { return stencil.pixels[at+3].to_f32()/255.0 }
+    (0.2126*stencil.pixels[at].to_f32()+0.7152*stencil.pixels[at+1].to_f32()+0.0722*stencil.pixels[at+2].to_f32())/255.0
+}
+// Enlarge small stencils with bounded cubic interpolation. Clamping to the
+// central pair prevents a bright or dark halo along a high contrast edge.
+pub fn cubic_ink(a: f32,b: f32,c: f32,d: f32,t: f32) -> f32 {
+    std.f32.clamp(catmull_rom(a,b,c,d,t),std.f32.min(b,c),std.f32.max(b,c))
+}
+pub fn ink_row(stencil: Stencil,x: u64,y: u64,u: f32) -> f32 {
+    cubic_ink(ink_at(stencil,x-1,y),ink_at(stencil,x,y),ink_at(stencil,x+1,y),ink_at(stencil,x+2,y),u)
+}
+pub fn stamp_image(stencil: Stencil,x: f32,y: f32) -> f32 {
+    if stencil.size == 0 || abs(x) > 1.0 || abs(y) > 1.0 { return 0.0 }
+    let last = stencil.size-1
+    let u = (x*0.5+0.5)*last.to_f32()
+    let v = (0.5-y*0.5)*last.to_f32()
+    let a = u.to_u64()
+    let b = v.to_u64()
+    if stencil.size < 512 && a >= 1 && a+2 <= last && b >= 1 && b+2 <= last {
+        let t = frac(u)
+        return cubic_ink(ink_row(stencil,a,b-1,t),ink_row(stencil,a,b,t),
+            ink_row(stencil,a,b+1,t),ink_row(stencil,a,b+2,t),frac(v))
+    }
+    let c = std.num.min(a+1,last)
+    let d = std.num.min(b+1,last)
+    mix(mix(ink_at(stencil,a,b),ink_at(stencil,c,b),frac(u)),mix(ink_at(stencil,a,d),ink_at(stencil,c,d),frac(u)),frac(v))
+}
+pub fn ink_line(d: f32,width: f32,aa: f32) -> f32 {
+    let blur = std.f32.max(aa,0.0002)
+    sat(width/blur)*(1.0-smooth(width-blur,width+blur,abs(d)))
+}
+pub fn line_distance(x: f32,y: f32,a: f32,b: f32,c: f32,d: f32) -> f32 {
+    let t = sat(((x-a)*(c-a)+(y-b)*(d-b))/std.f32.max(0.00000001,sq(c-a)+sq(d-b)))
+    length(x-mix(a,c,t),y-mix(b,d,t))
+}
+// All vector emblems use object-space coordinates and analytical antialiasing.
+pub fn emblem(kind: str,u: f32,v: f32,aa: f32) -> f32 {
+    let x = abs(u)
+    let y = abs(v)
+    let r = length(x,y)
+    if kind == "star" {
+        let main = x+y+6.6*x*y
+        let diagonal = std.f32.max(x,y)*2.02+abs(x-y)*5.6
+        let star = std.f32.min(main,diagonal)
+        return ink_line(star,1.0,aa*(1.0+5.0*r))*(0.78+0.22*smooth(-aa,aa,u*v*10.0))
+    }
+    if kind == "laurel" {
+        let sx = x/0.85
+        let sy = v-0.09
+        let rad = length(sx,sy)
+        let theta = std.f32.atan2(sx,-sy)
+        let stem = ink_line(rad-0.808,0.013,aa)*smooth(2.57,2.4,theta)
+        let phase = theta*4.65
+        let leaf = 0.0f32
+        if theta < 2.58 && phase > 0.26 {
+            let h = frac(phase-0.26)
+            let sign = if rad < 0.808 { -1.0f32 } else { 1.0f32 }
+            let mid = 0.808+sign*(0.017+0.124*h)
+            let width = 0.055*std.f32.sin(h*std.f32.PI)
+            leaf = ink_line(rad-mid,width,aa)*(0.76+0.24*smooth(-aa,aa,rad-mid))
+        }
+        return std.f32.max(stem,leaf)
+    }
+    if kind == "sun" {
+        let theta = std.f32.atan2(v,u)/std.f32.TAU
+        let blade = abs(frac(theta*24.0+0.5)-0.5)
+        let rays = ink_line(blade,0.11,aa*4.5)*smooth(0.67,0.7,r)*smooth(0.99,0.9,r)
+        return std.f32.max(rays,std.f32.max(ink_line(r-0.63,0.018,aa),ink_line(r-0.56,0.011,aa)))
+    }
+    if kind == "diamond" {
+        let shape = x+y
+        return std.f32.max(ink_line(shape-0.87,0.045,aa*1.41),ink_line(shape+4.0*x*y,0.54,aa*2.0))
+    }
+    if kind == "rivet" { return ink_line(r,0.85,aa)*(0.62+0.38*smooth(0.88,0.69,r)) }
+    if kind == "cross" { return ink_line(std.f32.min(x,y),0.19+0.19*sq(std.f32.max(x,y)),aa)*smooth(0.97,0.91,r) }
+    if kind == "flower" {
+        let petals = wave(std.f32.atan2(v,u)*6.0/std.f32.TAU)
+        return std.f32.max(ink_line(r,0.14,aa),ink_line(r-0.49-0.31*petals,0.061,aa*1.6))
+    }
+    if kind == "wings" {
+        let a = line_distance(x,v,0.08,-0.23,0.39,0.43)
+        let b = line_distance(x,v,0.39,0.43,0.96,0.67)
+        let c = line_distance(x,v,0.21,-0.36,0.45,0.12)
+        let d = line_distance(x,v,0.45,0.12,0.82,0.27)
+        let e = line_distance(x,v,0.32,-0.52,0.64,-0.16)
+        return ink_line(std.f32.min(std.f32.min(a,b),std.f32.min(std.f32.min(c,d),e)),0.089-0.061*x*x,aa)
+    }
+    let stem = line_distance(x,v,0.0,-0.9,0.0,0.9)
+    let crown = line_distance(x,v,0.0,0.2,0.53,0.66)
+    let foot = line_distance(x,v,0.0,-0.79,0.44,-0.32)
+    return ink_line(std.f32.min(stem,std.f32.min(crown,foot)),0.057,aa)
+}
+pub fn stamp_alpha(m: Mark,h: ChartSample,s: Segment,side: f32,ink: Stencil) -> f32 {
+    let delta = minus(h.pos,s.a)
+    let facing = smooth(0.05,0.37,dot(h.n,s.na))
+    if facing == 0.0 || abs(dot(delta,s.na)) > m.radius*0.56 { return 0.0 }
+    let ref = if abs(s.na.y) < 0.98 { v3(0.0,1.0,0.0) } else { v3(0.0,0.0,-1.0) }
+    let right = unit3(cross(ref,s.na))
+    let up = cross(s.na,right)
+    let p = rotate(dot(delta,right)*side,dot(delta,up),-m.angle*std.f32.PI/180.0)
+    let x = p.x/(m.radius*m.aspect)
+    let y = p.y/m.radius
+    if abs(x) > 1.0 || abs(y) > 1.0 { return 0.0 }
+    let aa = std.f32.max(0.002,0.55*h.pixel/m.radius)
+    if m.pattern == "image" { return stamp_image(ink,x,y)*facing }
+    emblem(m.pattern,x,y,aa+(1.0-m.hardness)*0.012)*facing
+}
+pub fn brush_alpha(m: Mark,h: ChartSample,path: SegmentTree,side: f32,ink: Stencil) -> f32 {
+    let value = 0.0f32
+    let reach = if m.kind == "decal" { m.radius*m.radius*(1.32+sq(m.aspect)) } else { sq(m.radius) }
+    let i = 0u64
+    while i < path.nodes.len() {
+        let node = path.nodes[i]
+        if box_distance2(h.pos,node) > reach { i = node.next; continue }
+        i += 1
+        if node.next > i { continue }
+        for j in node.begin..node.end {
+            let s = path.items[j]
+            if s.component != h.component { continue }
+            if m.kind == "decal" {
+                value = std.f32.max(value,stamp_alpha(m,h,s,side,ink))
+            } else {
+                let t = project3(h.pos,s.a,minus(s.b,s.a))
+                let delta = minus(h.pos,mix3(s.a,s.b,t))
+                let n = unit3(mix3(s.na,s.nb,t))
+                let front = smooth(0.08,0.50,dot(h.n,n))
+                let dist = length3(delta)/m.radius
+                let depth = smooth(0.52,0.30,abs(dot(n,delta))/m.radius)
+                let soft = std.f32.min(m.hardness,0.999)
+                value = std.f32.max(value,front*depth*(1.0-smooth(soft,1.0,dist)))
+            }
+        }
+    }
+    value
+}
+test "one rest-space stroke cannot paint through fabric or onto a second shell" {
+    let m = Mark { id:"l",kind:"paint",radius:0.1 }
+    let up = v3(0.0,0.0,1.0)
+    let path = SegmentTree { items:[Segment { a:V3 {},b:v3(1.0,0.0,0.0),na:up,nb:up,component:1 }] }
+    segment_tree(mut path,0,1,0)
+    let h = ChartSample { pos:v3(0.3,0.0,0.0),n:up,component:1 }
+    assert brush_alpha(m,h,path,1.0,Stencil {}) > 0.99
+    h.component = 2
+    assert brush_alpha(m,h,path,1.0,Stencil {}) == 0.0
+    h.component = 1
+    h.n.z = -1.0
+    assert brush_alpha(m,h,path,1.0,Stencil {}) == 0.0
+}

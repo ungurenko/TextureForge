@@ -116,12 +116,12 @@ struct HairInspector: View {
             TextField(editor.ui("Название материала"), text: editor.nameBinding)
                 .textFieldStyle(.roundedBorder)
             SectionTitle(title: editor.ui("Форма"), icon: "waveform.path").padding(.top, compact ? 0 : 6)
-            HairSlider(title: editor.ui("Плотность"), value: Binding(
+            CompactSlider(title: editor.ui("Плотность"), value: Binding(
                 get: { Double(editor.recipe.scale) },
                 set: { value in editor.edit("scale") { $0.scale = Int(value.rounded()) } }
             ), range: 1...128)
             if editor.recipe.pattern == "brows" {
-                HairSlider(title: editor.ui("Высота изгиба"), value: editor.binding(\.shape, "shape"))
+                CompactSlider(title: editor.ui("Высота изгиба"), value: editor.binding(\.shape, "shape"))
             }
             hairParameter("Толщина", "thickness", \.thickness, 0.46)
             hairParameter("Группировка", "clump", \.clump, 0.55)
@@ -146,8 +146,8 @@ struct HairInspector: View {
             hairParameter("Седина", "grayness", \.grayness, 0)
             Divider().padding(.vertical, compact ? 0 : 3)
             SectionTitle(title: editor.ui("Поверхность"), icon: "square.stack.3d.up")
-            HairSlider(title: editor.ui("Шероховатость"), value: editor.binding(\.roughness, "roughness"))
-            HairSlider(title: editor.ui("Рельеф"), value: editor.binding(\.depth, "depth"))
+            CompactSlider(title: editor.ui("Шероховатость"), value: editor.binding(\.roughness, "roughness"))
+            CompactSlider(title: editor.ui("Рельеф"), value: editor.binding(\.depth, "depth"))
             HStack {
                 Text("Seed")
                 Spacer()
@@ -164,14 +164,14 @@ struct HairInspector: View {
 
     private func hairParameter(_ title: String, _ key: String, _ path: WritableKeyPath<Recipe, Double?>, _ fallback: Double) -> some View {
         let parameter = editor.binding(path, key)
-        return HairSlider(title: editor.ui(title), value: Binding(
+        return CompactSlider(title: editor.ui(title), value: Binding(
             get: { parameter.wrappedValue ?? fallback },
             set: { parameter.wrappedValue = $0 }
         ))
     }
 }
 
-private struct HairSlider: View {
+struct CompactSlider: View {
     @Environment(\.palette) private var p
     var title: String
     @Binding var value: Double

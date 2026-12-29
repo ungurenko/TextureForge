@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Слоистая кость",
+  "description": "Косой срез обнажает тонкие костные пластинки и ряды пор.",
+  "category": "bone",
+  "tags": [
+    "bone",
+    "lamellar",
+    "ivory",
+    "tusk",
+    "wild_bone_lamellar"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bone",
+  "pattern": "lamellar",
+  "shader": "lit",
+  "seed": 30817,
+  "resolution": 512,
+  "color": "#e0cba9",
+  "accent": "#825c41",
+  "roughness": 0.55,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.6,
+  "wear": 0.27,
+  "micro": 0.61,
+  "glow": 0,
+  "shape": 0.46,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#a27550",
+      "opacity": 0.18,
+      "enabled": true,
+      "seed": 30858,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

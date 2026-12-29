@@ -1,5 +1,9 @@
 namespace forge
 
+// Stable order shared by the recipe validator, command line and Metal encoder.
+pub fn generators() -> Vec<str> {
+    "metal leather fabric skin eye stone wood nature fantasy hair source noise pattern damascus mail embroidery lace textile hidework feather chitin horn bone shell leaf bark porcelain gemstone pearl crystal_growth masonry terrain".split(" ")
+}
 pub fn choices(generator: str) -> Vec<str> {
     let list = match generator {
         "metal" => "brushed hammered filigree runes plate plain",
@@ -15,13 +19,32 @@ pub fn choices(generator: str) -> Vec<str> {
         "source" => "mineral plain",
         "noise" => "value perlin simplex opensimplex volume3 worley voronoi cellular fbm ridged turbulence warp curl white blue wave gabor",
         "pattern" => "tile brick plate planks chain mesh stitches weave cracks honeycomb radial ornament parquet scales stone pavers mosaic chips crystal organic fibres strata seam embroidery scratches runes",
+        "damascus" => "watered ladder raindrop feathered",
+        "mail" => "riveted kingsmail gusoku byzantine",
+        "embroidery" => "palmette laurel starburst braid crosswork",
+        "lace" => "quatrefoil tulle tatting",
+        "textile" => "broadcloth jacquard charmeuse herringbone basket corduroy tartan matelasse slub velvet",
+        "hidework" => "tooled pebbled shagreen quilted braided_hide",
+        "feather" => "flight covert barred ocellus down",
+        "chitin" => "carapace elytra scute segmented spiny",
+        "horn" => "annular striated plates twist",
+        "bone" => "lamellar cortical spongy fossil",
+        "shell" => "nacre scallop fishscale abalone oyster",
+        "leaf" => "pinnate palm fern skeleton",
+        "bark" => "oak birch pine cedar",
+        "porcelain" => "silk_veins celadon kintsugi cobalt fluting inlay",
+        "gemstone" => "malachite agate lapis opal tiger_eye",
+        "pearl" => "sea_nacre white_pearl coral abalone scallop",
+        "crystal_growth" => "amethyst rutile frost_fern halite selenite",
+        "masonry" => "ashlar herringbone cobble opus roof_slate",
+        "terrain" => "volcanic clinker salt_pan dune shale",
         _ => "",
     }
     list.split(" ")
 }
 pub fn registry() -> str {
     let body = "{"
-    for g in "metal leather fabric skin eye stone wood nature fantasy hair source noise pattern".split(" ") {
+    for g in generators() {
         if body.len() > 1 { body.push(",") }
         body.push("${std.json.encode(g)}:${std.json.encode(choices(g))}")
     }

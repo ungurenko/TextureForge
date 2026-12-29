@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Надкрылья жука",
+  "description": "Изумрудные надкрылья с продольными бороздками и рядами мелких ямок.",
+  "category": "chitin",
+  "tags": [
+    "chitin",
+    "elytra",
+    "beetle",
+    "insect",
+    "wild_chitin_elytra"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "chitin",
+  "pattern": "elytra",
+  "shader": "iridescent",
+  "seed": 22481,
+  "resolution": 512,
+  "color": "#122438",
+  "accent": "#239e73",
+  "roughness": 0.31,
+  "metallic": 0,
+  "scale": 3,
+  "depth": 0.55,
+  "wear": 0.12,
+  "micro": 0.75,
+  "glow": 0,
+  "shape": 0.51,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#99fbd3",
+      "opacity": 0.17,
+      "enabled": true,
+      "seed": 22522,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

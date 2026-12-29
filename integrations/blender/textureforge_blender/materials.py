@@ -6,7 +6,7 @@ import bpy
 MAPS = {
     'basecolor': True, 'normal': False, 'roughness': False, 'metallic': False,
     'height': False, 'ao': False, 'emission': True, 'opacity': False,
-    'subsurface': False, 'thickness': False, 'anisotropy': False,
+    'subsurface': False, 'thickness': False, 'anisotropy': False, 'flow': False,
 }
 TAG = 'textureforge_generated'
 STATE = 'textureforge_slots'
@@ -131,6 +131,32 @@ def build_material(directory, *, normal_strength=1.0, displacement=0.0, use_ao=T
         links.new(scale.outputs[0], shader.inputs['Subsurface Scale'])
     if 'anisotropy' in tex:
         links.new(tex['anisotropy'].outputs['Color'], shader.inputs['Anisotropic'])
+    if 'flow' in tex and 'anisotropy' in tex:
+        # RG encodes a unit direction in the UV tangent frame. The Principled
+        # input takes rotations in turns, not radians or greyscale intensity.
+        tangent = nodes.new('ShaderNodeTangent')
+        tangent.direction_type = 'UV_MAP'
+        tangent.location = (315, -965)
+        links.new(tangent.outputs['Tangent'], shader.inputs['Tangent'])
+        split = nodes.new('ShaderNodeSeparateXYZ')
+        split.location = (-565, -965)
+        links.new(tex['flow'].outputs['Color'], split.inputs[0])
+        angle = nodes.new('ShaderNodeMath')
+        angle.operation = 'ARCTAN2'
+        angle.location = (-140, -965)
+        for i, channel in enumerate(('Y', 'X')):
+            signed = nodes.new('ShaderNodeMath')
+            signed.operation = 'SUBTRACT'
+            signed.inputs[1].default_value = .5
+            signed.location = (-355, -940 - 160*i)
+            links.new(split.outputs[channel], signed.inputs[0])
+            links.new(signed.outputs[0], angle.inputs[i])
+        turns = nodes.new('ShaderNodeMath')
+        turns.operation = 'MULTIPLY'
+        turns.inputs[1].default_value = 1 / 6.283185307179586
+        turns.location = (67, -965)
+        links.new(angle.outputs[0], turns.inputs[0])
+        links.new(turns.outputs[0], shader.inputs['Anisotropic Rotation'])
     # Height is always available as a bump detail. Physical displacement is
     # opt-in because it depends on object scale and render tessellation.
     if displacement > 0:

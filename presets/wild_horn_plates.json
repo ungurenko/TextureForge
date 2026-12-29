@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Роговые пластины",
+  "description": "Заострённые пластины с янтарной кромкой сходятся вдоль гребня.",
+  "category": "horn",
+  "tags": [
+    "horn",
+    "plates",
+    "keratin",
+    "shield",
+    "wild_horn_plates"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "horn",
+  "pattern": "plates",
+  "shader": "lit",
+  "seed": 28403,
+  "resolution": 512,
+  "color": "#493330",
+  "accent": "#de9054",
+  "roughness": 0.5,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.71,
+  "wear": 0.32,
+  "micro": 0.5,
+  "glow": 0,
+  "shape": 0.63,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#613224",
+      "opacity": 0.24,
+      "enabled": true,
+      "seed": 28444,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

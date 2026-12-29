@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Плотная кость",
+  "description": "Светлая наружная поверхность кости с узкими сосудистыми каналами.",
+  "category": "bone",
+  "tags": [
+    "bone",
+    "cortical",
+    "ivory",
+    "skeleton",
+    "wild_bone_cortical"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bone",
+  "pattern": "cortical",
+  "shader": "lit",
+  "seed": 31231,
+  "resolution": 512,
+  "color": "#ece0c9",
+  "accent": "#815f53",
+  "roughness": 0.49,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.53,
+  "wear": 0.16,
+  "micro": 0.53,
+  "glow": 0,
+  "shape": 0.51,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#d6aa7f",
+      "opacity": 0.14,
+      "enabled": true,
+      "seed": 31272,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

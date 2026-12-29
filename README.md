@@ -2,21 +2,21 @@
 
 # TextureForge
 
-**Create game materials and hair cards on your Mac. Export matching textures, meshes and Unity shader settings from one editable recipe.**
+**Choose from 150 editable materials, paint directly on a 3D model and compare finishes under the same light. Export the result to Blender or Unity.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.3.0-146b62)
+![Version](https://img.shields.io/badge/release-0.5.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
-![Presets](https://img.shields.io/badge/presets-57-b57c2c)
+![Presets](https://img.shields.io/badge/presets-150-b57c2c)
 
-**[Download TextureForge 0.3.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.3.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/SHA256SUMS)
+**[Download TextureForge 0.5.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.5.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/SHA256SUMS)
 
 Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
-**New in 0.3.0** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-Unity-URP.zip)
+**[Material Library](#material-library)** · **[Material Studio](#material-studio)** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-Unity-URP.zip)
 
-[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [Hair Studio](docs/HairStudio.md) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
+[Install with an agent](#agent-install) · [Browse all 150 materials](docs/MaterialLibrary.md) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
@@ -24,11 +24,40 @@ Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
 </div>
 
+## Material Library
+
+**[Browse all 150 materials and open their recipes →](docs/MaterialLibrary.md)**
+
+![TextureForge Material Library with offline swatches, material categories and surface parameters](docs/material-library.jpg)
+
+Press **⌘L** to browse 150 editable recipes in 23 categories. Search in English or Russian, save favorites, or choose **New in 0.5** for the 93 additions. Open a sample in the editor or apply it directly to the selected part in Material Studio. A linked surface gets an independent material by default. Choose the shared option to update all linked parts.
+
+The 19 new generators cover Damascus steel, chain mail, embroidery, lace, woven textiles, leatherwork, feathers, chitin, horn, bone, shells, leaves, bark, porcelain, gemstones, pearls, crystal growth, masonry and terrain. Every recipe includes an offline Blender Cycles swatch. The editor and CLI use the same Blood recipes and Metal kernels.
+
+```sh
+TF="/Applications/TextureForge.app/Contents/Resources/Engine/bin/textureforge"
+"$TF" library --query "flight" --language en
+"$TF" library --generator embroidery
+"$TF" generate --material wild_feather_flight --backend metal --size 1024 --out "$HOME/TextureForge-Flight"
+```
+
+The optional [Game Assets MCP adapter](integrations/mcp) exposes `textureforge_library`. Pass a result's stable `id` to `textureforge_generate`. The library search accepts `query`, `category`, `generator`, `offset`, `limit` and `language`. The desktop app and CLI work offline without an MCP server.
+
+## Material Studio
+
+Paint a model one surface at a time. The included Sunward Shield has six parts and two finishes. You can try both immediately after installing the app.
+
+[![One shield, two finishes, a shared camera and matching lights in Material Studio](docs/material-studio.png)](docs/MaterialStudio.md)
+
+In the main editor’s sidebar, click **Material Studio**, then choose **Open Example**. Select the face of the shield, add a mark and compare *Solstice* with *Moonrise*. A kit keeps the model, materials, surface assignments and editable layers in one project. Change a shared finish everywhere or unlink one surface. Paint across UV seams, place a PNG or SVG emblem, or let exposed edges and recesses guide the wear.
+
+[Studio guide, CLI and agent examples](docs/MaterialStudio.md) · [Editable example](studio/atelier.json) · [Unity kit importer](integrations/unity/README.md#material-studio-kits)
+
 ## 🚀 Get started on Mac
 
-1. [Download the Mac app](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications. The app includes the engine, command-line tools, 57 presets, Hair Studio and the Unity shader kit.
+1. [Download the Mac app](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications. The app includes Material Studio, the full library, Hair Studio, the command-line tools and the Unity URP kit.
 2. Open **TextureForge**. Use the globe at the bottom right to choose **English** or **Русский**. Leave the toolbar on **Auto** to let TextureForge choose between CPU and Metal.
-3. Pick **Polished Silver** in the Library. Drag to rotate the sphere and adjust **Roughness** to see how the highlights change. Click **Export** and choose a folder for the maps and recipe.
+3. Press **⌘L**, search for **Polished Silver** and double-click its swatch. Drag to rotate the sphere and adjust **Roughness** to see how the highlights change. Click **Export** and choose a folder for the maps and recipe.
 
 The app targets Apple Silicon Macs running macOS 15 or later. It is ad hoc signed and has not been notarized by Apple. macOS may block the first launch. You can also [build from source](#build-the-cli-and-editor). The prebuilt app needs no compiler, cloud account or API key.
 
@@ -54,20 +83,22 @@ The `doctor` command reports the engine version and whether Metal is available. 
 Copy this prompt into a coding agent with terminal access on your Mac. Replace the first material with your own idea if you like.
 
 ```text
-Install TextureForge 0.3.0 on my Mac and use it to create a material for me.
+Install TextureForge 0.5.0 on my Mac and use it to create a material for me.
 My first material is teal dragon scales with a subtle metallic finish.
 
 1. Check for Apple Silicon and macOS 15 or newer. Preserve existing installs,
    projects and exports. If the Mac is unsupported, explain why and stop.
-2. Get TextureForge-0.3.0-macOS-arm64.zip and SHA256SUMS from
-   https://github.com/ungurenko/TextureForge/releases/tag/v0.3.0
+2. Get TextureForge-0.5.0-macOS-arm64.zip and SHA256SUMS from
+   https://github.com/ungurenko/TextureForge/releases/tag/v0.5.0
    Verify the Mac ZIP against its SHA-256 entry before extracting it.
    Stop on a mismatch. The app is ad hoc signed and has no Apple notarization.
    Respect macOS protections. Ask me if a system dialog requires my input.
-3. Install TextureForge.app in ~/Applications or reuse a verified 0.3.0 copy.
+3. Install TextureForge.app in ~/Applications or reuse a verified 0.5.0 copy.
    Set TF to the absolute path of Contents/Resources/Engine/bin/textureforge
-   inside that app. Run "$TF" doctor and "$TF" list. Confirm version 0.3.0
-   and report Metal availability. The app includes the CLI and presets.
+   inside that app. Run "$TF" doctor and "$TF" list. Confirm version 0.5.0
+   and 150 presets. Report Metal availability. Search by name, pattern or tag.
+   "$TF" library --query "scales" --language en
+   Adapt the query to my request and use a result ID as the material.
 4. Choose the closest preset and create three variations in a fresh OUT folder.
    For the default request, run
    "$TF" variations --material dragon_scales --language en --seed 42 --size 512 --count 3 --out "$OUT"
@@ -82,8 +113,13 @@ My first material is teal dragon scales with a subtle metallic finish.
    Ask before changing an existing scene, game project or editor installation.
    For Unity URP, run "$TF" shaders and confirm 17 profiles. The kit is in
    Contents/Resources/Engine/integrations/unity inside the app. Follow
-   https://github.com/ungurenko/TextureForge/blob/v0.3.0/integrations/unity/README.md
-7. For hair, use studio_locks, studio_wisps, studio_brows, studio_lashes or
+   https://github.com/ungurenko/TextureForge/blob/v0.5.0/integrations/unity/README.md
+7. For a model, open Material Studio. Use Open Example for a practice run
+   on the six-part shield. Start with a copy of my project. Select a surface,
+   press Command-L and apply a preset. Keep other linked surfaces unchanged
+   unless I request a shared edit. Save a new .textureforge file and export
+   the kit to a fresh folder. Keep the original mesh, UVs and rig.
+8. For hair, use studio_locks, studio_wisps, studio_brows, studio_lashes or
    studio_fur. Check flow.png, strand.png and all three OBJ files in the
    full export. Show the silhouette and explain how to fit a card to a mesh.
 ```
@@ -94,20 +130,21 @@ Imagine a polished breastplate with a line cut through the finish. You want the 
 
 TextureForge builds the surface in layers and derives maps for physically based rendering (PBR) from that shared description. Change the engraving once and regenerate the set. Keep the recipe and seed to revisit the same design later.
 
-![TextureForge 0.3.0 in English with Metal selected and a gold inlay on a sphere](docs/editor.png)
+![TextureForge in English with Metal selected and a gold inlay on a sphere](docs/editor.png)
 
 ### Choose a language
 
 Click the **globe** at the bottom right or open **TextureForge → Language**. Choose **English**, **Русский** or **System Default**. The editor switches immediately and remembers your choice. System Default uses Russian if it is your primary language and English otherwise. macOS controls in system dialogs may follow the system language.
 
-Search the library in either language, even after switching. All 57 presets have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
+Search the library in either language, even after switching. All 150 presets have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
 
 ### Build the CLI and editor
 
 Install [anomalyco/blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.25`. The first build may fetch the pinned image and noise packages.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/ungurenko/TextureForge.git && cd TextureForge
+# Run these commands in the 0.5.0 source directory.
+blood version
 ./build.sh && ./bin/textureforge doctor
 ```
 
@@ -131,7 +168,7 @@ The build bundles the engine and preset library. Run the desktop build again aft
 
 | Feature | What you get |
 |---|---|
-| 🎨 [57 presets](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
+| 🎨 [150 presets](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
 | 🧩 [Layers and masks](graph.blood) | Confine patina to pits, add scratches or place a glow inside a motif. |
 | 🎲 [Material families](families) | Generate related surfaces together, or make variations using consecutive seeds. |
 | 🗺️ [Map export](render.blood) | Export 16-bit height, OpenGL or DirectX normals, packed metallic and smoothness, and more. |
@@ -181,8 +218,8 @@ For a more involved example, [imperial.json](recipes/imperial.json) multiplies t
 
 A standard full export writes **16 maps and a preview**, plus the resolved `recipe.json` and `quality.json`. Treat color and emission as sRGB. Treat normals, height, roughness and other data maps as linear. Thickness, cavity and occlusion derived from a height field are approximations. Inspect the material on your own geometry.
 
-- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-Blender-1.0.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
-- **Unity URP 17.x** · For standard Lit materials, copy [TextureForgeImporter.cs](integrations/unity/TextureForgeImporter.cs) into an Editor folder. Choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
+- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-Blender-1.1.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
+- **Unity URP 17.x** · Install the [Unity kit](integrations/unity/README.md) once. For a multi-surface export, select **Tools → TextureForge → Import material kit…** and choose the exported `kit.json`. For a single material, choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
 
 <a id="unity-shaders"></a>
 ### TextureForge Shaders for Unity
@@ -193,7 +230,7 @@ Choose from **17 profiles** for skin, eyes, hair, fur, silk, velvet, leather, me
 
 *Unity renders under the same lighting. Each pair shows URP Lit on the left and TextureForge High on the right.*
 
-The Mac app includes the kit. You can also [download the Unity URP ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-Unity-URP.zip) and place its `TextureForge` folder under `Assets`. Install one copy per project.
+The Mac app includes the kit. You can also [download the Unity URP ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-Unity-URP.zip) and place its `TextureForge` folder under `Assets`. Install one copy per project.
 
 1. If you are installing from the Mac app, choose **Export ▾ → Show Unity Files in Finder**. Copy the `Editor` and `Shaders` folders into `Assets/TextureForge/` in a URP project.
 2. Set **Material → Unity shader** to **Auto** or a specific profile, then choose **Export ▾ → Export for Unity…**. The editor previews the texture maps. Unity renders the specialized effect.
@@ -211,6 +248,9 @@ The Game Assets MCP adapter accepts `language` (`en` or `ru`) in `textureforge_s
 
 | Goal | Command |
 |---|---|
+| Search by name, tag or pattern | `./bin/textureforge library --query "feather" --language en` |
+| Inspect the six-part shield | `./bin/textureforge studio --kit studio/atelier.json --inspect --size 256` |
+| Export both shield finishes | `./bin/textureforge studio --kit studio/atelier.json --variant all --masks --size 512 --out work/shield` |
 | Discover preset IDs | `./bin/textureforge list` |
 | List procedural patterns | `./bin/textureforge patterns` |
 | Preview a sphere in Blender | `./bin/textureforge preview --material marble --mesh sphere --light studio --size 512 --seed 42 --out work/marble` |
@@ -225,18 +265,20 @@ The Game Assets MCP adapter accepts `language` (`en` or `ru`) in `textureforge_s
 <a id="metal"></a>
 ## ⚡ Metal GPU acceleration
 
+Single-material generation and batches retain their CPU and Metal options. Material Studio evaluates its mesh and paint operations on the CPU. Its viewport uses SceneKit. The timings below cover a single material.
+
 Choose **Auto**, **Metal** or **CPU** in the toolbar. Auto uses the CPU for small previews and switches to Metal for single materials at 1024 px, batches of four at 512 px and batches of sixteen at 256 px, when available. Choose **Metal** to require the GPU. An explicit Metal request fails if the device or helper is unavailable.
 
 Metal evaluates the surface, layers and masks, then generates PBR maps in strips of up to 512 rows. In Hair Studio, Blood builds the strand curves, rasterizes coverage and fits the meshes on the CPU. It also handles filters such as blur, edge detection and seamless blending. Blood runs the CPU path, reads recipes, manages the graph cache and checks the results. PNG compression runs on the CPU. Pin a backend for repeatable output because rounding can differ.
 
 ### Mac benchmark
 
-Median elapsed time for one Polished Silver export on an Apple M6 with 32 GB of memory. Each result covers seven runs of the bundled 0.3.0 CLI with seed 42, including startup, generation, 16 maps, the preview, quality checks and disk writes.
+Median elapsed time for one Polished Silver export on an Apple M6 with 32 GB of memory. Each result covers seven runs of the bundled 0.5.0 CLI with seed 42, including startup, generation, 16 maps, the preview, quality checks and disk writes.
 
 | Resolution | CPU | Metal | Speedup |
 |---|---:|---:|---:|
-| 2048 × 2048 | 440 ms | 143 ms | 3.08× |
-| 4096 × 4096 | 1,659 ms | 364 ms | 4.56× |
+| 2048 × 2048 | 471 ms | 140 ms | 3.36× |
+| 4096 × 4096 | 1,774 ms | 355 ms | 5.00× |
 
 Results vary by device, recipe and resolution. To time a single export, run this command from the source directory. Repeat with `--backend cpu` and a different output path.
 
@@ -252,6 +294,10 @@ For GPU timings, see `metal.json` or `filter-metal.json` in the output folder. T
 ```mermaid
 flowchart LR
   A[SwiftUI editor] --> B[Blood CLI]
+  B --> J[Material Library]
+  J --> D
+  B --> K[Material Studio mesh and paint]
+  K --> G
   C[Scripts or MCP host] --> B
   B --> D[Recipe and preset resolution]
   D --> E[Noise, patterns and layer graph]
@@ -265,9 +311,12 @@ flowchart LR
 | Entry point | Responsibility |
 |---|---|
 | [main.blood](main.blood) · [recipe.blood](recipe.blood) | CLI, validation, batch control and recipe schema |
+| [library.blood](library.blood) · [Swatches](desktop/Resources/Swatches) | Search by preset ID, words, generator or category across English and Russian. |
 | [surface.blood](surface.blood) · [graph.blood](graph.blood) · [cache.blood](cache.blood) | Surface generation, ordered mask dependencies and cached node results |
 | [metal.blood](metal.blood) · [GPU kernels](gpu) | Blood validates and packs the recipe. Swift runs Metal compute and parallel PNG compression. |
 | [desktop](desktop) | SwiftUI and SceneKit editor, project files and export jobs |
+| [studio_schema.blood](studio_schema.blood) · [studio_export.blood](studio_export.blood) | Shared materials, surface bindings, variants, paint layers and portable projects |
+| [studio_chart.blood](studio_chart.blood) · [studio_brush.blood](studio_brush.blood) · [studio_finish.blood](studio_finish.blood) | UV rasterization, mesh topology, brush evaluation, smart masks and coordinated surface changes |
 | [hair.blood](hair.blood) · [hair_cards.blood](hair_cards.blood) | Guide curves, coverage, strand directions and fitted OBJ strips |
 | [shaders.blood](shaders.blood) · [Unity](integrations/unity/README.md) | Profile selection, map dependencies, URP shader library and Unity material importer |
 | [MCP adapter](integrations/mcp/textureforge.py) | Extension for an existing Game Assets MCP host. Its catalog, job system and registry are external dependencies. For standalone automation, call the CLI directly. |
@@ -276,7 +325,7 @@ flowchart LR
 
 - Run `doctor`, `list` and `shaders`. Use the wrapper in `bin/textureforge` so the engine can locate its resources.
 - Pass arguments as an array. Read JSON from stdout and progress from stderr. Check the exit code before reading results. Treat interrupted exports as incomplete.
-- Start at 256 or 512 pixels. Supported square sizes range from 32 to 8192. Large jobs can require several gigabytes of memory.
+- Start at 256 or 512 pixels. Individual materials support square sizes from 32 to 8192. Studio kits support 32 to 4096 per surface on the Blood CPU backend. Large jobs can require several gigabytes of memory.
 - Keep the recipe, seed, source files, command flags, backend and version together. Input paths can appear in `sources.json`. Review that file before sharing an export.
 
 <details>
@@ -288,14 +337,16 @@ blood --frozen test
 python3 tests/languages.py
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
+.venv/bin/python tests/library.py --export work/catalog-audit --size 512 --metal
 .venv/bin/python tests/check.py --metal
 .venv/bin/python tests/shaders.py --metal
 .venv/bin/python tests/metal.py
 .venv/bin/python tests/hair.py
+.venv/bin/python tests/studio.py --blender --formats
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrations/blender/tests/check.py
 ```
 
-The language checks compare all 57 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
+The language checks compare all 150 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
 
 With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 17 profiles in a disposable URP project. See the [Unity test instructions](integrations/unity/README.md#verify-the-integration) for optional platform compiler checks.
 
@@ -304,7 +355,7 @@ With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 
 ## ❓ FAQ
 
 **Do I need Blender to generate textures?**
-The CLI and editor generate maps on their own. Mesh previews use Blender. Put `blender` on your PATH or set `TEXTUREFORGE_BLENDER` to the executable path.
+The built-in viewport uses SceneKit. CLI mesh renders and model conversion use Blender. Put `blender` on your PATH or set `TEXTUREFORGE_BLENDER` to the executable path.
 
 **Can I tile every preset?**
 Eyes and hair cards use dedicated UV layouts. For repeating surfaces, check the seam report and inspect several tiles at gameplay distance.

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Жилки листа",
+  "description": "Боковые жилки отходят от центральной и ветвятся в тонкую сеть.",
+  "category": "leaf",
+  "tags": [
+    "leaf",
+    "pinnate",
+    "foliage",
+    "vein",
+    "wild_leaf_pinnate"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leaf",
+  "pattern": "pinnate",
+  "shader": "lit",
+  "seed": 39857,
+  "resolution": 512,
+  "color": "#255637",
+  "accent": "#9aba54",
+  "roughness": 0.47,
+  "metallic": 0,
+  "scale": 3,
+  "depth": 0.51,
+  "wear": 0.18,
+  "micro": 0.61,
+  "glow": 0,
+  "shape": 0.41,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#cfbe64",
+      "opacity": 0.15,
+      "enabled": true,
+      "seed": 39898,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

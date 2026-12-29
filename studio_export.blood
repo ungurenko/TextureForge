@@ -1,0 +1,278 @@
+namespace forge
+
+@derive(std.Json)
+pub struct KitEntry {
+    variant: str
+    part: str
+    material: str
+    directory: str
+    shader: str
+    marked_pixels: u64
+}
+@derive(std.Json)
+pub struct KitExport {
+    version: u64 = 1
+    engine: str = "TextureForge 0.5.0"
+    name: str
+    model: str
+    model_sha256: str
+    project_sha256: str
+    size: u64
+    draft: bool
+    parts: Vec<ChartInfo> = []
+    entries: Vec<KitEntry> = []
+    warnings: Vec<str> = []
+}
+pub fn studio_pixels(m: KitMaterial,home: str,n: u64,mut cache: Cache) -> Vec<Surface> needs { std.sys.Fs,std.tasks.Tasks } fails { image.Error,std.sys.IoError } {
+    let r = m.recipe.clone()
+    r.resolution = n
+    if is_groom(r) { cache.fibres = groom(r) }
+    let input = if m.input.is_empty() { Vec.new<u8>() } else { load_image("$home${m.input}",n)? }
+    let pixels = raster(r,input,[],[],[],false,cache)
+    if r.generator == "source" && !input.is_empty() && r.color != "#ffffff" {
+        // Tint the sampled colour in linear light. Preserve the measured
+        // source luma used for roughness and height, and leave opacity alone.
+        let tint_color = color(r.color)
+        for i in 0..pixels.len() {
+            let c = pixels[i].col
+            pixels[i].col = rgb(c.r*tint_color.r,c.g*tint_color.g,c.b*tint_color.b)
+        }
+    }
+    pixels
+}
+pub fn gray_pixels(w: [f32],n: u64) -> Vec<u8> {
+    let data = Vec.filled<u8>(n*n*4,255)
+    for i in 0..n*n { data[i*4] = byte(w[i]) }
+    encode_channels(data,n,1)
+}
+pub fn bake_studio_part(k: Kit,g: StudioMesh,index: u64,ch: Chart,shells: SegmentTree,v: Variant,n: u64,root: str,home: str,out: str,sub: str,draft: bool,layers: bool) -> KitEntry
+    needs { std.tasks.Tasks,std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock } fails { std.sys.Nonzero,image.Error,std.sys.IoError,std.Malformed,std.json.Bad } {
+    let p = k.parts[index]
+    let id = binding_id(p,v)
+    let m = k.materials[kit_material(k,id)]
+    let r = m.recipe.clone()
+    r.resolution = n
+    let binding = shader_binding(root,r,"gl")?
+    let radians = -r.rotation.to_f32()*std.f32.PI/180.0
+    let axis = if binding.id == "hair" { UV { x:-std.f32.sin(radians),y:std.f32.cos(radians) } }
+        else { UV { x:std.f32.cos(radians),y:std.f32.sin(radians) } }
+    let dir = "$out/$sub"
+    std.sys.Fs.make_dir_all(dir)?
+    let cache = Cache {}
+    let base = studio_pixels(m,home,n,mut cache)?
+    let coat = Vec.with_capacity<Coating>(n*n)
+    for i in 0..n*n {
+        let c = ch.samples[i].pigment
+        if p.vertex_mix > 0.0 && c.r >= 0.0 { base[i].col = tint(base[i].col,c,p.vertex_mix) }
+        coat.push(Coating { surface:base[i],flow:flow_of(cache,i,axis) })
+    }
+    for mark in p.layers {
+        if !mark.enabled || (!mark.variant.is_empty() && mark.variant != v.id) { continue }
+        let ink = if mark.kind == "decal" && mark.pattern == "image" { stencil_png("$home${mark.file}")? } else { Stencil {} }
+        let weights = mark_mask(mark,g,index,ch,shells,ink,n)
+        let replacement = Cache {}
+        let other = if mark.effect == "material" { studio_pixels(k.materials[kit_material(k,mark.material)],home,n,mut replacement)? } else { Vec.new<Surface>() }
+        if mark.effect == "direction" && one(binding.id,"|metal|hair|silk|") && !binding.maps.contains("flow") {
+            binding.maps.push("flow")
+        }
+        apply_mark(mark,mut coat,base,cache,axis,other,weights,n)
+        if layers {
+            std.sys.Fs.make_dir_all("$dir/masks")?
+            std.sys.Fs.write_atomic("$dir/masks/${mark.id}.png",gray_pixels(weights,n))?
+        }
+    }
+    let marked = 0u64
+    for s in coat { if s.mask > 0.004 { marked += 1 } }
+    pad_coat(mut coat,ch,n,std.num.clamp(n/128,2u64,16u64))
+    let final = Vec.with_capacity<Surface>(n*n)
+    let coverage = Vec.with_capacity<f32>(n*n)
+    let flow = Vec.filled<u8>(n*n*4,255)
+    for i in 0..n*n {
+        let c = coat[i]
+        final.push(c.surface)
+        coverage.push(c.mask)
+        let t = if cache.fibres.is_empty() { 0.0 } else { cache.fibres[i].root }
+        put(mut flow,4*i,rgb(0.5+0.5*c.flow.x,0.5+0.5*c.flow.y,t),c.surface.alpha)
+    }
+    // A profile may use the material's own iris or nap mask. Preserve that
+    // separate signal when exposing the accumulated Studio edit mask.
+    export_maps(r,final,dir,false,draft,"studio")?
+    if !draft {
+        if binding.maps.contains("mask") { std.sys.Fs.write_atomic("$dir/shader_mask.png",std.sys.Fs.read("$dir/mask.png")?)? }
+        write_binding(dir,binding)?
+        std.sys.Fs.write_atomic("$dir/recipe.json",std.json.encode(r))?
+    }
+    std.sys.Fs.write_atomic("$dir/mask.png",gray_pixels(coverage,n))?
+    std.sys.Fs.write_atomic("$dir/flow.png",encode_channels(flow,n,4))?
+    KitEntry { variant:v.id.clone(),part:p.id.clone(),material:id.clone(),directory:sub.clone(),shader:binding.id.clone(),marked_pixels:marked }
+}
+pub fn studio_flags(args: Vec<str>) -> str {
+    let i = 1u64
+    let seen: Vec<str> = []
+    while i < args.len() {
+        let flag = args[i]
+        if seen.contains(flag) { return "Duplicate studio option $flag" }
+        seen.push(flag.clone())
+        if args[0] == "studio" && one(flag,"|--draft|--inspect|--masks|--serial|--render|--blend|--bundle|--unpack|") { i += 1; continue }
+        let valid = if args[0] == "studio" { "|--kit|--out|--probe|--part|--variant|--size|--backend|--light|" } else { "|--input|--out|" }
+        if !one(flag,valid) || i+1 >= args.len() || args[i+1].starts_with("--") || args[i+1].is_empty() { return "Unknown option or missing value: $flag" }
+        i += 2
+    }
+    if !one(arg(args,"--backend","cpu"),"|cpu|auto|") { return "Material Studio projects use the Blood CPU backend" }
+    ""
+}
+pub fn prepare_studio(args: Vec<str>,root: str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Env } fails { std.sys.IoError,std.sys.Nonzero } {
+    let input = arg(args,"--input","")
+    let out = arg(args,"--out","")
+    if !studio_flags(args).is_empty() || input.is_empty() || out.is_empty() { return error("Use prepare --input MODEL --out NEW_DIR") }
+    if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
+    let cmd = std.sys.command(std.sys.Env.var("TEXTUREFORGE_BLENDER") ?? "blender")
+    cmd.args = ["-b","--factory-startup","--disable-autoexec","--python-exit-code","1","-P","$root/integrations/blender/prepare.py","--",input.clone(),out.clone()]
+    cmd.timeout_ns = 420000000000
+    let _ = std.sys.Process.run(cmd)?
+    if !std.sys.Fs.exists("$out/project.json")? { return error("Blender did not prepare a kit") }
+    std.sys.Stdio.write_out("{\"kit\":${std.json.encode("$out/project.json")}}\n")?
+    0
+}
+pub fn run_studio(args: Vec<str>,root: str) -> u8
+    needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
+    fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
+    let start = std.sys.Clock.now()
+    let issue = studio_flags(args)
+    if !issue.is_empty() { return error(issue) }
+    let file = arg(args,"--kit","")
+    if file.is_empty() { return error("Use studio --kit PROJECT.json [--inspect | --out DIR]") }
+    let target = arg(args,"--out","")
+    let pack = args.contains("--bundle")
+    let unpack = args.contains("--unpack")
+    if (pack || unpack) && (args.len() != 6 || target.is_empty() || (pack && unpack)) {
+        return error("Use studio --kit FILE --bundle --out NEW_FILE or --unpack --out NEW_DIR")
+    }
+    if std.sys.Fs.stat(file)?.len > 402653184 { return error("Studio document exceeds 384 MiB") }
+    let text = std.sys.Fs.read_text(file)?
+    let header = std.json.decode<KitHeader>(text)?
+    if unpack && header.studio_bundle == 0 { return error("Expected a portable kit with embedded assets") }
+    if pack && header.studio_bundle != 0 { return error("The selected file is already a portable kit") }
+    let temporary = header.studio_bundle != 0
+    let scratch = if unpack { target.clone() } else { "${std.sys.temp_dir()}/textureforge-$start" }
+    if temporary {
+        if std.sys.Fs.exists(scratch)? { return error("Use a new folder for the unpacked project") }
+        std.sys.Fs.create_dir_mode(scratch,448)?
+    }
+    defer { if temporary && !unpack { std.sys.Fs.remove_tree(scratch) ?? () } }
+    if temporary {
+        let diagnostic = unpack_kit(text,scratch) ?? "Could not decode project attachments"
+        if !diagnostic.is_empty() {
+            if unpack { std.sys.Fs.remove_tree(scratch) ?? () }
+            return error(diagnostic)
+        }
+        file = "$scratch/project.json"
+        if unpack {
+            std.sys.Stdio.write_out("{\"kit\":${std.json.encode(file)}}\n")?
+            return 0
+        }
+    }
+    let home = home_of(file)
+    let k = std.json.decode<Kit>(if temporary { std.sys.Fs.read_text(file)? } else { move text })?
+    let invalid = validate_kit(k)
+    if !invalid.is_empty() { return error(invalid) }
+    if pack { return bundle_kit(k,file,target)? }
+    let n = std.num.parse_u64(arg(args,"--size","${k.resolution}"))?
+    let part = arg(args,"--part","")
+    let variant = arg(args,"--variant",k.variants[0].id)
+    let probe = args.contains("--probe")
+    let inspect = args.contains("--inspect") || probe
+    let draft = args.contains("--draft")
+    let out = arg(args,"--out","")
+    let render = args.contains("--render") || args.contains("--blend")
+    let light = arg(args,"--light","studio")
+    if !one(light,"|studio|day|sunset|night|rim|game|") || (args.contains("--light") && !render) { return error("Use a supported light with --render") }
+    if render && (!part.is_empty() || inspect || draft) { return error("Blender requires a complete kit export") }
+    if n < 32 || n > 4096 { return error("Kit size must be 32..4096") }
+    let selected: Vec<str> = []
+    if !part.is_empty() {
+        for id in part.split(",") {
+            if kit_part(k,id) == k.parts.len() || selected.contains(id) { return error("Unknown or duplicate kit part: $id") }
+            selected.push(id.clone())
+        }
+        if selected.is_empty() || (probe && selected.len() > 1) { return error("Use a single surface for probe") }
+    }
+    if !inspect && out.is_empty() { return error("Set a new export directory with --out") }
+    if !inspect && std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
+    let variants = 0u64
+    for v in k.variants { if v.id == variant || variant == "all" { variants += 1 } }
+    if variants == 0 { return error("Unknown kit variant") }
+    let total = variants*(if selected.is_empty() { k.parts.len() } else { selected.len() })
+    for m in k.materials {
+        if shader_binding(root,m.recipe,"gl")?.id.is_empty() { return error("Unknown shader in ${m.id}") }
+    }
+    let resources = kit_images(k)
+    for asset in kit_files(k) {
+        if !std.sys.Fs.exists("$home$asset")? || !(std.sys.Fs.lstat("$home$asset")?.kind is .File) { return error("Missing or linked resource: $asset") }
+    }
+    let model = "$home${k.model}"
+    let g = read_studio_mesh(k,std.sys.Fs.read_text(model)?)
+    if !g.issue.is_empty() { return error(g.issue) }
+    if probe {
+        let rays = std.json.decode<Vec<StudioRay>>(arg(args,"--probe",""))?
+        if rays.is_empty() || rays.len() > 256 { return error("Expected 1..256 rays") }
+        let hits: Vec<StudioHit> = []
+        for ray in rays {
+            if !ray_valid(ray) { return error("Invalid ray") }
+            hits.push(studio_pick(k,g,part,ray))
+        }
+        std.sys.Stdio.write_out(std.json.encode(hits))?
+        return 0
+    }
+    let manifest = KitExport { name:k.name.clone(),model:k.model.clone(),size:n,draft,
+        model_sha256:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(model)?)),
+        project_sha256:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(file)?)) }
+    let done = 0u64
+    for idx in 0..k.parts.len() {
+        let p = k.parts[idx]
+        if !selected.is_empty() && !selected.contains(p.id) { continue }
+        let ch = chart_mesh(g,idx,p.id,n)
+        manifest.parts.push(ch.info.clone())
+        if ch.info.coverage == 0 { manifest.warnings.push("${p.id}: no covered samples at ${n}px") }
+        if ch.info.degenerate > 0 { manifest.warnings.push("${p.id}: ${ch.info.degenerate} degenerate UV or geometry triangles") }
+        if ch.info.overlaps > 0 {
+            manifest.warnings.push("${p.id}: ${ch.info.overlaps} overlapping UV samples. Re-unwrap before placing unique details.")
+            if !inspect && !p.layers.is_empty() && ch.info.overlaps > 2+ch.info.coverage/1000 { return error("${p.id}: overlapping UVs. Re-unwrap the surface before painting") }
+        }
+        if inspect { continue }
+        if ch.info.coverage == 0 && !draft { return error("${p.id}: no covered samples. Increase the size or unwrap the surface") }
+        let need_shells = false
+        for mark in p.layers {
+            if mark.enabled && mark.kind != "smart" && (variant == "all" || mark.variant.is_empty() || mark.variant == variant) { need_shells = true; break }
+        }
+        let shells = if need_shells { shell_index(g,idx,ch) } else { SegmentTree {} }
+        for v in k.variants {
+            if variant != "all" && variant != v.id { continue }
+            let prefix = if variant == "all" { "${v.id}/" } else { "" }
+            let sub = "$prefix${p.id}"
+            let entry = bake_studio_part(k,g,idx,ch,shells,v,n,root,home,out,sub,draft,args.contains("--masks"))?
+            manifest.entries.push(move entry)
+            done += 1
+            std.sys.Stdio.eprintln("{\"part\":\"${p.id}\",\"variant\":\"${v.id}\",\"done\":$done,\"total\":$total}")
+        }
+    }
+    if inspect { std.sys.Stdio.write_out(std.json.encode(manifest))?; return 0 }
+    if !draft {
+        std.sys.Fs.make_dir_all("$out/source")?
+        write_studio_model(k,g,"$out/source/paint.tfm")?
+        for resource in resources { std.sys.Fs.write_atomic("$out/source/$resource",std.sys.Fs.read("$home$resource")?)? }
+        std.sys.Fs.write_atomic("$out/source/${k.model}",std.sys.Fs.read(model)?)?
+        std.sys.Fs.write_atomic("$out/source/project.json",std.sys.Fs.read(file)?)?
+    }
+    std.sys.Fs.write_atomic("$out/kit.json",std.json.encode(manifest))?
+    if render {
+        let cmd = std.sys.command(std.sys.Env.var("TEXTUREFORGE_BLENDER") ?? "blender")
+        cmd.args = ["-b","--factory-startup","--disable-autoexec","--python-exit-code","1","-P","$root/integrations/blender/kit_render.py","--","--kit",out.clone(),"--light",light.clone()]
+        if args.contains("--blend") { cmd.args.push("--save") }
+        cmd.timeout_ns = 900000000000
+        let _ = std.sys.Process.run(cmd)?
+    }
+    let ms = (std.sys.Clock.now()-start)/1000000
+    std.sys.Stdio.write_out("{\"out\":${std.json.encode(out)},\"size\":$n,\"backend\":\"cpu\",\"count\":$done,\"elapsed_ms\":$ms,\"warnings\":${std.json.encode(manifest.warnings)}}\n")?
+    0
+}

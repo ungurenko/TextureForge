@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Скелет листа",
+  "description": "После высыхания листа остаётся светлая сетка жилок на тёмном фоне.",
+  "category": "leaf",
+  "tags": [
+    "leaf",
+    "skeleton",
+    "veins",
+    "autumn",
+    "wild_leaf_skeleton"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leaf",
+  "pattern": "skeleton",
+  "shader": "lit",
+  "seed": 42767,
+  "resolution": 512,
+  "color": "#4b3426",
+  "accent": "#e5b56d",
+  "roughness": 0.68,
+  "metallic": 0,
+  "scale": 3,
+  "depth": 0.57,
+  "wear": 0.29,
+  "micro": 0.4,
+  "glow": 0,
+  "shape": 0.48,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#a95928",
+      "opacity": 0.19,
+      "enabled": true,
+      "seed": 42808,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Кора старого дуба",
+  "description": "Глубокие продольные борозды и короткие трещины на серо-коричневой коре.",
+  "category": "bark",
+  "tags": [
+    "bark",
+    "oak",
+    "tree",
+    "woodland",
+    "wild_bark_oak"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bark",
+  "pattern": "oak",
+  "shader": "lit",
+  "seed": 43237,
+  "resolution": 512,
+  "color": "#453429",
+  "accent": "#927e62",
+  "roughness": 0.78,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.75,
+  "wear": 0.31,
+  "micro": 0.66,
+  "glow": 0,
+  "shape": 0.54,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "moss",
+      "type": "moss",
+      "color": "#9cb459",
+      "opacity": 0.29,
+      "enabled": true,
+      "seed": 43278,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

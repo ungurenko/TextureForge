@@ -2,10 +2,10 @@
 bl_info = {
     'name': 'TextureForge',
     'author': 'TextureForge',
-    'version': (1, 0, 0),
+    'version': (1, 1, 0),
     'blender': (5, 3, 0),
     'location': 'View3D > Sidebar > TextureForge',
-    'description': 'Apply PBR maps and bake geometry masks without changing source materials',
+    'description': 'Import Material Studio kits, apply PBR maps and bake geometry masks',
     'category': 'Material',
 }
 
@@ -13,6 +13,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty, StringProperty, FloatVectorProperty, EnumProperty
 from .materials import apply_material, restore_material
 from .masks import bake_masks
+from .kits import import_kit
 
 
 def slots_from_text(text):
@@ -22,6 +23,8 @@ def slots_from_text(text):
 
 
 class TFSettings(bpy.types.PropertyGroup):
+    kit: StringProperty(name='Kit folder', subtype='DIR_PATH')
+    variant: StringProperty(name='Variant', description='Leave empty to load the first exported form')
     directory: StringProperty(name='Material folder', subtype='DIR_PATH')
     slots: StringProperty(name='Slot indices', description='Comma-separated indices. Empty selects all slots')
     normal: FloatProperty(name='Normal strength', default=1.0, min=0, max=5)
@@ -100,6 +103,22 @@ class TFBake(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class TFImportKit(bpy.types.Operator):
+    bl_idname = 'textureforge.import_kit'
+    bl_label = 'Import Material Studio kit'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = context.scene.textureforge
+        try:
+            objects = import_kit(bpy.path.abspath(s.kit), s.variant.strip() or None)
+        except (ValueError, KeyError, OSError, RuntimeError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, f'Imported {len(objects)} surfaces in a new collection')
+        return {'FINISHED'}
+
+
 class TFPanel(bpy.types.Panel):
     bl_label = 'TextureForge'
     bl_idname = 'VIEW3D_PT_textureforge'
@@ -118,9 +137,13 @@ class TFPanel(bpy.types.Panel):
         for prop in ('mask_directory', 'mask_size', 'distance'):
             layout.prop(s, prop)
         layout.operator('textureforge.bake_masks')
+        layout.separator()
+        layout.prop(s, 'kit')
+        layout.prop(s, 'variant')
+        layout.operator('textureforge.import_kit')
 
 
-CLASSES = (TFSettings, TFApply, TFRestore, TFBake, TFPanel)
+CLASSES = (TFSettings, TFApply, TFRestore, TFBake, TFImportKit, TFPanel)
 
 
 def register():

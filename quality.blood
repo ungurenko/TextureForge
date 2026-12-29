@@ -17,7 +17,7 @@ pub struct Quality {
     srgb: Vec<str> = ["basecolor","emission","preview"]
     estimated: Vec<str> = ["ao","cavity","curvature","thickness","subsurface","anisotropy"]
 }
-pub fn quality(r: Recipe,pixels: [Surface],data: [u8],dx: bool) -> Quality {
+pub fn quality(r: Recipe,pixels: [Surface],data: [u8],dx: bool,layout: str = "texture") -> Quality {
     let bad: u64 = 0
     let low: f32 = 1.0
     let high: f32 = 0.0
@@ -30,7 +30,7 @@ pub fn quality(r: Recipe,pixels: [Surface],data: [u8],dx: bool) -> Quality {
         matte = std.f32.max(matte,p.rough)
         gloss = std.f32.min(gloss,p.rough)
     }
-    quality_report(r,data,dx,Stats { nonfinite:bad,height_min:low,height_max:high,roughness_min:gloss,roughness_max:matte })
+    quality_report(r,data,dx,Stats { nonfinite:bad,height_min:low,height_max:high,roughness_min:gloss,roughness_max:matte },layout)
 }
 @derive(std.Json)
 pub struct Stats {
@@ -40,18 +40,20 @@ pub struct Stats {
     roughness_min: f32
     roughness_max: f32
 }
-pub fn quality_report(r: Recipe,data: [u8],dx: bool,stats: Stats) -> Quality {
+pub fn quality_report(r: Recipe,data: [u8],dx: bool,stats: Stats,layout: str = "texture") -> Quality {
     let bad = stats.nonfinite
     let low = stats.height_min
     let high = stats.height_max
     let gloss = stats.roughness_min
     let matte = stats.roughness_max
     let report = analyze(data,r.resolution,r.resolution)
-    let periodic = !one(r.generator,"|skin|eye|hair|")
+    // A mesh atlas has independent islands. Opposite image edges do not
+    // represent neighbouring samples on the painted object.
+    let periodic = layout != "studio" && !one(r.generator,"|skin|eye|hair|")
     let notes: Vec<str> = []
     let repeat = repeat_ratio(data,r.resolution)
     if periodic && repeat < 0.15 { notes.push("Strong short repeat; check motif at camera distance") }
-    if !periodic { notes.push("Anatomical or card UV; not designed to tile") }
+    if !periodic && layout != "studio" { notes.push("Anatomical or card UV; not designed to tile") }
     if periodic && report.seam_mae > 2.5*report.interior_mae+0.006 { notes.push("Check boundary contrast on tiled geometry") }
     if report.shadow_clip > 0.02 || report.highlight_clip > 0.02 { notes.push("More than 2% clipped pixels") }
     if report.interior_mae > 0.14 { notes.push("High local contrast at this resolution") }

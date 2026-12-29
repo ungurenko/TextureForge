@@ -1,0 +1,45 @@
+namespace forge
+
+test "wild generators tile, respond to shape, and keep finite material channels" {
+    let count: u64 = 0
+    for generator in "feather chitin horn bone shell leaf bark".split(" ") {
+        for pattern in choices(generator) {
+            let r = Recipe { version:1,name:"check",generator:generator.clone(),pattern:pattern.clone(),scale:7,seed:17453,depth:0.76,shape:0.12 }
+            assert validate(r).is_empty()
+            let delta: f32 = 0.0
+            let base = color(r.color)
+            let accent = color(r.accent)
+            for i in 0..48 {
+                let u = (i%7).to_f32()/8.0
+                let v = (i%11).to_f32()/16.0
+                let p = surface(r,u,v,base,accent,[],1.0)
+                let q = surface(r,u+1.0,v-1.0,base,accent,[],1.0)
+                assert unit(p.h) && unit(p.rough) && unit(p.mask)
+                assert std.f32.is_finite(p.col.r+p.col.g+p.col.b)
+                assert abs(p.h-q.h) < 0.0005 && abs(p.mask-q.mask) < 0.0005
+                r.shape = 0.93
+                let z = surface(r,u,v,base,accent,[],1.0)
+                delta += abs(p.h-z.h)+abs(p.mask-z.mask)
+                r.shape = 0.12
+            }
+            assert delta > 0.01
+            count += 1
+        }
+    }
+    assert count == 31
+}
+
+test "a single flight feather follows the center of the UV map" {
+    let r = Recipe { version:1,name:"quill",generator:"feather",pattern:"flight",scale:1,resolution:1024,depth:0.68,micro:0.74 }
+    let base = color(r.color)
+    let accent = color(r.accent)
+    for i in 0..16 {
+        let v = i.to_f32()/16.0
+        let shaft = surface(r,0.5,v,base,accent,[],1.0)
+        let vane = surface(r,0.72,v,base,accent,[],1.0)
+        assert shaft.mask > 0.88 && shaft.h > vane.h
+        assert vane.mask < 0.61
+        let wrapped = surface(r,1.72,v+1.0,base,accent,[],1.0)
+        assert abs(vane.h-wrapped.h) < 0.0005
+    }
+}

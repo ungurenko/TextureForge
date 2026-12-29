@@ -103,7 +103,24 @@ struct Checks {
         let editor = Editor(supportDirectory: folder, preferences: preferences)
         defer { preferences.removePersistentDomain(forName: suite); editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
         do {
-            try require(editor.library.count >= 50, "Library")
+            try require(editor.library.count == 150, "Library")
+            try require(editor.materialIndex.images.count == editor.library.count, "All swatches available")
+            for url in editor.materialIndex.images.values {
+                try require(NSImage(contentsOf: url)?.isValid == true, "Unreadable swatch " + url.lastPathComponent)
+            }
+            try require(editor.browse(scope: .fresh, category: "", text: "", alphabetical: false).count == 93, "New in 0.5")
+            let featured = editor.browse(scope: .all, category: "", text: "", alphabetical: false)
+            try require(featured.prefix(MaterialIndex.showcase.count).compactMap { editor.keysByName[$0.name] } == MaterialIndex.showcase, "Showcase IDs")
+            let feathers = editor.browse(scope: .all, category: "feather", text: "FLIGHT перья", alphabetical: true)
+            try require(feathers.count == 1, "Bilingual token search")
+            editor.toggleLibrary()
+            try require(editor.inLibrary && editor.libraryFocus == MaterialIndex.showcase[0], "Open gallery")
+            editor.toggleLibrary()
+            editor.rememberMaterial(feathers[0])
+            editor.rememberMaterial(featured[0])
+            editor.rememberMaterial(feathers[0])
+            try require(!editor.inLibrary && editor.browse(scope: .recent, category: "", text: "", alphabetical: false) == [feathers[0], featured[0]], "Recent materials")
+            print("PASS Material Library: 150 previews, 93 new, showcase, bilingual search, history")
             try await wait { !editor.busy }
             try require(editor.maps.images["basecolor"] != nil && editor.maps.images["height"] != nil, "Full maps")
             let originalRecipe = editor.recipe
@@ -121,9 +138,12 @@ struct Checks {
                 try require(!item.description.isEmpty && (item.description + item.name).range(of: "[А-Яа-яЁё]",options: .regularExpression) == nil, "English metadata")
                 try require(editor.library.contains(editor.localized(item, in: .ru)), "Bilingual recipe roundtrip")
             }
-            for pattern in editor.patterns.values.flatMap({ $0 }) {
-                let key = PatternCatalog.title(pattern)
-                try require(key != pattern && (key == "OpenSimplex" || editor.ui(key) != key), "Pattern label: " + pattern)
+            for (generator, patterns) in editor.patterns {
+                for pattern in patterns {
+                    let english = editor.patternLabel(generator, pattern)
+                    let key = editor.materialIndex.title(generator + "." + pattern, .ru) ?? PatternCatalog.title(pattern)
+                    try require(key != pattern && (key == "OpenSimplex" || english != key), "Pattern label: " + pattern)
+                }
             }
             editor.category = "metal"
             editor.query = "лунная печать"
@@ -270,6 +290,7 @@ struct Checks {
                 try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
             }
             try await checkHairStudio(editor, folder: folder)
+            try await checkStudio(editor, folder: folder)
             print("PASS: \(files.count) presets, full maps, editing, undo/redo, map/scene drop, image filter, save/open, comparison, batch export/cancellation")
         } catch {
             print("FAIL: \(error)")

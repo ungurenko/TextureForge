@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Колючий хитин",
+  "description": "Светлые шипы выступают из тёмных пластин. У основания каждого шипа есть кольцевой валик.",
+  "category": "chitin",
+  "tags": [
+    "chitin",
+    "spiny",
+    "spikes",
+    "armor",
+    "wild_chitin_spiny"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "chitin",
+  "pattern": "spiny",
+  "shader": "lit",
+  "seed": 25537,
+  "resolution": 512,
+  "color": "#371f32",
+  "accent": "#df9368",
+  "roughness": 0.47,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.72,
+  "wear": 0.22,
+  "micro": 0.51,
+  "glow": 0,
+  "shape": 0.59,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#bf593b",
+      "opacity": 0.13,
+      "enabled": true,
+      "seed": 25578,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

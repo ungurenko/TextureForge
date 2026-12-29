@@ -1,0 +1,648 @@
+namespace forge
+
+// Independent integer periods keep the grains continuous after a UV wrap.
+priv fn mineral_grain(u: f32,v: f32,kx: i32,ky: i32,s: u32) -> f32 {
+    noise.periodic_perlin2(u*kx.to_f32(),v*ky.to_f32(),kx,ky,s)
+}
+
+// Integrate a narrow mark across a pixel. The small inner ramp softens
+// close-ups, while the width ratio preserves coverage at lower resolutions.
+priv fn mineral_line(distance: f32,radius: f32,pixel: f32) -> f32 {
+    let edge = std.f32.max(pixel*0.55,radius*0.24)
+    let inner = std.f32.max(0.0,radius-edge)
+    smooth(radius+edge,inner,abs(distance))*sat(2.0*radius/(radius+edge))
+}
+
+// Six radial sectors, without a polar seam. The origin is inside the core.
+priv fn mineral_six(x: f32,y: f32) -> f32 {
+    let c = (x*x-y*y)/std.f32.max(x*x+y*y,0.000001)
+    0.5+0.5*c*(4.0*c*c-3.0)
+}
+
+priv fn mineral_porcelain(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.163
+    let y = v*f+0.237
+    let pixel = f/r.resolution.to_f32()
+    let w = r.shape
+    let scar = r.wear*smooth(0.38,0.75,field(u,v,k*6,s+80)+0.3*b+0.24*r.wear)
+    let ink: f32 = 0.0
+    let glaze = 0.99+0.041*a+0.026*b+0.027*micro-0.18*scar
+    p.h = 0.5+0.028*a+0.01*b+0.014*micro-0.09*scar
+    p.rough = r.roughness+0.038*a+0.022*b+0.046*micro+0.23*scar
+    if t == "silk_veins" {
+        // A dilute underglaze splits into tapering strands; leave the clear coat level.
+        let drift = (0.50*a+0.10*b+0.018*micro)/f
+        let vein = mineral_grain(u+v+drift,v+drift,k,k/2+1,s+17)+0.08*field(u,v,k*3,s+59)-0.073
+        let width = 0.009+0.058*w
+        let fade = smooth(-0.43,0.35,b+0.84*a)
+        let fine = mineral_line(vein,width,pixel*2.7)
+        let split = mineral_line(vein+0.27*field(u,v,k,s+83),width*0.45,pixel*2.9)
+        ink = (0.13+0.56*fade)*fine+0.24*split*fade+0.11*smooth(0.24,0.0,abs(vein))
+        p.h -= 0.012*ink
+        p.rough += 0.021*ink
+    } else if t == "celadon" {
+        let q = u+(0.17*a+0.037*b)/f
+        let z = v+(0.16*b+0.032*micro)/f
+        let crack = cell(q,z,k,s+5).edge
+        let hair = cell(q,z,k*3,s+7).edge
+        let width = 0.009+0.043*w
+        let m = mineral_line(crack,width,pixel*1.7)
+        let craze = mineral_line(hair,width*1.5,pixel*4.9)*smooth(-0.2,0.21,a+0.26*b)
+        ink = 0.52*m+0.26*craze+0.25*smooth(0.19,0.01,crack)
+        glaze += 0.31*a+0.14*b
+        p.h -= 0.052*m+0.024*craze
+        p.rough += 0.05*ink
+    } else if t == "kintsugi" {
+        let q = u+(0.20*a+0.036*b+0.04*micro)/f
+        let z = v+(0.14*b-0.07*a+0.06*micro)/f
+        let c = cell(q,z,k,s+33)
+        let width = (0.012+0.052*w)*(0.94+0.52*b)
+        let spur = mineral_line(cell(q,z,k*2,s+43).edge,width*0.67,pixel*3.3)*smooth(0.30,0.10,c.edge)*smooth(-0.1,0.3,a)
+        ink = std.f32.max(mineral_line(c.edge,width,pixel*1.65),spur)*(1.0-0.32*scar)
+        let rim = mineral_line(c.edge,width*1.85,pixel*1.85)
+        glaze += (noise.cell_hash01(c.cell_id,s)-0.5)*0.33-0.44*rim*(1.0-ink)
+        p.h += 0.19*ink-0.073*rim
+        p.rough -= 0.072*ink
+        p.m *= ink
+    } else if t == "cobalt" {
+        let dx = frac(x+0.035*a)-0.5
+        let dy = frac(y+0.047*b)-0.5
+        let d = length(dx,dy)
+        let petal = mineral_six(dx,dy)
+        let border = 0.207+0.132*petal+0.018*a+0.016*micro
+        let width = 0.009+0.023*w
+        let outline = mineral_line(d-border,width,pixel*1.8)
+        let fill = smooth(border-0.012,border-0.10,d)*smooth(0.062,0.13,d)
+        let stamen = mineral_line(d-0.057,width*0.72,pixel)
+        let leaf = length((0.5-abs(dx))*0.77,(0.5-abs(dy))*1.28)
+        let sprig = mineral_line(leaf-0.128,width,pixel)*0.82+0.68*smooth(0.084,0.03,leaf)
+        ink = (outline+fill*(0.14+0.56*petal+0.11*b)+stamen+sprig)*(1.0-scar)
+        p.rough += 0.028*ink
+        p.h += 0.013*ink
+    } else if t == "fluting" {
+        let line = abs(frac(x+0.104*wave(v+0.19*a)+0.068*a+0.102)-0.5)
+        let foot = 0.225+0.235*w
+        let flute = smooth(foot,0.0,line)
+        let edge = mineral_line(line-foot*0.92,0.023,pixel)
+        ink = 0.16*(1.0-flute)+0.48*edge+0.21*sq(1.0-flute)
+        p.h += 0.39*(flute-0.42)-0.045*edge
+        p.rough += 0.052*(1.0-flute)
+    } else {
+        // Paired ogees frame a flush diamond setting. Only the metal receives the mask.
+        let dx = abs(frac(x+0.005*a)-0.5)
+        let dy = abs(frac(y+0.007*b)-0.5)
+        let width = 0.008+0.025*w
+        let arch = dx-0.25-0.202*wave(dy+0.25)
+        let frame = mineral_line(arch,width,pixel*1.36)
+        let inset = mineral_line(arch+0.062,width*0.43,pixel*1.36)
+        let gem = dx+dy*0.8
+        let jewel = mineral_line(gem-0.112,width*0.73,pixel*1.35)+smooth(0.069,0.02,gem)
+        let bud = smooth(0.057,0.028,length(dx-0.25,dy-0.415))
+        ink = sat(frame+inset+jewel+bud)*(1.0-0.47*scar)
+        let cut = mineral_line(arch,width*1.95,pixel*1.36)
+        p.h += 0.088*ink-0.072*cut+0.026*jewel
+        p.rough -= 0.069*ink
+        p.m *= ink
+        glaze -= 0.32*cut*(1.0-ink)
+    }
+    p.mask = sat(ink)
+    p.col = mul(tint(base,accent,p.mask),glaze)
+}
+
+priv fn mineral_gemstone(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let pixel = f/r.resolution.to_f32()
+    let w = r.shape
+    let fleck = field(u,v,k*5,s+61)
+    let rub = r.wear*smooth(0.30,0.72,fleck+0.51*b+0.32*r.wear)
+    let dye = base
+    let vein = accent
+    let tone = 0.94+0.17*a+0.08*b+0.13*micro-0.16*rub
+    let m: f32 = 0.0
+    p.h = 0.5+0.029*a+0.014*b+0.009*micro-0.05*rub
+    p.rough = r.roughness+0.049*a+0.031*micro+0.24*rub
+    if t == "malachite" {
+        // Nest concentric deposits around separate growth centres.
+        let q = u+(0.21*a+0.048*b)/f
+        let z = v+(0.32*a+0.09*b)/f
+        let c = cell(q,z,k,s+37)
+        let lobe = c.f1+0.11*sq(sat(1.0-c.edge*2.7))+0.006*fleck
+        let band = lobe*4.3+0.26*wave(lobe*1.7)
+        let rings = 0.5+0.5*wave(band)
+        let fine = mineral_line(frac(band*2.0)-0.46,0.065+0.091*w,pixel*11.0)
+        m = 0.54*smooth(0.77-0.63*w,1.05,rings)+0.29*fine+0.18*wave(lobe*1.6)+0.13
+        tone += 0.22*wave(band*3.0)*sat(1.0-pixel*21.0)
+        p.h += 0.018*m
+        p.rough += 0.046*rings
+    } else if t == "agate" {
+        let flow = mineral_grain(u+0.23*a/f,v+0.29*b/f,k,k/2+1,s+36)
+        let band = v*f+0.51*a+0.66*flow+0.055*b+0.012*micro
+        let ribbon = 0.5+0.5*wave(band+0.086*wave(2.0*band))
+        let lace = mineral_line(frac(3.0*band)-0.54,0.034+0.093*w,pixel*7.0)
+        let haze = smooth(0.13,0.64,flow-0.28*b)
+        m = 0.55*smooth(0.69-0.5*w,1.0,ribbon)+0.24*lace+0.51*haze
+        tone += 0.11*wave(8.0*band)*sat(1.0-pixel*20.0)
+        p.h += 0.021*m
+        p.rough += 0.048*haze
+    } else if t == "lapis" {
+        let q = u+(0.32*a+0.11*b)/f
+        let z = v+(0.15*a+0.08*micro)/f
+        let crystal = cell(q,z,k*6,s+19)
+        let calcite = smooth(0.18,0.035,abs(field(q,z,k,s+24)+0.15*fleck))*smooth(-0.15,0.28,a)
+        let cluster = smooth(0.08,0.42,b+0.5*fleck+0.21*a)
+        let gold = smooth(0.15+0.34*w,0.02,crystal.f1)*smooth(0.5,0.65,noise.cell_hash01(crystal.cell_id,s))
+        m = sat(2.2*gold*cluster+0.72*smooth(0.52,0.74,fleck+0.65*micro)*cluster)
+        dye = tint(base,gray(0.51),0.15*calcite)
+        tone += 0.45*a+0.37*b+0.12*fleck
+        p.h += 0.074*m-0.028*calcite
+        p.m *= m
+        p.rough += 0.08*calcite-0.069*m
+    } else if t == "opal" {
+        // Two offset scales of transparent flakes give independent colour and fire masks.
+        let q = u+(0.32*a+0.092*b)/f
+        let z = v+(0.27*a-0.16*b)/f
+        let c = cell(q+0.33*fleck/f,z+0.27*fleck/f,k*2,s+8)
+        let shard = cell(q,z,k*5,s+82)
+        let hue = noise.cell_hash01(c.cell_id,s+16)
+        let glint = noise.cell_hash01(shard.cell_id,s+6)
+        let window = smooth(0.26-0.51*w,0.53,b+0.6*a+0.23*fleck)
+        m = sat(0.042+0.41*window+0.49*window*glint)*(0.60+0.40*smooth(0.0,0.14,c.edge))
+        vein = tint(accent,rgb(accent.g,accent.b,accent.r),smooth(0.43,0.91,hue)*smooth(-0.2,0.27,a+0.42*fleck))
+        dye = tint(base,rgb(accent.b,accent.r,accent.g),0.105*smooth(-0.17,0.46,a-b))
+        tone += 0.27*(glint-0.5)*window
+        p.h += 0.029*m
+        p.rough -= 0.062*m
+    } else {
+        let drift = (0.13*a+0.035*b)/f
+        let filament = mineral_grain(u+drift,v,k*12,k,s+65)
+        let fibre = mineral_grain(u+drift,v,k*4,k,s+47)
+        let stripe = mineral_grain(u+drift,v,k,k/3+1,s+68)
+        let ray = wave(u*f+0.65*stripe+0.31*a+0.09*fibre)
+        m = 0.055+0.67*smooth(0.72-1.11*w,1.0,ray)+0.28*fibre+0.18*filament
+        tone += 0.32*filament+0.28*fibre+0.17*stripe
+        p.h += 0.014*filament+0.026*stripe
+        p.rough -= 0.073*sat(m)
+    }
+    p.mask = sat(m)
+    p.col = mul(tint(dye,vein,p.mask),std.f32.max(0.25,tone))
+}
+
+// A corallite has a central pit, radial septa and a separate, porous outer lip.
+// Sample adjacent rows so a cup can cross a repeat boundary intact.
+priv fn mineral_cups(x: f32,y: f32,period: f32,s: u32,w: f32,pixel: f32) -> f32 {
+    let best: f32 = 0.0
+    for j in 0..3 {
+        for i in 0..3 {
+            let cy = std.f32.floor(y)+j.to_f32()-1.0
+            let cx = std.f32.floor(x)+i.to_f32()-1.0
+            let px = white_cell(cx,cy,period,s+4)
+            let py = white_cell(cx,cy,period,s+7)
+            let dx = x-cx-0.5+0.32*px
+            let dy = (y-cy-0.5+0.32*py)*0.93
+            let size = 0.34+0.18*white_cell(cx,cy,period,s)
+            let d = length(dx,dy)/size
+            let radius = pixel/size
+            let teeth = sq(2.0*mineral_six(dx+0.18*dy*px,dy-0.18*dx*px)-1.0)
+            let rim = mineral_line(d-0.79,0.064+0.10*w,radius)
+            let ribs = smooth(0.18,0.43,d)*smooth(1.13,0.59,d)
+            let head = 0.17*smooth(1.14,0.82,d)+0.36*rim+ribs*(0.19+teeth*(0.14+0.30*w))
+            let bud = mineral_line(length(dx-0.36,dy-0.31*px)-0.125,0.049,pixel)
+            best = std.f32.max(best,std.f32.max(head,0.42*bud*smooth(-0.36,0.49,py)))
+        }
+    }
+    best
+}
+
+priv fn mineral_shells(x: f32,y: f32,w: f32,pixel: f32) -> f32 {
+    let shell: f32 = 0.0
+    for j in 0..2 {
+        let cy = std.f32.floor(y)-j.to_f32()
+        let dx = abs(frac(x+0.5*cy)-0.5)
+        let dy = y-cy
+        let front = 1.40-dy-1.09*sq(dx)
+        let rib = 0.5+0.5*wave(14.0*dx/(dy+0.83)+0.25)
+        let rings = mineral_line(frac(front*8.0)-0.5,0.086,pixel*8.0)
+        let body = 0.56-0.87*sq(dx)+0.26*dy+(0.075+0.23*w)*(rib-0.5)-0.062*rings
+        let lip = smooth(0.01,0.095,front)*smooth(0.50,0.44,dx)
+        shell = mix(shell,body*lip,smooth(0.0,0.055,front))
+    }
+    sat(shell)
+}
+
+priv fn mineral_pearl(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.164
+    let y = v*f+0.335
+    let w = r.shape
+    let pixel = f/r.resolution.to_f32()
+    let stain = r.wear*smooth(0.18,0.73,b+0.53*a+0.64*micro+0.36*r.wear)
+    let dye = base
+    let sheen = accent
+    let tone = 0.97+0.14*a+0.10*b+0.061*micro-0.25*stain
+    let m: f32 = 0.0
+    p.rough = r.roughness+0.031*a+0.028*micro+0.22*stain
+    p.h = 0.50+0.035*a+0.017*b+0.012*micro-0.055*stain
+    if t == "sea_nacre" {
+        // Irregular aragonite sheets drift over a deeper, warmer colour layer.
+        let drift = mineral_grain(u,v,k,k/2+1,s+17)
+        let lamina = y+u+0.92*a+0.38*drift+0.061*b+0.017*micro
+        let turn = 0.5+0.5*wave(lamina)
+        let hair = mineral_line(frac(3.0*lamina)-0.39,0.076,pixel*6.0)
+        let crest = smooth(0.69,1.0,turn)
+        let rose = 0.53*smooth(0.09,0.56,drift-b*0.29)
+        m = 0.15+0.14*turn+w*(0.36*crest+0.27*hair+0.36*drift)+0.19*a
+        sheen = tint(accent,rgb(accent.b,accent.r,accent.g),rose)
+        tone += 0.22*turn+0.11*hair-0.14
+        p.h += 0.028*turn+0.017*hair
+        p.rough += 0.029*turn-0.057*hair
+    } else if t == "white_pearl" {
+        let fog = fb(u+0.22*a/f,v+0.21*b/f,k,s+13)
+        let cloud = 0.5+0.5*wave(1.58*fog+0.47*a+0.032*micro)
+        let skin = wave(5.0*fog+1.6*a+0.19*b)
+        let pin = smooth(0.119,0.02,cell(u,v,k*3,s+35).f1)*smooth(0.11,0.52,b)
+        m = 0.13+w*(0.70*cloud+0.064*skin+0.26*b)
+        sheen = tint(accent,rgb(accent.b,accent.r,accent.g),smooth(-0.2,0.44,a))
+        tone = 0.963+0.081*a+0.035*b+0.022*skin+0.027*micro-0.13*pin-0.20*stain
+        p.h += 0.013*cloud+0.004*skin-0.031*pin
+        p.rough += 0.021*skin+0.096*pin
+    } else if t == "coral" {
+        let cup = mineral_cups(x+0.31*a+0.09*b,y-0.41*a+0.09*b,f,s,w,pixel)
+        let pore = smooth(0.18,0.011,cell(u,v,k*4,s+3).f1)
+        m = 0.063+0.63*cup+0.15*b+0.13*a
+        tone += 0.36*cup-0.24*pore+0.24*micro-0.21
+        p.h += 0.34*cup-0.094-0.092*pore+0.036*micro
+        p.rough += 0.15*pore-0.072*cup
+    } else if t == "abalone" {
+        let c = cell(u+0.39*a/f,v+(0.42*b+0.17*a)/f,k,s+59)
+        let fold = c.f1+0.19*a+0.019*micro
+        let ring = 0.5+0.5*wave(fold*3.4+0.13*wave(fold*6.0))
+        let flash = mineral_line(frac(fold*8.0)-0.4,0.096,pixel*11.0)
+        let dark = smooth(0.0,0.091,c.edge)*smooth(0.07,0.41,ring+0.26*a)
+        m = dark*(0.28+0.52*w+0.26*flash+0.25*b)
+        let green = smooth(0.05,0.79,0.5+0.5*wave(fold*1.65+0.42*a))
+        sheen = tint(accent,rgb(accent.g,accent.r,accent.b),green*0.67)
+        tone += 0.29*flash-0.22*(1.0-dark)+0.12*ring
+        p.h += 0.095*dark+0.027*flash-0.053
+        p.rough += 0.13*(1.0-dark)-0.06*flash
+    } else {
+        let rows = (k+k%2).to_f32()
+        let fan = mineral_shells(x+0.046*a,v*rows+0.31+0.036*b,w,pixel)
+        m = sq(fan)
+        tone += 0.46*fan-0.29
+        p.h += 0.36*(fan-0.52)
+        p.rough += 0.091*(1.0-fan)
+    }
+    p.mask = sat(m)
+    p.col = mul(tint(dye,sheen,p.mask),tone)
+}
+
+// Each local frame carries a tilted needle bundle. Random centres and
+// independent tip lengths avoid a repeating crosshatch in the clear matrix.
+priv fn mineral_needles(x: f32,y: f32,period: f32,s: u32,w: f32,pixel: f32) -> f32 {
+    let best: f32 = 0.0
+    for j in 0..3 {
+        for i in 0..3 {
+            let cx = std.f32.floor(x)+i.to_f32()-1.0
+            let cy = std.f32.floor(y)+j.to_f32()-1.0
+            let phase = white_cell(cx,cy,period,s)
+            let tilt = white_cell(cx,cy,period,s+3)
+            let dx = x-cx-0.5+0.42*white_cell(cx,cy,period,s+7)
+            let dy = y-cy-0.5+0.41*white_cell(cx,cy,period,s+9)
+            let cs = wave(0.25+tilt*0.25)
+            let sn = wave(tilt*0.25)
+            let across = dx*cs+dy*sn
+            let along = dy*cs-dx*sn
+            let width = (0.008+0.024*w)*(1.0+0.36*phase)
+            let needle = mineral_line(across,width,pixel)*smooth(0.72+0.19*phase,0.28,abs(along))
+            let threads = mineral_line(abs(across)-0.067,width*0.49,pixel)*smooth(0.53,0.21,abs(along+0.09*phase))
+            best = std.f32.max(best,sat(needle+threads*0.64*smooth(-0.62,0.33,phase)))
+        }
+    }
+    best
+}
+
+priv fn mineral_frost(x: f32,y: f32,period: f32,s: u32,w: f32,pixel: f32) -> f32 {
+    let best: f32 = 0.0
+    for j in 0..3 {
+        for i in 0..3 {
+            let cx = std.f32.floor(x)+i.to_f32()-1.0
+            let cy = std.f32.floor(y)+j.to_f32()-1.0
+            let tilt = 0.55*white_cell(cx,cy,period,s+6)
+            let cs = 1.0/std.f32.sqrt(1.0+sq(tilt))
+            let px = x-cx-0.5+0.36*white_cell(cx,cy,period,s+12)
+            let py = y-cy-0.5+0.39*white_cell(cx,cy,period,s+19)
+            let dx = abs(px+tilt*py)*cs
+            let dy = abs(py-tilt*px)*cs
+            let axis = std.f32.max(dx,0.50*dx+0.8660254*dy)
+            let side = std.f32.min(dy,abs(0.8660254*dx-0.50*dy))
+            let radius = 0.396+0.18*white_cell(cx,cy,period,s+15)
+            let point = smooth(radius,0.65*radius,axis+0.42*side)
+            let twig = frac((axis-0.69*side)*12.0)-0.5
+            let width = 0.004+0.017*w
+            let tip = smooth(0.117,0.035,side)*smooth(0.045,0.127,axis)
+            let limb = mineral_line(twig,width*7.0,pixel*15.0)*tip
+            let stem = mineral_line(side,width,pixel)
+            let needles = mineral_line(frac(side*31.0)-0.5,width*8.0,pixel*31.0)*tip*0.36
+            best = std.f32.max(best,point*(stem+limb+needles))
+        }
+    }
+    best
+}
+
+priv fn mineral_crystals(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.177
+    let y = v*f+0.286
+    let w = r.shape
+    let pixel = f/r.resolution.to_f32()
+    let chip = r.wear*smooth(0.14,0.67,field(u,v,k*5,s+44)+0.4*b+0.36*r.wear)
+    let m: f32 = 0.0
+    let tone = 0.94+0.15*a+0.11*b+0.08*micro-0.31*chip
+    p.h = 0.5+0.042*a+0.018*b+0.015*micro-0.09*chip
+    p.rough = r.roughness+0.042*b+0.066*micro+0.37*chip
+    if t == "amethyst" || t == "halite" {
+        // Select the highest intersecting prism. Quartz has six sloping facets;
+        // the cubic hopper grows stepped terraces around a recessed centre.
+        let top: f32 = 0.0
+        let band: f32 = 0.0
+        let hue: f32 = 0.0
+        for j in 0..3 {
+            for i in 0..3 {
+                let cx = std.f32.floor(x)+i.to_f32()-1.0
+                let cy = std.f32.floor(y)+j.to_f32()-1.0
+                let seed = white_cell(cx,cy,f,s+86)
+                let dx = x-cx-0.5+0.359*white_cell(cx,cy,f,s+7)
+                let dy = y-cy-0.5+0.341*white_cell(cx,cy,f,s+14)
+                let slope = 0.92*seed
+                let cs = 1.0/std.f32.sqrt(1.0+sq(slope))
+                let rx = (dx-dy*slope)*cs
+                let ry = (dy+dx*slope)*cs
+                let px = abs(rx)
+                let py = abs(ry)
+                let size = 0.389+0.28*w+0.135*seed
+                let value: f32 = 0.0
+                let zone: f32 = 0.0
+                let facet: f32 = 0.0
+                if t == "amethyst" {
+                    let dist = std.f32.max(px*0.8660254+py*0.5,py)/size
+                    let crown = sat(1.0-dist)
+                    let side = smooth(-pixel,pixel,px*0.8660254-py*0.5)
+                    let polar = smooth(-pixel,pixel,ry)-0.5
+                    let split = smooth(-pixel,pixel,rx)-0.5
+                    facet = mix(0.61*polar,0.46*split-0.22*polar,side)*smooth(0.0,0.06,crown)
+                    let bevel = smooth(0.0,0.21,crown)
+                    value = bevel*(0.30+0.12*seed+0.65*crown)
+                    zone = mineral_line(dist-0.77,0.036,pixel*1.9)+0.3*mineral_line(dist-0.52,0.022,pixel*1.9)
+                } else {
+                    let dist = std.f32.max(px,py)/size
+                    let terrace = smooth(0.12,0.18,dist)+smooth(0.37,0.43,dist)+smooth(0.65,0.71,dist)
+                    value = (0.21+0.17*terrace+0.09*seed)*smooth(1.0,0.89,dist)
+                    zone = mineral_line(dist-0.87,0.041,pixel*1.65)+0.46*mineral_line(dist-0.61,0.027,pixel*1.65)
+                }
+                if value > top {
+                    top = value
+                    band = zone
+                    hue = seed+facet*3.1
+                }
+            }
+        }
+        m = sat(0.71*top+0.24*band+0.13*hue+0.08*b)
+        tone += 0.45*top-0.23+0.18*hue
+        p.h += 0.56*top-0.21
+        p.rough += 0.14*(1.0-top)-0.086*m
+    } else if t == "rutile" {
+        let first = mineral_needles(x,y,f,s,w,pixel)
+        let second = mineral_needles(x-y,x+y,f,s+17,w*0.63,pixel*1.41)
+        m = sat(first+0.77*second)*smooth(-0.57,0.09,a+0.15*b)
+        tone += 0.38*a+0.23*b
+        p.h += 0.013*m
+        p.rough -= 0.036*m
+        p.m *= m
+    } else if t == "frost_fern" {
+        let ice = mineral_frost(x+0.018*b,y+0.025*a,f,s,w,pixel)
+        m = sat(ice+0.19*smooth(0.13,0.62,b+0.7*micro))
+        p.h += 0.16*m
+        p.rough += 0.19*m
+    } else {
+        let drift = (0.057*a+0.019*b)/f
+        let grain = mineral_grain(u+v+drift,v,k*15,k,s+13)
+        let satin = mineral_grain(u+v+drift,v,k*4,k,s+18)
+        let step = mineral_grain(u+v+drift,v,k*2,k,s+26)
+        let band = x+y+0.056*a+0.047*satin
+        let rib = smooth(0.08,0.73,frac(band))*smooth(1.0,0.93,frac(band))
+        m = sat(0.17+0.44*rib+0.18*grain+0.34*satin+0.56*smooth(0.50-0.55*w,0.68,step))
+        tone += 0.14*grain+0.14*satin+0.24*step
+        p.h += 0.128*(rib-0.37)+0.081*satin+0.023*grain
+        p.rough += 0.071*grain
+    }
+    p.mask = sat(m)
+    p.col = mul(tint(base,accent,p.mask),tone)
+}
+
+priv fn mineral_masonry(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let x = u*f+0.217+0.017*a+0.014*micro
+    let y = v*f+0.331+0.016*b-0.017*micro
+    let pixel = f/r.resolution.to_f32()
+    let grain = field(u,v,k*6,s+45)
+    let w = 0.009+0.056*r.shape
+    let gap: f32 = 0.0
+    let hue: f32 = 0.0
+    let relief: f32 = 0.0
+    let inlay: f32 = 0.0
+    let footprint = pixel
+    if t == "ashlar" {
+        // Jitter a shared boundary once. Adjacent blocks always meet at the same x.
+        let row = std.f32.floor(2.0*y)
+        let h = frac(2.0*y)-0.5
+        let z = x+row*0.5
+        let col = std.f32.floor(z)
+        let n = 2.0*f
+        if z < col+0.17*white_cell(2.0*col,row,n,s) {
+            col -= 1.0
+        } else if z > col+1.0+0.17*white_cell(2.0*col+2.0,row,n,s) {
+            col += 1.0
+        }
+        let left = col+0.17*white_cell(2.0*col,row,n,s)
+        let right = col+1.0+0.17*white_cell(2.0*col+2.0,row,n,s)
+        hue = white_cell(2.0*col,row,n,s+19)
+        gap = -sd_box((z-0.5*(left+right))*2.0,h,right-left,0.5,0.093)
+        relief = 0.037*wave(2.0*y+0.34*hue)+0.048*grain
+        footprint = 2.0*pixel
+    } else if t == "herringbone" {
+        // A four-cell phase alternates horizontal and vertical pairs. An even
+        // number of diagonals closes both periods after the 45-degree rotation.
+        let n = 2.0*(k+k%2).to_f32()
+        let q = (u+v)*n+0.071+0.023*micro
+        let z = (v-u)*n+0.345+0.028*micro
+        let ix = std.f32.floor(q)
+        let iy = std.f32.floor(z)
+        let phase = frac((ix+iy)*0.25)*4.0
+        if phase < 2.0 {
+            gap = -sd_box(frac(q)+phase-1.0,frac(z)-0.5,1.0,0.5,0.10)
+            hue = white_cell(ix-phase,iy,n,s+16)
+        } else {
+            gap = -sd_box(frac(z)+phase-3.0,frac(q)-0.5,1.0,0.5,0.10)
+            hue = white_cell(ix,iy-phase+2.0,n,s+16)
+        }
+        relief = 0.035*grain+0.026*b
+        footprint = n*1.414214/r.resolution.to_f32()
+    } else if t == "cobble" {
+        let c = cell(u+(0.23*a+0.051*grain)/f,v+(0.21*b-0.042*grain)/f,k,s+37)
+        hue = noise.cell_hash01(c.cell_id,s)*2.0-1.0
+        gap = c.edge-0.17*sq(c.f1)+0.023*grain
+        relief = 0.23*(0.39-c.f1)+0.045*grain
+        footprint = 1.8*pixel
+    } else if t == "opus" {
+        // Octagonal paving with a separate rotated stone in each corner.
+        let dx = abs(frac(x)-0.5)
+        let dy = abs(frac(y)-0.5)
+        let cut = (0.694-dx-dy)*0.707107
+        if cut > 0.0 {
+            gap = std.f32.min(cut,0.5-std.f32.max(dx,dy))
+            hue = white_cell(std.f32.floor(x),std.f32.floor(y),f,s+55)
+            relief = 0.018*grain+0.026*a
+        } else {
+            gap = -cut
+            hue = white_cell(std.f32.floor(x+0.5),std.f32.floor(y+0.5),f,s+79)
+            inlay = 0.86
+            relief = 0.041*grain+0.065
+        }
+    } else {
+        let seam = 2.0*y+0.075*wave(x)+0.048*grain
+        let row = std.f32.floor(seam)
+        let z = x+0.5*row
+        let edge = 0.5-abs(frac(z)-0.5)
+        let lip = 0.5-abs(frac(seam)-0.5)
+        gap = std.f32.min(edge,lip*0.68)-0.031*smooth(0.13,0.0,edge+lip)
+        hue = white_cell(2.0*std.f32.floor(z),row,2.0*f,s+5)
+        let split = mineral_grain(u,v,k*7,k*2,s+82)
+        relief = 0.22*(frac(seam)-0.5)+0.082*split+0.034*grain
+        footprint = 1.4*pixel
+    }
+    let chip = smooth(-0.02,0.51,grain+0.52*b+0.38*micro)*r.wear
+    let d = gap-0.058*chip
+    let mortar = mineral_line(std.f32.max(d,0.0),w,footprint)
+    let bevel = smooth(0.0,0.095+w,d)
+    let shoulder = smooth(0.21,0.085,d)*bevel
+    let slab = tint(base,accent,inlay)
+    let tone = 0.94+0.25*hue+0.19*a+0.13*b+0.13*grain+0.19*micro+0.14*shoulder-0.22*chip
+    let joint = mul(accent,0.85+0.25*a+0.21*grain+0.23*micro)
+    p.col = tint(mul(slab,std.f32.max(0.22,tone)),joint,mortar)
+    p.mask = sat(mortar+inlay*bevel)
+    p.h = 0.21+0.35*bevel+0.051*a+0.039*micro+bevel*(0.051*hue+relief-0.094*chip)
+    p.rough += 0.093*mortar+0.048*hue-0.068*shoulder+0.084*chip
+    p.m *= 1.0-mortar
+}
+
+priv fn mineral_terrain(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let t = r.pattern
+    let s = r.seed
+    let k = r.scale
+    let f = k.to_f32()
+    let pixel = f/r.resolution.to_f32()
+    let w = r.shape
+    let grain = fb(u,v,k*3,s+73)
+    let wind = field(u,v,k,s+13)
+    let wear = r.wear*smooth(0.07,0.49,grain+0.41*b+0.22*micro+0.19*r.wear)
+    let tone = 0.94+0.32*a+0.23*b+0.21*micro+0.33*grain-0.15*wear
+    let m: f32 = 0.0
+    p.h = 0.5+0.14*a+0.065*b+0.059*micro+0.092*grain-0.067*wear
+    p.rough += 0.074*grain+0.064*wear
+    if t == "volcanic" {
+        // Angular slabs contain two scales of gas pockets. Keep open fractures
+        // dark and concentrate oxidised material on exposed shoulders.
+        let q = u+(0.27*a+0.13*grain+0.029*micro)/f
+        let z = v+(0.29*wind-0.12*grain)/f
+        let c = cell(q,z,k,s+67)
+        let fissure = smooth(0.107+0.088*w,0.0,c.edge)*smooth(-0.51,0.11,wind+0.37*b+grain)
+        let split = smooth(0.0,0.38,c.edge)*smooth(0.92,0.07,c.edge)
+        let seam = 1.0-fissure
+        let crust = noise.cell_hash01(c.cell_id,s)-0.5
+        let pit = cell(u+0.039*grain/f,v-0.043*grain/f,k*4,s+9)
+        let radius = (0.091+0.16*w)*(0.64+0.71*noise.cell_hash01(pit.cell_id,s))
+        let pore = smooth(radius+0.046,radius*0.36,pit.f1)*smooth(-0.5,0.26,b+0.5*wind)
+        let grit = smooth(0.15+0.1*w,0.02,cell(u,v,k*9,s+12).f1)*smooth(-0.3,0.34,a+0.71*grain)
+        let face = smooth(0.30,0.06,c.edge+0.12*grain)*seam*smooth(-0.34,0.20,wind+grain)
+        m = sat(0.36*face+0.25*wear+0.26*smooth(0.12,0.58,wind+1.4*grain)-0.38*pore)
+        tone += 0.41*crust-0.60*fissure-0.58*pore-0.27*grit+0.46*grain+0.17*split
+        p.h += 0.17*seam+0.15*crust-0.14-0.21*pore-0.084*grit+0.066*face+0.077*grain
+        p.rough += 0.083*pore+0.053*grit-0.091*face
+    } else if t == "clinker" {
+        let q = u+(0.56*a+0.17*grain+0.05*micro)/f
+        let z = v+(0.35*wind-0.11*grain)/f
+        let c = cell(q,z,k,s+83)
+        let core = mineral_line(c.edge,0.018+0.094*w,pixel*2.0)
+        let halo = smooth(0.24+0.16*w,0.0,c.edge)
+        let ember = mineral_line(cell(q,z,k*3,s+21).edge,0.026+0.032*w,pixel*5.9)
+        let heat = smooth(-0.39,0.27,a+0.64*b+0.46*grain)
+        m = sat((0.71*core+0.24*halo)*(0.18+0.96*heat)+0.53*ember*heat*halo)
+        tone += 0.24*wind-0.26*halo
+        p.h += 0.083*sat(c.edge)-0.23*halo-0.11*core-0.053*ember
+        p.rough -= 0.28*m
+    } else if t == "salt_pan" {
+        let c = cell(u+(0.22*a+0.067*grain)/f,v+(0.19*wind+0.051*grain)/f,k,s+92)
+        let crust = smooth(0.107+0.27*w,0.015,c.edge+0.12*grain)
+        let cut = mineral_line(c.edge,0.016+0.027*w,pixel*1.95)
+        let rim = crust*(1.0-0.94*cut)
+        m = sat(0.88*rim+0.19*smooth(0.13,0.47,b+grain))
+        tone = 0.97+0.17*a+0.14*b+0.19*grain+0.14*micro-0.38*cut-0.11*wear
+        p.h += 0.19*rim-0.14*cut
+        p.rough -= 0.13*rim
+    } else if t == "dune" {
+        let drift = mineral_grain(u,v,k/2+1,k/3+1,s+91)
+        let swell = v*f+u+0.83*drift+0.42*a+0.027*b
+        let ridge = 0.5+0.5*wave(swell+0.109*wave(swell+0.25))
+        let ripple = 0.5+0.5*wave(swell*6.0+0.47*wind+0.053*grain)
+        let lee = smooth(0.77-0.46*w,1.0,ridge)
+        m = 0.67*lee+0.16*ripple*(1.0-lee)+0.15*drift
+        tone = 0.94+0.16*a+0.13*wind+0.074*ripple+0.12*micro-0.087*wear
+        p.h = 0.31+0.34*ridge+0.084*ripple*(1.0-lee)+0.16*a+0.022*micro-0.052*wear
+        p.rough += 0.046*lee
+    } else {
+        let slope = v+(0.37*a+0.16*wind+0.039*grain)/f
+        let strata = mineral_grain(u,slope,k,k*4,s+49)
+        let sheet = (slope*f+u)*3.0+0.23*strata
+        let ledge = smooth(0.0,0.12+0.32*w,frac(sheet))*smooth(1.0,0.92,frac(sheet))
+        let flake = mineral_grain(u,slope,k*2,k*9,s+35)
+        let chip = smooth(-0.18,0.28,strata+0.35*flake)
+        m = sat(0.46*ledge+0.35*chip+0.22*flake)
+        tone += 0.28*flake-0.23*(1.0-ledge)
+        p.h += 0.16*(ledge-0.65)+0.15*strata+0.069*flake
+        p.rough -= 0.11*chip
+    }
+    p.mask = sat(m)
+    p.col = mul(tint(base,accent,p.mask),std.f32.max(0.19,tone))
+}
+
+pub fn library_mineral(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    if r.generator == "porcelain" {
+        mineral_porcelain(r,u,v,a,b,micro,base,accent,mut p)
+    } else if r.generator == "gemstone" {
+        mineral_gemstone(r,u,v,a,b,micro,base,accent,mut p)
+    } else if r.generator == "pearl" {
+        mineral_pearl(r,u,v,a,b,micro,base,accent,mut p)
+    } else if r.generator == "crystal_growth" {
+        mineral_crystals(r,u,v,a,b,micro,base,accent,mut p)
+    } else if r.generator == "masonry" {
+        mineral_masonry(r,u,v,a,b,micro,base,accent,mut p)
+    } else {
+        mineral_terrain(r,u,v,a,b,micro,base,accent,mut p)
+    }
+}

@@ -5,7 +5,7 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 {
     echo 'let shaderSource = #"""'
-    for name in Types Noise Surface Raster Maps Filter; do
+    for name in Types Noise Surface LibraryLoom LibraryWild LibraryMineral Raster Maps Filter; do
         cat "gpu/$name.metal"
         echo
     done

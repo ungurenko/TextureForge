@@ -25,6 +25,9 @@ pub fn surface(r: Recipe,u0: f32,v0: f32,base: RGB,accent: RGB,paints: Vec<RGB>,
     let p = Surface { col:mul(base,1.0+0.19*a+0.04*b),h:0.5+0.03*a+0.025*micro,rough:r.roughness+0.08*a+0.07*micro,m:r.metallic }
     let t = r.pattern
     match r.generator {
+        "damascus" | "mail" | "embroidery" | "lace" | "textile" | "hidework" => library_loom(r,u,v,a,b,micro,base,accent,mut p),
+        "feather" | "chitin" | "horn" | "bone" | "shell" | "leaf" | "bark" => library_wild(r,u,v,a,b,micro,base,accent,mut p),
+        "porcelain" | "gemstone" | "pearl" | "crystal_growth" | "masonry" | "terrain" => library_mineral(r,u,v,a,b,micro,base,accent,mut p),
         "source" => {
             let luma = base.r*0.2126+base.g*0.7152+base.b*0.0722
             p.col = base

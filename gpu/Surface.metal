@@ -2,7 +2,10 @@
 // Keep this path in linear color through all layers. Conversion is an export step.
 enum TFGenerator : int {
     TFMetal, TFLeather, TFFabric, TFSkin, TFEye, TFStone, TFWood,
-    TFNature, TFFantasy, TFHair, TFSource, TFNoise, TFPattern
+    TFNature, TFFantasy, TFHair, TFSource, TFNoise, TFPattern,
+    TFDamascus, TFMail, TFEmbroidery, TFLace, TFTextile, TFHidework,
+    TFFeather, TFChitin, TFHorn, TFBone, TFShell, TFLeaf, TFBark,
+    TFPorcelain, TFGemstone, TFPearl, TFCrystalGrowth, TFMasonry, TFTerrain
 };
 enum TFLayer : int {
     TFScratches, TFEngraving, TFDirt, TFEdgeWear, TFRust, TFEmission, TFColor,
@@ -229,6 +232,10 @@ inline void surfacePortrait(constant Params &r, float u, float v, float a, float
     p.mask = tissue;
 }
 
+inline void libraryLoom(constant Params &, float, float, float, float, float, float3, thread Surface &);
+inline void libraryWild(constant Params &, float, float, float, float, float, float3, thread Surface &);
+inline void libraryMineral(constant Params &, float, float, float, float, float, float3, thread Surface &);
+
 inline Surface makeSurface(constant Params &r, constant Layer *layers, constant Node *nodes,
                            float u0, float v0, float3 base, float control,
                            device const float *geo, device const float *anatomy, device const float *cached, uint pixel, float4 fibre) {
@@ -252,6 +259,15 @@ inline Surface makeSurface(constant Params &r, constant Layer *layers, constant 
     p.mask = 0.f;
     p.alpha = 1.f;
     switch (r.generator) {
+        case TFDamascus: case TFMail: case TFEmbroidery: case TFLace: case TFTextile: case TFHidework:
+            libraryLoom(r,u,v,a,b,micro,base,p);
+            break;
+        case TFFeather: case TFChitin: case TFHorn: case TFBone: case TFShell: case TFLeaf: case TFBark:
+            libraryWild(r,u,v,a,b,micro,base,p);
+            break;
+        case TFPorcelain: case TFGemstone: case TFPearl: case TFCrystalGrowth: case TFMasonry: case TFTerrain:
+            libraryMineral(r,u,v,a,b,micro,base,p);
+            break;
         case TFSource: {
             float luma = base.r*0.2126f+base.g*0.7152f+base.b*0.0722f;
             p.col = base;

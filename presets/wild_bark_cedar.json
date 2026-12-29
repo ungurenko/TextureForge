@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Волокна кедра",
+  "description": "Узкие рыжие полосы коры распадаются на длинные волокна.",
+  "category": "bark",
+  "tags": [
+    "bark",
+    "cedar",
+    "tree",
+    "fiber",
+    "wild_bark_cedar"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bark",
+  "pattern": "cedar",
+  "shader": "lit",
+  "seed": 46993,
+  "resolution": 512,
+  "color": "#633628",
+  "accent": "#d48d54",
+  "roughness": 0.71,
+  "metallic": 0,
+  "scale": 7,
+  "depth": 0.64,
+  "wear": 0.34,
+  "micro": 0.78,
+  "glow": 0,
+  "shape": 0.63,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#462619",
+      "opacity": 0.21,
+      "enabled": true,
+      "seed": 47034,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Окаменевшая кость",
+  "description": "На поперечном срезе видны концентрические кольца и тёмные минеральные включения.",
+  "category": "bone",
+  "tags": [
+    "bone",
+    "fossil",
+    "fossil",
+    "cross_section",
+    "wild_bone_fossil"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bone",
+  "pattern": "fossil",
+  "shader": "lit",
+  "seed": 33247,
+  "resolution": 512,
+  "color": "#91796b",
+  "accent": "#452f2f",
+  "roughness": 0.58,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.55,
+  "wear": 0.43,
+  "micro": 0.42,
+  "glow": 0,
+  "shape": 0.65,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#daab6a",
+      "opacity": 0.18,
+      "enabled": true,
+      "seed": 33288,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

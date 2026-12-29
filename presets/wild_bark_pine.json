@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Кора красной сосны",
+  "description": "Красноватые пластинки со светлыми краями отслаиваются от ствола.",
+  "category": "bark",
+  "tags": [
+    "bark",
+    "pine",
+    "tree",
+    "woodland",
+    "wild_bark_pine"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bark",
+  "pattern": "pine",
+  "shader": "lit",
+  "seed": 45137,
+  "resolution": 512,
+  "color": "#5b342b",
+  "accent": "#c78755",
+  "roughness": 0.74,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.76,
+  "wear": 0.38,
+  "micro": 0.68,
+  "glow": 0,
+  "shape": 0.61,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#41291e",
+      "opacity": 0.28,
+      "enabled": true,
+      "seed": 45178,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

@@ -1,0 +1,452 @@
+{
+  "version": 1,
+  "name": "The Sunward Shield",
+  "model": "atelier.obj",
+  "resolution": 512,
+  "materials": [
+    {
+      "id": "blue",
+      "recipe": {
+        "version": 1,
+        "name": "Midnight enamel",
+        "description": "Midnight enamel",
+        "category": "metal",
+        "tags": [
+          "metal",
+          "brushed",
+          "black_steel"
+        ],
+        "origin": "TextureForge Atelier",
+        "dependencies": [],
+        "generator": "metal",
+        "pattern": "brushed",
+        "seed": 53899,
+        "resolution": 512,
+        "color": "#23516a",
+        "accent": "#77acbc",
+        "roughness": 0.38,
+        "metallic": 0.62,
+        "scale": 9,
+        "depth": 0.16,
+        "wear": 0.22,
+        "micro": 0.57,
+        "glow": 0,
+        "shape": 0.5,
+        "rotation": 0,
+        "units": "m",
+        "tile_size": 1,
+        "layers": [],
+        "graph": [],
+        "shader": "auto"
+      }
+    },
+    {
+      "id": "gold",
+      "recipe": {
+        "version": 1,
+        "name": "Satin gold",
+        "description": "Satin gold",
+        "category": "metal",
+        "tags": [
+          "metal",
+          "filigree",
+          "gold_engraving"
+        ],
+        "origin": "TextureForge Atelier",
+        "dependencies": [],
+        "generator": "metal",
+        "pattern": "brushed",
+        "seed": 50394,
+        "resolution": 512,
+        "color": "#d4aa65",
+        "accent": "#f4d492",
+        "roughness": 0.32,
+        "metallic": 0.95,
+        "scale": 5,
+        "depth": 0.38,
+        "wear": 0.18,
+        "micro": 0.24,
+        "glow": 0,
+        "shape": 0.5,
+        "rotation": 0,
+        "units": "m",
+        "tile_size": 1,
+        "layers": [],
+        "graph": [],
+        "shader": "auto"
+      }
+    },
+    {
+      "id": "leather",
+      "recipe": {
+        "version": 1,
+        "name": "Saddle brown",
+        "description": "Saddle brown",
+        "category": "leather",
+        "tags": [
+          "leather",
+          "sewn",
+          "black_leather"
+        ],
+        "origin": "TextureForge Atelier",
+        "dependencies": [],
+        "generator": "leather",
+        "pattern": "sewn",
+        "seed": 56002,
+        "resolution": 512,
+        "color": "#673b2d",
+        "accent": "#90725a",
+        "roughness": 0.58,
+        "metallic": 0,
+        "scale": 22,
+        "depth": 0.35,
+        "wear": 0.26,
+        "micro": 0.4,
+        "glow": 0,
+        "shape": 0.5,
+        "rotation": 0,
+        "units": "m",
+        "tile_size": 1,
+        "layers": [],
+        "graph": [],
+        "shader": "auto"
+      }
+    },
+    {
+      "id": "lunar",
+      "recipe": {
+        "version": 1,
+        "name": "Violet steel",
+        "description": "Violet steel",
+        "category": "metal",
+        "tags": [
+          "metal",
+          "brushed",
+          "black_steel"
+        ],
+        "origin": "TextureForge Atelier",
+        "dependencies": [],
+        "generator": "metal",
+        "pattern": "brushed",
+        "seed": 53899,
+        "resolution": 512,
+        "color": "#564789",
+        "accent": "#bf9675",
+        "roughness": 0.29,
+        "metallic": 0.93,
+        "scale": 9,
+        "depth": 0.16,
+        "wear": 0.22,
+        "micro": 0.57,
+        "glow": 0,
+        "shape": 0.5,
+        "rotation": 0,
+        "units": "m",
+        "tile_size": 1,
+        "layers": [],
+        "graph": [],
+        "shader": "auto"
+      }
+    },
+    {
+      "id": "silver",
+      "recipe": {
+        "version": 1,
+        "name": "White silver",
+        "description": "White silver",
+        "category": "metal",
+        "tags": [
+          "metal",
+          "brushed",
+          "silver"
+        ],
+        "origin": "TextureForge Atelier",
+        "dependencies": [],
+        "generator": "metal",
+        "pattern": "brushed",
+        "seed": 48992,
+        "resolution": 512,
+        "color": "#d5dae0",
+        "accent": "#9b9587",
+        "roughness": 0.25,
+        "metallic": 0.98,
+        "scale": 13,
+        "depth": 0.12,
+        "wear": 0.06,
+        "micro": 0.25,
+        "glow": 0,
+        "shape": 0.5,
+        "rotation": 0,
+        "units": "m",
+        "tile_size": 1,
+        "layers": [],
+        "graph": [],
+        "shader": "auto"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "shield",
+      "name": "Face",
+      "material": "blue",
+      "group": "Front",
+      "layers": [
+        {
+          "id": "edge",
+          "kind": "smart",
+          "mask": "edge",
+          "effect": "wear",
+          "radius": 0.064,
+          "opacity": 0.56,
+          "value": 0.56
+        },
+        {
+          "id": "band",
+          "kind": "smart",
+          "mask": "border",
+          "effect": "gild",
+          "color": "#edbd75",
+          "radius": 0.083,
+          "opacity": 0.92,
+          "value": 0.65
+        },
+        {
+          "id": "hairline",
+          "kind": "smart",
+          "mask": "border",
+          "effect": "gild",
+          "color": "#c5a274",
+          "radius": 0.119,
+          "opacity": 0.68,
+          "value": 0.33,
+          "hardness": 0.95
+        },
+        {
+          "id": "corona",
+          "kind": "decal",
+          "pattern": "sun",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.107,
+              "z": 0.171686,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.342,
+          "effect": "gild",
+          "color": "#efc280",
+          "opacity": 0.6,
+          "value": 0.47
+        },
+        {
+          "id": "wreath",
+          "kind": "decal",
+          "pattern": "laurel",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.044,
+              "z": 0.172152,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.444,
+          "effect": "gild",
+          "color": "#efc280",
+          "opacity": 0.94,
+          "value": 0.62
+        },
+        {
+          "id": "compass",
+          "kind": "decal",
+          "pattern": "star",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.107,
+              "z": 0.171686,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.273,
+          "effect": "gild",
+          "color": "#ffdc96",
+          "opacity": 0.94,
+          "value": 0.62,
+          "aspect": 0.8
+        },
+        {
+          "id": "top",
+          "kind": "decal",
+          "pattern": "diamond",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.558,
+              "z": 0.15699,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.095,
+          "effect": "gild",
+          "color": "#efc280",
+          "opacity": 0.94,
+          "value": 0.62,
+          "aspect": 0.71
+        },
+        {
+          "id": "drop",
+          "kind": "decal",
+          "pattern": "diamond",
+          "points": [
+            {
+              "x": 0,
+              "y": -0.454,
+              "z": 0.162148,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.173,
+          "effect": "gild",
+          "color": "#efc280",
+          "opacity": 0.94,
+          "value": 0.62,
+          "aspect": 0.43
+        },
+        {
+          "id": "aether",
+          "kind": "decal",
+          "pattern": "star",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.107,
+              "z": 0.171686,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.204,
+          "effect": "emission",
+          "color": "#77e9ff",
+          "opacity": 0.9,
+          "value": 0.88,
+          "variant": "moon",
+          "aspect": 0.8
+        },
+        {
+          "id": "wings",
+          "kind": "decal",
+          "pattern": "wings",
+          "points": [
+            {
+              "x": 0,
+              "y": 0.484,
+              "z": 0.160769,
+              "nx": 0,
+              "ny": 0,
+              "nz": 1
+            }
+          ],
+          "radius": 0.085,
+          "effect": "gild",
+          "color": "#edf6ff",
+          "opacity": 0.94,
+          "value": 0.62,
+          "aspect": 3.65,
+          "variant": "moon"
+        }
+      ]
+    },
+    {
+      "id": "fillet",
+      "name": "Beading",
+      "material": "gold",
+      "group": "Frame",
+      "layers": []
+    },
+    {
+      "id": "rim",
+      "name": "Bevel",
+      "material": "gold",
+      "group": "Frame",
+      "layers": [
+        {
+          "id": "brushing",
+          "kind": "smart",
+          "mask": "all",
+          "effect": "direction",
+          "angle": 38,
+          "opacity": 1.0
+        },
+        {
+          "id": "age",
+          "kind": "smart",
+          "mask": "scratches",
+          "effect": "wear",
+          "radius": 0.036,
+          "opacity": 0.42
+        }
+      ]
+    },
+    {
+      "id": "studs",
+      "name": "Rivets",
+      "material": "gold",
+      "group": "Frame",
+      "layers": []
+    },
+    {
+      "id": "back",
+      "name": "Lining",
+      "material": "leather",
+      "group": "Back",
+      "layers": []
+    },
+    {
+      "id": "grip",
+      "name": "Handle",
+      "material": "leather",
+      "group": "Back",
+      "layers": []
+    }
+  ],
+  "variants": [
+    {
+      "id": "sun",
+      "name": "Solstice",
+      "bindings": []
+    },
+    {
+      "id": "moon",
+      "name": "Moonrise",
+      "bindings": [
+        {
+          "part": "shield",
+          "material": "lunar"
+        },
+        {
+          "part": "rim",
+          "material": "silver"
+        },
+        {
+          "part": "studs",
+          "material": "silver"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+namespace forge
+
+priv fn mineral_sample(r: Recipe,u: f32,v: f32) -> Surface {
+    surface(r,u,v,rgb(0.14,0.28,0.42),rgb(0.83,0.69,0.43),[],1.0)
+}
+
+priv fn mineral_delta(a: Surface,b: Surface) -> f32 {
+    abs(a.col.r-b.col.r)+abs(a.col.g-b.col.g)+abs(a.col.b-b.col.b)+abs(a.h-b.h)+abs(a.mask-b.mask)+abs(a.rough-b.rough)+abs(a.m-b.m)
+}
+
+test "mineral patterns tile across both axes at odd and even scales" {
+    let count: u64 = 0
+    for generator in "porcelain gemstone pearl crystal_growth masonry terrain".split(" ") {
+        for pattern in choices(generator) {
+            let r = Recipe { version:1,name:"Wrap",generator:generator.clone(),pattern:pattern.clone(),seed:257003,wear:0.36,shape:0.61 }
+            assert validate(r).is_empty()
+            for k in [3i32,6,11] {
+                r.scale = k
+                for i in 0..16 {
+                    let t = (i.to_f32()+0.5)/16.0
+                    let x = mineral_delta(mineral_sample(r,0.0,t),mineral_sample(r,1.0,t))
+                    let y = mineral_delta(mineral_sample(r,t,0.0),mineral_sample(r,t,1.0))
+                    assert x < 0.001 && y < 0.001
+                }
+            }
+            count += 1
+        }
+    }
+    assert count == 31
+}
+
+test "all mineral patterns respond to shape, wear and micro detail independently" {
+    for generator in "porcelain gemstone pearl crystal_growth masonry terrain".split(" ") {
+        for pattern in choices(generator) {
+            let r = Recipe { version:1,name:"Adjust",generator:generator.clone(),pattern:pattern.clone(),seed:694455,scale:5 }
+            let shape: f32 = 0.0
+            let wear: f32 = 0.0
+            let detail: f32 = 0.0
+            for i in 0..48 {
+                let u = frac(0.187+i.to_f32()*0.593)
+                let v = frac(0.721+i.to_f32()*0.387)
+                r.wear = 0.0
+                r.shape = 0.0
+                r.micro = 0.0
+                let base = mineral_sample(r,u,v)
+                r.shape = 1.0
+                shape += mineral_delta(base,mineral_sample(r,u,v))
+                r.shape = 0.0
+                r.wear = 1.0
+                wear += mineral_delta(base,mineral_sample(r,u,v))
+                r.wear = 0.0
+                r.micro = 1.0
+                detail += mineral_delta(base,mineral_sample(r,u,v))
+                assert unit(base.h) && unit(base.rough) && unit(base.mask) && unit(base.m)
+            }
+            assert shape > 0.001 && wear > 0.001 && detail > 0.001
+        }
+    }
+}
+
+test "ceramic metal follows the repair or inlay and leaves the glaze dielectric" {
+    for pattern in ["kintsugi","inlay"] {
+        let r = Recipe { version:1,name:"Gold",generator:"porcelain",pattern:pattern.clone(),scale:3,metallic:0.95 }
+        let low: f32 = 1.0
+        let high: f32 = 0.0
+        for i in 0..128 {
+            let p = mineral_sample(r,frac(i.to_f32()*0.313),frac(i.to_f32()*0.137))
+            assert abs(p.m-r.metallic*p.mask) < 0.00001
+            low = std.f32.min(low,p.m)
+            high = std.f32.max(high,p.m)
+        }
+        assert low < 0.01 && high > 0.84
+    }
+}
+
+test "volcanic emission stays in the recessed fissures" {
+    let r = Recipe { version:1,name:"Crust",generator:"terrain",pattern:"clinker",scale:5,seed:346437,glow:0.72 }
+    let hot: f32 = 0.0
+    let cold: f32 = 0.0
+    let hot_count: f32 = 0.0
+    let cold_count: f32 = 0.0
+    for i in 0..512 {
+        let p = mineral_sample(r,frac(i.to_f32()*0.743),frac(i.to_f32()*0.311))
+        assert abs(p.light.r-0.83*p.mask*r.glow) < 0.00001
+        if p.mask > 0.6 { hot += p.h; hot_count += 1.0 }
+        if p.mask < 0.1 { cold += p.h; cold_count += 1.0 }
+    }
+    assert hot_count > 0.0 && cold_count > 0.0
+    assert hot/hot_count < cold/cold_count
+}

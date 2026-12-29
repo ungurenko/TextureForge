@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Серебристая чешуя",
+  "description": "У каждой бирюзовой чешуйки есть светлая дуга и тонкие линии роста.",
+  "category": "shell",
+  "tags": [
+    "shell",
+    "fishscale",
+    "fish",
+    "ocean",
+    "wild_shell_fishscale"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "shell",
+  "pattern": "fishscale",
+  "shader": "iridescent",
+  "seed": 36137,
+  "resolution": 512,
+  "color": "#247c91",
+  "accent": "#c2f4ee",
+  "roughness": 0.3,
+  "metallic": 0,
+  "scale": 8,
+  "depth": 0.56,
+  "wear": 0.17,
+  "micro": 0.47,
+  "glow": 0,
+  "shape": 0.49,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#d6faff",
+      "opacity": 0.18,
+      "enabled": true,
+      "seed": 36178,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

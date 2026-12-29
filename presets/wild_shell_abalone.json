@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Морское ушко",
+  "description": "Извилистые бирюзовые полосы с тёмными границами на фиолетовой раковине.",
+  "category": "shell",
+  "tags": [
+    "shell",
+    "abalone",
+    "pearl",
+    "ocean",
+    "wild_shell_abalone"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "shell",
+  "pattern": "abalone",
+  "shader": "iridescent",
+  "seed": 37907,
+  "resolution": 512,
+  "color": "#382c69",
+  "accent": "#3dcca9",
+  "roughness": 0.24,
+  "metallic": 0,
+  "scale": 3,
+  "depth": 0.48,
+  "wear": 0.15,
+  "micro": 0.55,
+  "glow": 0,
+  "shape": 0.45,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#d1a0f4",
+      "opacity": 0.16,
+      "enabled": true,
+      "seed": 37948,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

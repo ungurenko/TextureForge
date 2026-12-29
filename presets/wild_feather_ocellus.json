@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Павлиньи перья",
+  "description": "Бирюзовые глазки с тёмными зрачками и узким ободком на концах перьев.",
+  "category": "feather",
+  "tags": [
+    "feather",
+    "ocellus",
+    "peacock",
+    "plume",
+    "wild_feather_ocellus"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "feather",
+  "pattern": "ocellus",
+  "shader": "iridescent",
+  "seed": 19537,
+  "resolution": 512,
+  "color": "#182448",
+  "accent": "#4ed5ba",
+  "roughness": 0.34,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.58,
+  "wear": 0.1,
+  "micro": 0.47,
+  "glow": 0,
+  "shape": 0.42,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#b5ffe9",
+      "opacity": 0.19,
+      "enabled": true,
+      "seed": 19578,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

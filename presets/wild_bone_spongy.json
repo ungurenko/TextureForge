@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Губчатая кость",
+  "description": "Тонкие костные перемычки окружают глубокие полости на изломе.",
+  "category": "bone",
+  "tags": [
+    "bone",
+    "spongy",
+    "porous",
+    "skeleton",
+    "wild_bone_spongy"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "bone",
+  "pattern": "spongy",
+  "shader": "lit",
+  "seed": 32831,
+  "resolution": 512,
+  "color": "#d3b68e",
+  "accent": "#754635",
+  "roughness": 0.69,
+  "metallic": 0,
+  "scale": 11,
+  "depth": 0.74,
+  "wear": 0.36,
+  "micro": 0.45,
+  "glow": 0,
+  "shape": 0.35,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#732f22",
+      "opacity": 0.24,
+      "enabled": true,
+      "seed": 32872,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

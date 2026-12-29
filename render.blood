@@ -83,7 +83,12 @@ pub fn render_map(r: Recipe,pixels: [Surface],mode: u64,dx: bool) -> image.Image
                     12 => gray(p.mask),
                     13 => gray(0.5+0.25*p.h-0.23*p.mask),
                     14 => gray(if r.generator == "skin" { 0.21+0.45*p.mask } else { 0.0 }),
-                    15 => gray(if r.generator == "fabric" || r.generator == "hair" { 0.72 } else if r.generator == "metal" { r.micro*0.6 } else { 0.0 }),
+                    15 => gray(if r.generator == "fabric" || r.generator == "hair" { 0.72 }
+                        else if r.generator == "metal" { r.micro*0.6 }
+                        else if r.generator == "damascus" { r.micro*(0.6-0.18*p.mask) }
+                        else if r.generator == "textile" { 0.51+0.20*r.shape+0.17*p.mask }
+                        else if r.generator == "embroidery" || r.generator == "lace" { 0.44+0.39*p.mask }
+                        else { 0.0 }),
                     _ => gray(0.0),
                 }
                 if mode == 0 { alpha = p.alpha }
@@ -107,7 +112,7 @@ pub fn export_maps(r: Recipe,pixels: [Surface],out: str,dx: bool,fast: bool,targ
             let start = std.sys.Clock.now()
             let img = render_map(r,pixels,i,dx)
             if i == 1 { std.sys.Fs.write_atomic("$out/normal-ns.txt","${std.sys.Clock.now()-start}")? }
-            if i == 0 && !fast { std.sys.Fs.write_atomic("$out/quality.json",std.json.encode(quality(r,pixels,img.pixels,dx)))? }
+            if i == 0 && !fast { std.sys.Fs.write_atomic("$out/quality.json",std.json.encode(quality(r,pixels,img.pixels,dx,target)))? }
             let channels: u64 = match i { 0 | 8 | 16 => 4, 1 | 6 => 3, _ => 1 }
             std.sys.Fs.write_atomic("$out/$name.png",encode_channels(img.pixels,r.resolution,channels))?
         }

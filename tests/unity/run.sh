@@ -12,7 +12,7 @@ project="$TF_LAB/Unity"
 kit="$project/Assets/TextureForge"
 echo "Test output: $TF_LAB"
 mkdir -p "$kit/Editor" "$project/Packages" "$project/ProjectSettings"
-cp integrations/unity/TextureForgeImporter.cs tests/unity/ShaderChecks.cs "$kit/Editor/"
+cp integrations/unity/TextureForgeImporter.cs integrations/unity/TextureForgeKits.cs tests/unity/ShaderChecks.cs "$kit/Editor/"
 cp -R integrations/unity/Shaders "$kit/"
 printf 'm_EditorVersion: %s\n' "${UNITY_VERSION:-6000.7.1f1}" > "$project/ProjectSettings/ProjectVersion.txt"
 cat > "$project/Packages/manifest.json" <<JSON
@@ -25,6 +25,7 @@ cat > "$project/Packages/manifest.json" <<JSON
   }
 }
 JSON
+bin/textureforge studio --kit studio/atelier.json --variant all --size 256 --out "$TF_LAB/outfit"
 python3 tests/shaders.py --fixtures "$TF_LAB/fixtures"
 # Use a graphics device. -nographics cannot validate Metal shader variants.
 for entry in Prepare Run; do

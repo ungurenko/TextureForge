@@ -1,0 +1,43 @@
+namespace forge
+
+// The OBJ stays in the editable bundle. Engine importers use an unambiguous,
+// indexed stream instead of guessing slot order, importer axes or MTL names.
+// Little endian TF04, part count, for each part: name bytes, vertex and index
+// counts, eight floats per vertex (position, normal, UV), then uint32 indices.
+pub fn write_studio_model(k: Kit,g: StudioMesh,file: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dst = std.bytes.Bytes.new()
+    dst.push_str("TF04")
+    dst.push_u32_le(k.parts.len().to_u32())
+    for i in 0..k.parts.len() {
+        let p = k.parts[i]
+        dst.push_u32_le(p.id.len().to_u32())
+        dst.push_str(p.id)
+        let lookup = Map.new<str,u32>()
+        let ids: Vec<u32> = []
+        let vertices = std.bytes.Bytes.new()
+        let smooth_normals = Vec.filled<V3>(g.pos.len(),V3 {})
+        for f in g.faces[i] {
+            let n = face_n(g,f)
+            for c in [f.a,f.b,f.c] { if c.n == 0 { smooth_normals[c.v] = plus(smooth_normals[c.v],n) } }
+        }
+        for f in g.faces[i] {
+            for c in [f.a,f.b,f.c] {
+                let key = "${c.v}/${c.t}/${c.n}"
+                let index = lookup.get(key) ?? lookup.len().to_u32()
+                if index == lookup.len().to_u32() {
+                    lookup.insert(move key,index)
+                    let a = g.pos[c.v]
+                    let normal = corner_n(g,c,unit3(smooth_normals[c.v]))
+                    let t = g.uv[c.t]
+                    for value in [a.x,a.y,a.z,normal.x,normal.y,normal.z,t.x,1.0-t.y] { vertices.push_u32_le(value.to_bits()) }
+                }
+                ids.push(index)
+            }
+        }
+        dst.push_u32_le(lookup.len().to_u32())
+        dst.push_u32_le(ids.len().to_u32())
+        dst.push_bytes(vertices.view_of())
+        for id in ids { dst.push_u32_le(id) }
+    }
+    std.sys.Fs.write_atomic(file,std.bytes.Bytes.into_vec(move dst))?
+}

@@ -1,0 +1,173 @@
+namespace forge
+
+// Noise modulates the geometry signal. It is sampled in bind space to avoid
+// changes of density or phase at UV seams. These are artistic wear masks.
+pub fn smart_weight(m: Mark,h: ChartSample,tree: SegmentTree,low: f32,high: f32) -> f32 {
+    if m.mask == "all" { return 1.0 }
+    let level = sat((h.pos.y-low)/std.f32.max(high-low,0.00001))
+    let scale = std.f32.max(m.radius,0.000001)
+    let u = (h.pos.x+0.38*h.pos.z)/scale
+    let v = (h.pos.y-0.57*h.pos.z)/scale
+    let grain = sat(0.65+0.9*fb(frac(u/8.0),frac(v/8.0),5,m.seed))
+    let top = smooth(0.08,0.91,h.n.y)
+    if m.mask == "low" { return (1.0-smooth(0.02,0.52,level))*(0.6+0.4*grain) }
+    if m.mask == "snow" {
+        // Hardness controls the transition from an exposed slope to settled snow.
+        let snow = smooth(0.14,0.78,h.n.y+0.34*(grain-0.55))
+        return gain(snow,0.28+0.55*m.hardness)
+    }
+    if m.mask == "dust" { return top*(0.50+grain*0.50) }
+    if m.mask == "wet" { return smoother(sat(1.0-level+0.3*grain-0.04)) }
+    if m.mask == "scratches" {
+        let q = rotate(u,v,-m.angle*std.f32.PI/180.0-0.34)
+        let score = abs(frac(q.y*2.35+0.066*wave(q.x*0.42))-0.5)
+        return ink_line(score,0.04,1.22*h.pixel/scale)*smooth(0.54,0.91,grain)*smooth(0.48,0.25,abs(frac(q.x*0.59+q.y*2.1)-0.5))
+    }
+    let r = ridge_at(tree,h,scale)
+    if m.mask == "edge" { return r.convex*(0.46+0.54*grain) }
+    if m.mask == "border" {
+        let d = r.boundary/scale
+        return ink_line(d-0.48,0.025+0.105*(1.0-m.hardness),0.60*h.pixel/scale)
+    }
+    if m.mask == "cavity" { return r.hollow*(0.51+0.49*grain) }
+    if m.mask == "moss" { return sat((0.63*top+0.41*(1.0-level)+0.48*r.hollow)*smooth(0.22,0.94,grain)) }
+    sat((0.26+0.59*r.hollow+0.42*sq(1.0-level)+0.23*r.convex)*smooth(0.31,0.87,grain))
+}
+
+@derive(Copy)
+pub struct Coating {
+    surface: Surface
+    flow: UV
+    mask: f32 = 0.0
+}
+pub fn flow_of(cache: Cache,i: u64,axis: UV) -> UV {
+    if cache.fibres.is_empty() { return axis }
+    let f = cache.fibres[i]
+    UV { x:f.tx,y:-f.ty }
+}
+pub fn mix_flow(a: UV,b: UV,t: f32) -> UV {
+    let v = UV { x:mix(a.x,b.x,t),y:mix(a.y,b.y,t) }
+    let len = length(v.x,v.y)
+    if len < 0.00001 { return b }
+    UV { x:v.x/len,y:v.y/len }
+}
+pub fn coat_sample(m: Mark,a: Coating,base: Surface,initial: UV,other: Surface,paint: RGB,alpha: f32) -> Coating {
+    let weight = sat(alpha*m.opacity)
+    if weight <= 0.0 { return a }
+    let p = a.surface
+    let q = p
+    let flow = a.flow
+    let mask = 1.0f32
+    let k = m.value
+    if m.effect == "erase" { q = base; mask = 0.0; flow = initial }
+    else if m.effect == "material" { q = other }
+    else if m.effect == "direction" {
+        let rad = m.angle*std.f32.PI/180.0
+        flow = UV { x:std.f32.cos(rad),y:std.f32.sin(rad) }
+    } else if m.effect == "color" { q.col = paint }
+    else if m.effect == "height" { q.h = k }
+    else if m.effect == "roughness" { q.rough = k }
+    else if m.effect == "emission" { q.light = mul(paint,k) }
+    else if m.effect == "gild" {
+        q.col = paint
+        q.m = 0.94
+        q.h += k*0.085
+        q.rough = 0.23+0.12*(1.0-k)
+    } else if m.effect == "stitch" {
+        q.col = paint
+        q.m = 0.03
+        q.h += k*0.11
+        q.rough = 0.63
+    } else if m.effect == "wear" {
+        q.col = tint(p.col,paint,k*0.69)
+        q.m = if p.m > 0.32 { mix(p.m,0.96,k) } else { p.m }
+        q.rough = mix(p.rough,if p.m > 0.32 { 0.27 } else { 0.74 },k)
+        q.h -= k*0.086
+    } else if m.effect == "dirt" {
+        q.col = tint(mul(p.col,0.7),paint,k)
+        q.m *= 1.0-k
+        q.h += k*0.044
+        q.rough = mix(p.rough,0.87,k)
+    } else if m.effect == "engrave" {
+        q.col = tint(mul(p.col,0.62),paint,k)
+        q.h -= k*0.20
+        q.rough = mix(p.rough,0.52,0.52*k)
+    } else if m.effect == "emboss" {
+        q.col = tint(p.col,paint,k*0.38)
+        q.h += k*0.20
+        q.rough = mix(p.rough,0.29,0.34*k)
+    }
+    let result = Surface { col:tint(p.col,q.col,weight),h:sat(mix(p.h,q.h,weight)),rough:sat(mix(p.rough,q.rough,weight)),
+        m:sat(mix(p.m,q.m,weight)),mask:mix(p.mask,q.mask,weight),alpha:mix(p.alpha,q.alpha,weight),light:tint(p.light,q.light,weight) }
+    Coating { surface:result,flow:mix_flow(a.flow,flow,weight),mask:mix(a.mask,mask,weight) }
+}
+
+pub fn mark_mask(m: Mark,g: StudioMesh,part: u64,ch: Chart,shells: SegmentTree,ink: Stencil,n: u64) -> Vec<f32> needs { std.tasks.Tasks } {
+    let w = Vec.filled<f32>(n*n,0.0)
+    let path = if m.kind == "smart" { SegmentTree {} } else { brush_path(m,g,part,shells,1.0) }
+    let mirrored = if m.symmetry && m.kind != "smart" { brush_path(m,g,part,shells,-1.0) } else { SegmentTree {} }
+    std.tasks.par_for_chunks_mut(mut w,n) { y,mut row =>
+        for x in 0..n {
+            let h = ch.samples[y*n+x]
+            if h.component == 0 { continue }
+            if m.kind == "smart" {
+                row[x] = smart_weight(m,h,ch.edges,g.low,g.high)
+            } else {
+                let coverage = brush_alpha(m,h,path,1.0,ink)
+                if m.symmetry { coverage = std.f32.max(coverage,brush_alpha(m,h,mirrored,-1.0,ink)) }
+                row[x] = coverage
+            }
+        }
+    }
+    w
+}
+pub fn apply_mark(m: Mark,mut coat: Vec<Coating>,base: [Surface],cache: Cache,axis: UV,other: [Surface],weights: [f32],n: u64) needs { std.tasks.Tasks } {
+    let paint = color(m.color)
+    std.tasks.par_for_chunks_mut(mut coat,n) { y,mut row =>
+        for x in 0..row.len() {
+            let i = y*n+x
+            if weights[i] <= 0.0 { continue }
+            let top = if other.is_empty() { base[i] } else { other[i] }
+            row[x] = coat_sample(m,row[x],base[i],flow_of(cache,i,axis),top,paint,weights[i])
+        }
+    }
+}
+// Dilate all channels together. A pixel can only read the preceding ring.
+// Widening the gutter after editing avoids dark rims during mip generation.
+pub fn pad_coat(mut coat: Vec<Coating>,chart: Chart,n: u64,pad: u64) {
+    let age = Vec.filled<u8>(n*n,255)
+    let frontier: Vec<u64> = []
+    for i in 0..n*n { if chart.samples[i].component != 0 { age[i] = 0 } }
+    for i in 0..n*n {
+        if age[i] != 0 { continue }
+        if (i%n > 0 && age[i-1] != 0) || (i%n < n-1 && age[i+1] != 0) || (i >= n && age[i-n] != 0) || (i+n < n*n && age[i+n] != 0) { frontier.push(i) }
+    }
+    for j in 0..pad {
+        let next: Vec<u64> = []
+        for i in frontier {
+            let l = if i%n == 0 { i } else { i-1 }
+            let r = if i%n == n-1 { i } else { i+1 }
+            let u = if i < n { i } else { i-n }
+            let b = if i+n >= n*n { i } else { i+n }
+            for at in [l,r,u,b] {
+                if age[at] != 255 { continue }
+                age[at] = (j+1).to_u8()
+                coat[at] = coat[i]
+                next.push(at)
+            }
+        }
+        frontier = move next
+        if frontier.is_empty() { break }
+    }
+}
+test "a gilt stroke shares a footprint across maps and erases non-destructively" {
+    let p = Surface { col:gray(0.1),m:0.1,rough:0.65,h:0.5 }
+    let flow = UV { x:0.0,y:1.0 }
+    let coat = Coating { surface:p,flow }
+    let m = Mark { id:"m",kind:"paint",effect:"gild" }
+    let q = coat_sample(m,coat,p,flow,p,gray(0.8),0.9)
+    assert q.surface.h > p.h && q.surface.rough < p.rough && q.surface.m > p.m && q.mask == 0.9f32
+    m.effect = "erase"
+    let r = coat_sample(m,q,p,flow,p,gray(0.8),1.0)
+    assert abs(r.surface.h-p.h) < 0.000001 && r.mask == 0.0
+}

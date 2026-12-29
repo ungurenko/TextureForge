@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Кроющие перья",
+  "description": "Короткие перья с округлыми концами образуют светлую кайму на крыле.",
+  "category": "feather",
+  "tags": [
+    "feather",
+    "covert",
+    "wing",
+    "plumage",
+    "wild_feather_covert"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "feather",
+  "pattern": "covert",
+  "shader": "lit",
+  "seed": 17831,
+  "resolution": 512,
+  "color": "#987756",
+  "accent": "#fff6dd",
+  "roughness": 0.51,
+  "metallic": 0,
+  "scale": 8,
+  "depth": 0.56,
+  "wear": 0.17,
+  "micro": 0.54,
+  "glow": 0,
+  "shape": 0.44,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "edge_wear",
+      "type": "edge_wear",
+      "color": "#fff4cb",
+      "opacity": 0.21,
+      "enabled": true,
+      "seed": 17872,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

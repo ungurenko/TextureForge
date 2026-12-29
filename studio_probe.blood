@@ -1,0 +1,67 @@
+namespace forge
+
+// Query the same rest mesh that the paint pass uses. The returned point is a
+// complete brush sample (including the interpolated OBJ normal). Optional
+// part isolation lets an author work on an occluded surface deliberately.
+@derive(Copy, std.Json)
+pub struct StudioRay { x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32 }
+@derive(std.Json)
+pub struct StudioHit {
+    hit: bool = false
+    part: str = ""
+    distance: f32 = 0.0
+    u: f32 = 0.0
+    v: f32 = 0.0
+    point: Dab = Dab { x:0.0,y:0.0,z:0.0,nx:0.0,ny:0.0,nz:0.0 }
+}
+pub fn ray_valid(r: StudioRay) -> bool {
+    let len = length3(v3(r.dx,r.dy,r.dz))
+    abs(r.x)+abs(r.y)+abs(r.z) <= 1000000.0 && len > 0.000001 && len < 1000000.0
+}
+pub fn studio_pick(k: Kit,g: StudioMesh,part: str,ray: StudioRay) -> StudioHit {
+    let origin = v3(ray.x,ray.y,ray.z)
+    let direction = unit3(v3(ray.dx,ray.dy,ray.dz))
+    let out = StudioHit {}
+    for idx in 0..k.parts.len() {
+        if !part.is_empty() && part != k.parts[idx].id { continue }
+        for f in g.faces[idx] {
+            let a = g.pos[f.a.v]
+            let ab = minus(g.pos[f.b.v],a)
+            let ac = minus(g.pos[f.c.v],a)
+            let h = cross(direction,ac)
+            let det = dot(ab,h)
+            if abs(det) < 1.0e-14 { continue }
+            let t = minus(origin,a)
+            let b = dot(t,h)/det
+            if b < -0.000001 || b > 1.000001 { continue }
+            let q = cross(t,ab)
+            let c = dot(direction,q)/det
+            let w = 1.0-b-c
+            if c < -0.000001 || w < -0.000001 { continue }
+            let distance = dot(ac,q)/det
+            if distance < 0.0 || (out.hit && distance >= out.distance) { continue }
+            let p = plus(a,plus(times(ab,b),times(ac,c)))
+            let n = face_n(g,f)
+            let normal = unit3(plus(plus(times(corner_n(g,f.a,n),w),times(corner_n(g,f.b,n),b)),times(corner_n(g,f.c,n),c)))
+            if dot(normal,normal) < 0.1 { normal = n }
+            let ta = g.uv[f.a.t]
+            let tb = g.uv[f.b.t]
+            let tc = g.uv[f.c.t]
+            out = StudioHit { hit:true,part:k.parts[idx].id.clone(),distance,
+                u:sat(ta.x*w+tb.x*b+tc.x*c),v:sat(1.0-ta.y*w-tb.y*b-tc.y*c),
+                point:Dab { x:p.x,y:p.y,z:p.z,nx:normal.x,ny:normal.y,nz:normal.z } }
+        }
+    }
+    out
+}
+test "probe returns the visible surface and a reusable brush sample" {
+    let k = Kit { version:1,name:"Probe",model:"m.obj",materials:[],parts:[Part { id:"s",name:"Steel",material:"m" }],variants:[] }
+    let g = read_studio_mesh(k,"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl s\nf 1/1 2/2 3/3")
+    let ray = StudioRay { x:0.1,y:0.4,z:2.0,dx:0.0,dy:0.0,dz:-2.0 }
+    let result = studio_pick(k,g,"",ray)
+    assert result.hit && result.part == "s" && abs(result.u-0.1) < 0.00001
+    assert abs(result.v-0.4) < 0.00001 && result.point.nz > 0.999
+    assert abs(result.distance-2.0) < 0.00001
+    ray.dx = 2.0
+    assert !studio_pick(k,g,"",ray).hit
+}

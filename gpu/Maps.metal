@@ -80,8 +80,11 @@ kernel void tfMaps(device const Surface *surface [[buffer(0)]],
     float3 encodedNorm = 0.5f+norm*float3(0.5f,r.dx ? -0.5f : 0.5f,0.5f);
     uchar4 dye = tfQuantize(float4(tfEncodeRGB(p.col),p.alpha));
     uint height = uint(saturate(p.h)*65535.f+0.5f);
-    float anisotropy = r.generator == 2 || r.generator == 9 ? 0.72f :
-                       r.generator == 0 ? r.micro*0.6f : 0.f;
+    float anisotropy = r.generator == TFFabric || r.generator == TFHair ? 0.72f :
+                       r.generator == TFMetal ? r.micro*0.6f :
+                       r.generator == TFDamascus ? r.micro*(0.6f-0.18f*p.mask) :
+                       r.generator == TFTextile ? 0.51f+0.20f*r.shape+0.17f*p.mask :
+                       r.generator == TFEmbroidery || r.generator == TFLace ? 0.44f+0.39f*p.mask : 0.f;
 
     if (plan.writeQuality) {
         if (emitPixel) base[i] = dye;

@@ -39,11 +39,13 @@ struct HistoryState: Equatable {
 
 @MainActor
 final class Editor: ObservableObject {
-    private let preferences: UserDefaults
+    let preferences: UserDefaults
     @Published var language: AppLanguage {
-        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage") }
+        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage"); studio.language = language }
     }
     private(set) var presetLabels: [String: (source: Recipe, english: PresetCatalog.Entry)] = [:]
+    let studio: MaterialStudio
+    @Published var inStudio = false
     let hairPreview = HairPreviewSettings()
     @Published var useGeneralEditor = false
     var showsHairStudio: Bool { recipe.isHairCard && !useGeneralEditor }
@@ -58,6 +60,12 @@ final class Editor: ObservableObject {
     }
     @Published var variants: [MaterialVariant] = []
     @Published var library: [Recipe] = []
+    @Published var inLibrary = false
+    @Published var recentMaterials: [String] = []
+    @Published var libraryFocus = ""
+    var materialIndex = MaterialIndex()
+    private(set) var keysByName: [String: String] = [:]
+    var engineRoot: URL { root }
     @Published var selectedPreset: String?
     @Published var patterns = PatternCatalog.defaults
     @Published var favorites: Set<String> = []
@@ -129,9 +137,12 @@ final class Editor: ObservableObject {
         autosave = support.appendingPathComponent("autosave.textureforge")
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForge-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        studio = MaterialStudio(engine: root, temporary: tmp, support: support)
+        studio.language = language
         favorites = Set(preferences.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
         patterns = PatternCatalog.load(executable: root.appendingPathComponent("bin/textureforge"))
         loadLibrary()
+        recentMaterials = preferences.stringArray(forKey: "recentMaterialIDs") ?? []
         if let initial = library.first(where: { $0.name == "Орденская насечка" }) { recipe = initial }
         if let data = try? Data(contentsOf: autosave), let file = try? JSONDecoder().decode(ProjectFile.self, from: data) {
             recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
@@ -151,11 +162,7 @@ final class Editor: ObservableObject {
             guard !favoritesOnly || favorites.contains(item.name),
                   category.isEmpty || item.category == category else { return false }
             if search.isEmpty { return true }
-            let english = localized(item, in: .en)
-            let title = categoryTitle(item.category)
-            let terms = [item.name, english.name, item.category, title, AppLanguage.en.text(title),
-                         item.description, english.description] + item.tags
-            return terms.contains { $0.localizedCaseInsensitiveContains(search) }
+            return matches(item, query: search)
         }.sorted { a, b in
             if a.name == "Орденская насечка" { return b.name != a.name }
             if b.name == "Орденская насечка" { return false }
@@ -167,16 +174,21 @@ final class Editor: ObservableObject {
         let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         let catalog = PresetCatalog.load(root: root)
         presetLabels = [:]
+        keysByName = [:]
         let loaded = urls.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
             .compactMap { url -> Recipe? in
                 guard let item = try? Recipe.decode(Data(contentsOf: url), presets: folder) else { return nil }
-                if let english = catalog.presets[url.deletingPathExtension().lastPathComponent] {
+                let id = url.deletingPathExtension().lastPathComponent
+                keysByName[item.name] = id
+                if let english = catalog.presets[id] {
+                    keysByName[english.name] = id
                     presetLabels[item.name] = (item, english)
                     presetLabels[english.name] = (item, english)
                 }
                 return item
             }
         if !loaded.isEmpty {
+            materialIndex = MaterialIndex(root: root, recipes: loaded, keys: keysByName, catalog: catalog)
             library = loaded
             return
         }
@@ -214,7 +226,7 @@ final class Editor: ObservableObject {
         edit("generator") {
             $0.generator = generator
             let choices = patterns[generator] ?? []
-            if !choices.contains($0.pattern) && !($0.pattern == "plain" && generator != "noise" && generator != "pattern") {
+            if !choices.contains($0.pattern) {
                 $0.pattern = choices.first ?? "plain"
             }
         }
@@ -229,12 +241,17 @@ final class Editor: ObservableObject {
             library.first { $0.generator == "hair" && $0.pattern == pattern }
         }
     }
+    func enterMaterialStudio() {
+        inStudio = true
+        studio.start()
+    }
     func enterHairStudio() {
         if !recipe.isHairCard, let first = hairPresets.first { selectPreset(first) }
         useGeneralEditor = false
     }
     func selectPreset(_ item: Recipe) {
         useGeneralEditor = false
+        rememberMaterial(item)
         importGeneration = UUID()
         if item == recipe && sourceImage == nil && inputMaps.isEmpty { selectedPreset = item.name; return }
         undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
@@ -352,6 +369,7 @@ final class Editor: ObservableObject {
         work?.cancel(); ticket?.cancel(); busy = false; status = "Обновление отменено"
     }
     func shutdown() {
+        studio.shutdown()
         work?.cancel(); ticket?.cancel(); compareWork?.cancel(); compareTicket?.cancel()
         exportWork?.cancel(); exportTicket?.cancel(); filterTicket?.cancel(); autosaveWork?.cancel()
         try? FileManager.default.removeItem(at: tmp)
@@ -384,9 +402,21 @@ final class Editor: ObservableObject {
         openURL(url)
     }
     func openURL(_ url: URL) {
+        inLibrary = false
+        if inStudio && url.pathExtension.lowercased() != "textureforge" {
+            if ["png", "svg"].contains(url.pathExtension.lowercased()) { studio.importImage(url, asDecal: true) }
+            else { studio.open(url) }
+            return
+        }
         importGeneration = UUID()
         do {
             let data = try Data(contentsOf: url)
+            if let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               document["studio_bundle"] != nil || (document["parts"] != nil && document["materials"] != nil) {
+                inStudio = true
+                studio.open(url)
+                return
+            }
             if let file = try? JSONDecoder().decode(ProjectFile.self, from: data) {
                 guard file.format == 1, file.recipe.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
                 recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
@@ -397,7 +427,7 @@ final class Editor: ObservableObject {
                 importedURL = nil; shape = .sphere
             }
             selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
-            useGeneralEditor = false
+            inStudio = false; useGeneralEditor = false
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
             status = "Проект открыт"
         } catch { self.error = error.localizedDescription }
@@ -491,6 +521,11 @@ final class Editor: ObservableObject {
     func receiveDrop(_ urls: [URL]) {
         guard let url = urls.first, url.isFileURL else { return }
         let ext = url.pathExtension.lowercased()
+        if inStudio {
+            if ["obj", "json", "fbx", "glb", "gltf", "blend", "textureforge", "svg", "png"].contains(ext) { openURL(url) }
+            else { error = ui("Формат файла не поддерживается") }
+            return
+        }
         if ["obj", "dae", "scn", "usdz", "usd", "usdc", "usda"].contains(ext) { importModel(at: url) }
         else if ["textureforge", "json"].contains(ext) { openURL(url) }
         else if UTType(filenameExtension: ext)?.conforms(to: .image) == true {

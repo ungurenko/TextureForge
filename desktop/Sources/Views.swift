@@ -156,6 +156,19 @@ struct LibraryPane: View {
                 Text("\(editor.filtered.count)").font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(p.muted).padding(.horizontal, 7).padding(.vertical, 3).background(p.raised, in: Capsule())
             }.padding(.horizontal, 16).padding(.top, 20)
+            LibraryLaunchButton().padding(.horizontal, 14).padding(.top, 12)
+            Button(action: editor.enterMaterialStudio) {
+                HStack {
+                    Image(systemName: "cube.transparent")
+                    Text("Material Studio").fontWeight(.semibold)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption)
+                }
+                .foregroundStyle(p.accent).padding(10)
+                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
+            .help(editor.ui("Материалы, маски и декали на 3D-модели"))
             if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
                 Button(action: editor.enterHairStudio) {
                     HStack {
@@ -183,13 +196,13 @@ struct LibraryPane: View {
             }.padding(.horizontal, 14).padding(.vertical, 12)
             Menu {
                 Button(editor.ui("Все категории")) { editor.category = "" }
-                ForEach(Array(Set(editor.library.map(\.category))).sorted(by: { editor.ui(categoryTitle($0)) < editor.ui(categoryTitle($1)) }), id: \.self) { category in
-                    Button(editor.ui(categoryTitle(category))) { editor.category = category }
+                ForEach(Array(Set(editor.library.map(\.category))).sorted(by: { editor.generatorLabel($0) < editor.generatorLabel($1) }), id: \.self) { category in
+                    Button(editor.generatorLabel(category)) { editor.category = category }
                 }
             } label: {
                 HStack {
                     Image(systemName: "line.3.horizontal.decrease")
-                    Text(editor.category.isEmpty ? editor.ui("Все категории") : editor.ui(categoryTitle(editor.category)))
+                    Text(editor.category.isEmpty ? editor.ui("Все категории") : editor.generatorLabel(editor.category))
                     Spacer()
                     Image(systemName: "chevron.down").font(.system(size: 9))
                 }.font(.system(size: 11, weight: .medium)).foregroundStyle(p.muted)
@@ -205,7 +218,7 @@ struct LibraryPane: View {
                                     MaterialSwatch(recipe: item, executable: editor.cli, size: 39)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(editor.localized(item).name).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text).lineLimit(2)
-                                        Text(editor.ui(categoryTitle(item.category))).font(.system(size: 10)).foregroundStyle(p.muted).lineLimit(1)
+                                        Text(editor.generatorLabel(item.category)).font(.system(size: 10)).foregroundStyle(p.muted).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
                                 }.contentShape(Rectangle())

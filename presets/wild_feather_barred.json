@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Полосатое оперение",
+  "description": "Тёмные поперечные полосы изгибаются по направлению бородок.",
+  "category": "feather",
+  "tags": [
+    "feather",
+    "barred",
+    "owl",
+    "falcon",
+    "wild_feather_barred"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "feather",
+  "pattern": "barred",
+  "shader": "lit",
+  "seed": 18353,
+  "resolution": 512,
+  "color": "#38293a",
+  "accent": "#d39d67",
+  "roughness": 0.57,
+  "metallic": 0,
+  "scale": 5,
+  "depth": 0.52,
+  "wear": 0.36,
+  "micro": 0.67,
+  "glow": 0,
+  "shape": 0.61,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#9b593f",
+      "opacity": 0.16,
+      "enabled": true,
+      "seed": 18394,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

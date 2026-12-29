@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Ромбовидные щитки",
+  "description": "Выпуклое ребро проходит по центру каждого тёмно-синего щитка.",
+  "category": "chitin",
+  "tags": [
+    "chitin",
+    "scute",
+    "reptile",
+    "armor",
+    "wild_chitin_scute"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "chitin",
+  "pattern": "scute",
+  "shader": "lit",
+  "seed": 23753,
+  "resolution": 512,
+  "color": "#192e43",
+  "accent": "#86adbe",
+  "roughness": 0.44,
+  "metallic": 0,
+  "scale": 6,
+  "depth": 0.67,
+  "wear": 0.23,
+  "micro": 0.32,
+  "glow": 0,
+  "shape": 0.71,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "dirt",
+      "type": "dirt",
+      "color": "#3f414f",
+      "opacity": 0.23,
+      "enabled": true,
+      "seed": 23794,
+      "blend": "multiply",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

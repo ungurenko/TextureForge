@@ -2,11 +2,24 @@
 
 Choose a material response in TextureForge. The exporter writes the maps and a small `shader.json` file. Import the directory into Unity to create a material that uses those maps.
 
-TextureForge 0.3.0 includes the importer and all 17 profiles in the [Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.3.0). If you only need the Unity files, [download the Unity URP kit](https://github.com/ungurenko/TextureForge/releases/download/v0.3.0/TextureForge-0.3.0-Unity-URP.zip).
+TextureForge 0.5.0 includes the importer and all 17 profiles in the [Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.5.0). If you only need the Unity files, [download the Unity URP kit](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-Unity-URP.zip).
 
 [![Unity URP Lit and TextureForge High renders of the same materials](../../docs/shaders.png)](../../docs/shaders.png)
 
 Each pair uses the same recipe, geometry, lights and camera. The left image uses URP Lit. The right image uses the indicated TextureForge profile at High. Speed is set to zero for stills. The transparent examples have a patterned backdrop so that transmission is visible.
+
+## Material Studio kits
+
+Copy the **Editor** and **Shaders** folders from the 0.5.0 kit into `Assets/TextureForge/`. Keep both editor scripts together. When upgrading from 0.3.0, update the existing files in place to preserve their Unity metadata and avoid duplicate classes.
+
+1. Export a complete kit in Material Studio. From the repository root you can also run `./bin/textureforge studio --kit studio/atelier.json --variant all --size 512 --out work/outfit`.
+2. Choose **Tools → TextureForge → Import material kit…** and select the exported `kit.json`. Keep its `source` directory and part folders beside it. The original source project and a draft export are different files.
+3. Choose a dedicated destination under `Assets`. The importer checks all variants, creates a rest-pose prefab per variant, assigns materials by part ID and selects the last imported variant. Drag a prefab into a scene to inspect it. The menu uses the High profile.
+4. To update the same assets, export to a fresh folder and choose the existing Unity destination. Keep the variant IDs, part IDs, labels and Unity metadata intact. The importer refuses to overwrite unrelated files. Review any local changes before confirming a reimport.
+
+The mesh in `source/paint.tfm` carries the exact triangles, UVs and normals used for painting. The prefab does not transfer a skeleton or animation. For a renderer with matching UVs and submesh order, the editor API `TextureForgeIntegration.TextureForgeKits.Apply(renderer, variantFolder, partIds)` records Undo. Supply the part IDs in the renderer’s material slot order. Preserve existing rig and UV data in a game-specific importer if you change the chart layout.
+
+Studio exports `mask.png` as accumulated paint coverage. Shaders that need a separate mask read `shader_mask.png`. Hair, silk and metal can consume painted tangent-space direction from the red and green channels of `flow.png`. Use the shader code and importer from the same version.
 
 ## Try a material
 

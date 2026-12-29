@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Мягкий пух",
+  "description": "Рыхлые пучки пуха с мелкими волнами по краям.",
+  "category": "feather",
+  "tags": [
+    "feather",
+    "down",
+    "plumage",
+    "tuft",
+    "wild_feather_down"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "feather",
+  "pattern": "down",
+  "shader": "lit",
+  "seed": 20921,
+  "resolution": 512,
+  "color": "#989caf",
+  "accent": "#fbf9ec",
+  "roughness": 0.74,
+  "metallic": 0,
+  "scale": 9,
+  "depth": 0.37,
+  "wear": 0.24,
+  "micro": 0.9,
+  "glow": 0,
+  "shape": 0.3,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#cddcff",
+      "opacity": 0.11,
+      "enabled": true,
+      "seed": 20962,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

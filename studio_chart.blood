@@ -1,0 +1,233 @@
+namespace forge
+
+// Every map addresses the same rest-pose sample. UV charts need not be adjacent
+// in the atlas. Duplicate positions on a normal or texture seam are welded for
+// topology only. The original normals, indices and UVs are never rewritten.
+@derive(Copy)
+pub struct ChartSample {
+    pos: V3 = V3 {}
+    n: V3 = V3 {}
+    component: u32 = 0
+    pixel: f32 = 0.0
+    pigment: RGB = RGB { r:-1.0,g:-1.0,b:-1.0 }
+}
+@derive(std.Json)
+pub struct ChartInfo {
+    id: str
+    triangles: u64 = 0
+    components: u64 = 0
+    coverage: u64 = 0
+    overlaps: u64 = 0
+    degenerate: u64 = 0
+    edges: u64 = 0
+    boundary: u64 = 0
+    low: f32 = 1000000.0
+    high: f32 = -1000000.0
+}
+pub struct Chart {
+    info: ChartInfo
+    samples: Vec<ChartSample>
+    components: Vec<u32>
+    edges: SegmentTree
+}
+@derive(Copy)
+pub struct Segment {
+    a: V3
+    b: V3
+    na: V3 = V3 {}
+    nb: V3 = V3 {}
+    component: u32 = 0
+    kind: u32 = 0
+    weight: f32 = 1.0
+}
+@derive(Copy)
+pub struct SegmentNode {
+    low: V3
+    high: V3
+    begin: u64
+    end: u64
+    next: u64 = 0
+}
+pub struct SegmentTree { items: Vec<Segment> = [], nodes: Vec<SegmentNode> = [] }
+pub fn vmin(a: V3,b: V3) -> V3 { v3(std.f32.min(a.x,b.x),std.f32.min(a.y,b.y),std.f32.min(a.z,b.z)) }
+pub fn vmax(a: V3,b: V3) -> V3 { v3(std.f32.max(a.x,b.x),std.f32.max(a.y,b.y),std.f32.max(a.z,b.z)) }
+pub fn axis(p: V3,i: u64) -> f32 { if i == 0 { p.x } else if i == 1 { p.y } else { p.z } }
+pub fn box_distance2(p: V3,node: SegmentNode) -> f32 {
+    let v = minus(p,vmax(node.low,vmin(p,node.high)))
+    dot(v,v)
+}
+// Stackless BVH. Each node stores the first index after its entire subtree.
+// Splitting on segment centres also handles zero-length brush stamps.
+pub fn segment_tree(mut tree: SegmentTree,begin: u64,end: u64,depth: u64) {
+    if end <= begin { return }
+    let low = tree.items[begin].a
+    let high = low
+    for i in begin..end {
+        let s = tree.items[i]
+        low = vmin(low,vmin(s.a,s.b))
+        high = vmax(high,vmax(s.a,s.b))
+    }
+    let index = tree.nodes.len()
+    tree.nodes.push(SegmentNode { low,high,begin,end,next:index+1 })
+    if end-begin <= 6 || depth >= 28 { return }
+    let d = minus(high,low)
+    let split = if d.z > d.x && d.z > d.y { 2u64 } else if d.x > d.y { 0u64 } else { 1u64 }
+    let cut = axis(plus(low,high),split)
+    let mid = begin
+    for i in begin..end {
+        let item = tree.items[i]
+        if axis(plus(item.a,item.b),split) >= cut { continue }
+        tree.items[i] = tree.items[mid]
+        tree.items[mid] = item
+        mid += 1
+    }
+    if mid == begin || mid == end { mid = (begin+end)/2 }
+    segment_tree(mut tree,begin,mid,depth+1)
+    segment_tree(mut tree,mid,end,depth+1)
+    let next = tree.nodes.len()
+    tree.nodes[index].next = next
+}
+pub fn root_vertex(parent: [u64],id: u64) -> u64 {
+    let x = id
+    while parent[x] != x { x = parent[x] }
+    x
+}
+pub fn weld_pair(mut parent: [u64],a: u64,b: u64) {
+    let p = root_vertex(parent,a)
+    let q = root_vertex(parent,b)
+    if p != q { parent[std.num.max(p,q)] = std.num.min(p,q) }
+}
+pub fn map_pixel(x: f32,size: u64) -> u64 {
+    std.num.min(size-1,(sat(x)*size.to_f32()).to_u64())
+}
+pub fn chart_triangle(g: StudioMesh,f: Tri,component: u32,size: u64,mut chart: Chart) {
+    let a = g.uv[f.a.t]
+    let b = g.uv[f.b.t]
+    let c = g.uv[f.c.t]
+    let p = g.pos[f.a.v]
+    let q = g.pos[f.b.v]
+    let r = g.pos[f.c.v]
+    let n = face_n(g,f)
+    let na = corner_n(g,f.a,n)
+    let nb = corner_n(g,f.b,n)
+    let nc = corner_n(g,f.c,n)
+    chart.info.low = std.f32.min(chart.info.low,std.f32.min(p.y,std.f32.min(q.y,r.y)))
+    chart.info.high = std.f32.max(chart.info.high,std.f32.max(p.y,std.f32.max(q.y,r.y)))
+    let area = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
+    if abs(area) < 0.00000000001 || dot(n,n) < 0.01 { chart.info.degenerate += 1; return }
+    let pixel = std.f32.sqrt(length3(cross(minus(q,p),minus(r,p)))/abs(area))/size.to_f32()
+    let x0 = map_pixel(std.f32.min(a.x,std.f32.min(b.x,c.x)),size)
+    let x1 = map_pixel(std.f32.max(a.x,std.f32.max(b.x,c.x)),size)
+    let y0 = map_pixel(std.f32.min(a.y,std.f32.min(b.y,c.y)),size)
+    let y1 = map_pixel(std.f32.max(a.y,std.f32.max(b.y,c.y)),size)
+    for y in y0..=y1 {
+        let v = (y.to_f32()+0.5)/size.to_f32()-a.y
+        for x in x0..=x1 {
+            let u = (x.to_f32()+0.5)/size.to_f32()-a.x
+            let j = (u*(c.y-a.y)-v*(c.x-a.x))/area
+            let k = ((b.x-a.x)*v-(b.y-a.y)*u)/area
+            let i = 1.0-j-k
+            if i < -0.000005 || j < -0.000005 || k < -0.000005 { continue }
+            let at = y*size+x
+            let pos = plus(plus(times(p,i),times(q,j)),times(r,k))
+            let norm = unit3(plus(plus(times(na,i),times(nb,j)),times(nc,k)))
+            if chart.samples[at].component > 0 {
+                let prior = chart.samples[at]
+                if length3(minus(prior.pos,pos)) > pixel*0.01+0.000001 || dot(prior.n,norm) < -0.1 { chart.info.overlaps += 1 }
+                continue
+            }
+            let ca = g.pigment[f.a.v]
+            let cb = g.pigment[f.b.v]
+            let cc = g.pigment[f.c.v]
+            let pigment = if ca.r < 0.0 || cb.r < 0.0 || cc.r < 0.0 { gray(-1.0) } else {
+                rgb(ca.r*i+cb.r*j+cc.r*k,ca.g*i+cb.g*j+cc.g*k,ca.b*i+cb.b*j+cc.b*k)
+            }
+            chart.samples[at] = ChartSample { pos,n:norm,component,pixel,pigment }
+            chart.info.coverage += 1
+        }
+    }
+}
+pub fn chart_mesh(g: StudioMesh,part: u64,id: str,size: u64) -> Chart {
+    let tris = g.faces[part]
+    let ch = Chart { info:ChartInfo { id:id.clone(),triangles:tris.len() },
+        samples:Vec.filled<ChartSample>(size*size,ChartSample {}),components:[],edges:SegmentTree {} }
+    let parent = g.welded.clone()
+    for f in tris {
+        weld_pair(mut parent,f.a.v,f.b.v)
+        weld_pair(mut parent,f.a.v,f.c.v)
+    }
+    let components = Map.new<u64,u32>()
+    let edge_table = Map.new<u64,u64>()
+    let segments: Vec<Segment> = []
+    for f in tris {
+        let root = root_vertex(parent,f.a.v)
+        let group = components.get(root) ?? 0
+        if group == 0 {
+            group = components.len().to_u32()+1
+            components.insert(root,group)
+        }
+        ch.components.push(group)
+        chart_triangle(g,f,group,size,mut ch)
+        let n = face_n(g,f)
+        let ids = [g.welded[f.a.v],g.welded[f.b.v],g.welded[f.c.v]]
+        for j in 0..3 {
+            let a = ids[j]
+            let b = ids[(j+1)%3]
+            let key = std.num.min(a,b)*2000001+std.num.max(a,b)
+            let index = edge_table.get(key) ?? segments.len()
+            if index == segments.len() {
+                edge_table.insert(key,index)
+                segments.push(Segment { a:g.pos[a],b:g.pos[b],na:n,component:group,kind:1 })
+            } else {
+                let e = segments[index]
+                // Ignore coplanar internal diagonals. Classify a ridge by which
+                // side of the previous face contains the other opposite corner.
+                let turn = dot(e.na,minus(g.pos[ids[(j+2)%3]],e.a))
+                segments[index].kind = if turn > 0.0 { 3u32 } else { 2u32 }
+                segments[index].weight = smooth(0.004,0.38,1.0-dot(n,e.na))
+            }
+        }
+    }
+    ch.info.components = components.len()
+    for e in segments {
+        if e.weight <= 0.0001 { continue }
+        if e.kind == 1 { ch.info.boundary += 1 }
+        ch.edges.items.push(e)
+    }
+    ch.info.edges = ch.edges.items.len()
+    let count = ch.info.edges
+    segment_tree(mut ch.edges,0,count,0)
+    ch
+}
+
+@derive(Copy)
+pub struct Ridge { boundary: f32, convex: f32 = 0.0, hollow: f32 = 0.0 }
+pub fn ridge_at(t: SegmentTree,h: ChartSample,radius: f32) -> Ridge {
+    let r = Ridge { boundary:radius*2.0 }
+    let i = 0u64
+    while i < t.nodes.len() {
+        let node = t.nodes[i]
+        if box_distance2(h.pos,node) > radius*radius { i = node.next; continue }
+        i += 1
+        if node.next > i { continue }
+        for j in node.begin..node.end {
+            let e = t.items[j]
+            if e.component != h.component { continue }
+            let d = distance3(h.pos,e.a,e.b)
+            let f = (1.0-smooth(0.0,radius,d))*e.weight
+            if e.kind == 1 { r.boundary = std.f32.min(r.boundary,d) }
+            if e.kind == 3 { r.hollow = std.f32.max(r.hollow,f) }
+            else { r.convex = std.f32.max(r.convex,f) }
+        }
+    }
+    r
+}
+test "a flat diagonal is not a hem and a seam is not a disconnected shell" {
+    let k = Kit { version:1,name:"Probe",model:"m.obj",materials:[],parts:[Part { id:"s",name:"Steel",material:"m" }],variants:[] }
+    let g = read_studio_mesh(k,"v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nv -0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvt 1 1\nusemtl s\nf 1/1 2/2 3/3\nf 5/3 2/2 4/4")
+    let ch = chart_mesh(g,0,"s",32)
+    assert ch.info.components == 1 && ch.info.boundary == 4 && ch.info.edges == 4
+    assert ch.info.overlaps == 0 && ch.info.coverage == 1024
+    assert ridge_at(ch.edges,ch.samples[16*32+15],0.1).convex < 0.001
+    assert ridge_at(ch.edges,ch.samples[0],0.1).convex > 0.85
+}

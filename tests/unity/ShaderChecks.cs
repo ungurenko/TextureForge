@@ -50,7 +50,62 @@ public static class ShaderChecks
             .OrderBy(d => d).ToArray();
         Require(paths.Length == 17, "Expected 17 input sets.");
         foreach (string source in paths) CheckProfile(source);
+        CheckKits();
         Debug.Log("TF_PASS 17 profiles, three shader tiers, legacy Lit, GUID stability and render comparisons.");
+    }
+
+    static void CheckKits()
+    {
+        const string folder = "Assets/Atelier";
+        string source = Path.Combine(lab, "outfit");
+        var variants = TextureForgeKits.Variants(source);
+        Require(variants.SequenceEqual(new[]{"sun","moon"}), "Studio variants");
+        const string occupied = "Assets/Occupied/sun/grip";
+        Directory.CreateDirectory(occupied);
+        string file = occupied + "/basecolor.png";
+        File.Copy(Path.Combine(source, "sun/shield/basecolor.png"), file, true);
+        byte[] before = File.ReadAllBytes(file);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        bool protectedAsset = false;
+        try { TextureForgeKits.Import(source, "Assets/Occupied", "sun", TextureProfile.High); }
+        catch (IOException) { protectedAsset = true; }
+        Require(protectedAsset && before.SequenceEqual(File.ReadAllBytes(file)) &&
+            !File.Exists("Assets/Occupied/sun/shield/TextureForge.mat"), "Studio overwrote foreign assets");
+        var sun = TextureForgeKits.Import(source, folder, "sun", TextureProfile.High);
+        var brushed = AssetDatabase.LoadAssetAtPath<Material>(folder + "/sun/rim/TextureForge.mat");
+        Require(brushed.IsKeywordEnabled("_TF_METAL") && brushed.GetTexture("_FlowMap") &&
+                brushed.GetFloat("_UseFlow") == 1, "Missing Studio directional material");
+        string guid = AssetDatabase.AssetPathToGUID(folder + "/sun/shield/TextureForge.mat");
+        string meshGuid = AssetDatabase.AssetPathToGUID(folder + "/sun/Studio.asset");
+        string prefabGuid = AssetDatabase.AssetPathToGUID(folder + "/sun/Studio.prefab");
+        Require(!string.IsNullOrEmpty(guid) && !string.IsNullOrEmpty(meshGuid) && !string.IsNullOrEmpty(prefabGuid), "Studio asset GUIDs");
+        sun = TextureForgeKits.Import(source, folder, "sun", TextureProfile.High);
+        Require(guid == AssetDatabase.AssetPathToGUID(folder + "/sun/shield/TextureForge.mat") &&
+            meshGuid == AssetDatabase.AssetPathToGUID(folder + "/sun/Studio.asset") &&
+            prefabGuid == AssetDatabase.AssetPathToGUID(folder + "/sun/Studio.prefab"), "Studio reimport changed GUIDs");
+        TextureForgeKits.Import(source, folder, "moon", TextureProfile.High);
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(sun);
+        try
+        {
+            var renderer = instance.GetComponent<MeshRenderer>();
+            var mesh = instance.GetComponent<MeshFilter>().sharedMesh;
+            Require(mesh.subMeshCount == 6 && mesh.triangles.Length == 7296*3, "Missing Studio geometry");
+            Require(renderer.sharedMaterials.Length == 6 && renderer.sharedMaterials.All(m => m && m.GetTexture("_BaseMap")), "Studio maps");
+            var first = Render("atelier-day", renderer.sharedMaterial);
+            string[] ids = { "shield", "fillet", "rim", "back", "studs", "grip" };
+            TextureForgeKits.Apply(renderer, folder+"/moon", ids);
+            var second = Render("atelier-night", renderer.sharedMaterial);
+            Require(Difference(first, second) > .5, "Variant did not render on the shield");
+            Undo.FlushUndoRecordObjects();
+            Undo.PerformUndo();
+            Require(Difference(first, Render("atelier-undo", renderer.sharedMaterial)) < .1, "Studio undo failed");
+            bool rejected = false;
+            try { TextureForgeKits.Import(source, folder, "../sun", TextureProfile.High); }
+            catch (ArgumentException) { rejected = true; }
+            Require(rejected, "Unsafe variant name");
+        }
+        finally { Object.DestroyImmediate(instance); }
+        Debug.Log("TF_PASS Material Studio: two rendered variants, six slots, painted flow, stable GUIDs, undo, ownership and path validation.");
     }
 
     static void Require(bool ok, string error)

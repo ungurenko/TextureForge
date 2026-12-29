@@ -227,6 +227,378 @@
     "studio_fur": {
       "name": "Lynx fur",
       "description": "Soft undercoat with longer guard hairs."
+    },
+    "loom_basket_canvas": {
+      "name": "Basket Canvas",
+      "description": "Bundles of coarse flax yarn pass over and under each other in turn."
+    },
+    "loom_black_strap": {
+      "name": "Tooled Black Leather",
+      "description": "Shallow floral stamps inside burnished diamond borders on strap leather."
+    },
+    "loom_brushed_damascus": {
+      "name": "Brushed Damascus",
+      "description": "Long grinding marks run through gently etched waves on pale blade steel."
+    },
+    "loom_byzantine_mail": {
+      "name": "Byzantine Chain",
+      "description": "Paired oval links alternate on the diagonal for a decorative collar."
+    },
+    "loom_couched_braid": {
+      "name": "Couched Gold Braid",
+      "description": "Interwoven gold cords between fine lines of stitching on claret trim."
+    },
+    "loom_crushed_velvet": {
+      "name": "Crushed Velvet",
+      "description": "Swept patches of cherry-red pile catch light at different angles."
+    },
+    "loom_feather_steel": {
+      "name": "Feather Damascus",
+      "description": "Paired bands meet along a feather spine down the blade."
+    },
+    "loom_fir_herringbone": {
+      "name": "Spruce Herringbone",
+      "description": "Light and dark yarns reverse direction along the ribs of wool tweed."
+    },
+    "loom_flax_slub": {
+      "name": "Slub Linen",
+      "description": "Short thick lengths of yarn break up the warp and weft of raw linen."
+    },
+    "loom_gold_palmette": {
+      "name": "Gold Palmettes",
+      "description": "Fans of raised gold thread open across a sapphire silk ground."
+    },
+    "loom_gusoku_mail": {
+      "name": "Cross-Linked Mail",
+      "description": "Short bronze links join broad steel rings in a square grid."
+    },
+    "loom_highland_tartan": {
+      "name": "Highland Tartan",
+      "description": "Broad copper checks and fine paired stripes cross deep blue wool."
+    },
+    "loom_ivory_broadcloth": {
+      "name": "Ivory Dress Broadcloth",
+      "description": "Fine ivory wool with a soft nap over closely woven twill for dress uniforms."
+    },
+    "loom_ivory_lace": {
+      "name": "Clover Lace",
+      "description": "Double arches of cream cord meet at small rosettes in open lace."
+    },
+    "loom_kings_mail": {
+      "name": "King’s Mail",
+      "description": "Paired rows of dark rings cover the padded backing of a hauberk."
+    },
+    "loom_ladder_steel": {
+      "name": "Ladder Damascus",
+      "description": "Crosswise cuts draw the welds into tight steps on a dark blade."
+    },
+    "loom_laurel_sprig": {
+      "name": "Laurel Satin Stitch",
+      "description": "Paired leaves with fine veins and knotted berries on green trim."
+    },
+    "loom_linen_crosses": {
+      "name": "Counted Cross-Stitch",
+      "description": "Individual red cross stitches form diamonds on unbleached linen."
+    },
+    "loom_midnight_tatting": {
+      "name": "Midnight Tatting",
+      "description": "Eight looped petals and beaded joins form an openwork flower."
+    },
+    "loom_mist_tulle": {
+      "name": "Smoke Tulle",
+      "description": "Fine hexagonal netting with tiny knots for translucent veils."
+    },
+    "loom_oxblood_quilt": {
+      "name": "Oxblood Tufting",
+      "description": "Padded oxblood leather with double seams and pale recessed buttons."
+    },
+    "loom_pearl_silk": {
+      "name": "Pearl Charmeuse",
+      "description": "Light pearl silk with long satin floats and sparse binding points."
+    },
+    "loom_pebble_hide": {
+      "name": "Pebbled Cowhide",
+      "description": "Wide soft grain, fine pores and worn high points on tumbled brown hide."
+    },
+    "loom_raindrop_steel": {
+      "name": "Raindrop Damascus",
+      "description": "Etched rings pool around round hammer marks on a sword guard."
+    },
+    "loom_riveted_mail": {
+      "name": "Riveted Mail",
+      "description": "Slanted steel rings with proud rivet heads over a dark lining."
+    },
+    "loom_saddle_braid": {
+      "name": "Rawhide Plait",
+      "description": "Diagonal rawhide strips with pressed borders and dark recessed joins."
+    },
+    "loom_scarlet_jacquard": {
+      "name": "Scarlet Jacquard",
+      "description": "Woven palmettes alternate with pointed medallions on a silk sash."
+    },
+    "loom_sea_shagreen": {
+      "name": "Sea Green Shagreen",
+      "description": "Pale rounded beads on deep green ray skin for a textured grip."
+    },
+    "loom_silk_matelasse": {
+      "name": "Silk Matelassé",
+      "description": "Padded diamonds edged with wavy stitching and dimpled centres."
+    },
+    "loom_silver_star": {
+      "name": "Silver Stars",
+      "description": "Eight-pointed stars outlined in silver thread on midnight velvet."
+    },
+    "loom_umber_corduroy": {
+      "name": "Umber Corduroy",
+      "description": "Raised bands of russet pile separated by narrow dark channels."
+    },
+    "wild_bark_birch": {
+      "name": "Birch Bark",
+      "description": "Dark lenticels and curled strips mark the pale birch bark."
+    },
+    "wild_bark_cedar": {
+      "name": "Cedar Bark",
+      "description": "Narrow reddish strips of cedar bark split into long fibers."
+    },
+    "wild_bark_oak": {
+      "name": "Old Oak Bark",
+      "description": "Deep furrows and short cracks split the gray-brown bark."
+    },
+    "wild_bark_pine": {
+      "name": "Flaking Red Pine",
+      "description": "Rust-colored flakes with pale edges lift away from the trunk."
+    },
+    "wild_bone_cortical": {
+      "name": "Cortical Bone",
+      "description": "A pale outer shell of compact bone pierced by narrow vascular channels."
+    },
+    "wild_bone_fossil": {
+      "name": "Fossil Bone",
+      "description": "Concentric rings and dark mineral deposits mark the cross section."
+    },
+    "wild_bone_lamellar": {
+      "name": "Lamellar Bone",
+      "description": "An oblique cut reveals fine layers and rows of pores."
+    },
+    "wild_bone_spongy": {
+      "name": "Cancellous Bone",
+      "description": "Thin struts surround deep cavities in a broken cross section."
+    },
+    "wild_chitin_carapace": {
+      "name": "Amber Carapace",
+      "description": "Dark faceted plates separated by fine seams of glowing amber."
+    },
+    "wild_chitin_elytra": {
+      "name": "Beetle Wing Cases",
+      "description": "Emerald wing cases with fluted ridges and rows of small pits."
+    },
+    "wild_chitin_scute": {
+      "name": "Diamond Scutes",
+      "description": "A raised keel runs down the center of each blue-black shield."
+    },
+    "wild_chitin_segmented": {
+      "name": "Belly Plates",
+      "description": "Broad curved segments overlap at flexible joints."
+    },
+    "wild_chitin_spiny": {
+      "name": "Spiny Chitin",
+      "description": "Pale spines rise from dark plates, each with a raised collar at its base."
+    },
+    "wild_feather_barred": {
+      "name": "Barred Plumage",
+      "description": "Dark bands sweep across the vanes along the barbs."
+    },
+    "wild_feather_covert": {
+      "name": "Ivory Coverts",
+      "description": "Short overlapping feathers form a pale scalloped border on a wing."
+    },
+    "wild_feather_down": {
+      "name": "Soft Down",
+      "description": "Loose tufts of down with softly rippled edges."
+    },
+    "wild_feather_flight": {
+      "name": "Golden Flight Feathers",
+      "description": "Long golden vanes with pale shafts. Set Scale to 1 to fit a single feather to the map."
+    },
+    "wild_feather_ocellus": {
+      "name": "Peacock Eyespots",
+      "description": "Turquoise eyespots with dark centers and narrow outer rings near the tips."
+    },
+    "wild_horn_annular": {
+      "name": "Horn Growth Rings",
+      "description": "Crosswise growth rings and fine lengthwise fibers on pale horn."
+    },
+    "wild_horn_plates": {
+      "name": "Horn Plates",
+      "description": "Pointed plates with amber rims meet along a raised crest."
+    },
+    "wild_horn_striated": {
+      "name": "Fibrous Horn",
+      "description": "Long pale fibers show through polished brown horn."
+    },
+    "wild_horn_twist": {
+      "name": "Spiral Horn",
+      "description": "Pale ridges coil around the length of the horn."
+    },
+    "wild_leaf_fern": {
+      "name": "Fern Fronds",
+      "description": "Narrow pointed leaflets follow a curved stem."
+    },
+    "wild_leaf_palm": {
+      "name": "Palm Fronds",
+      "description": "Deep folds and lengthwise fibers run along wide palm leaflets."
+    },
+    "wild_leaf_pinnate": {
+      "name": "Pinnate Veins",
+      "description": "Secondary veins branch from a central rib into a fine network."
+    },
+    "wild_leaf_skeleton": {
+      "name": "Leaf Skeleton",
+      "description": "A pale network of veins stands out against the dark remains of a dried leaf."
+    },
+    "wild_shell_abalone": {
+      "name": "Abalone Shell",
+      "description": "Winding turquoise bands with dark borders cross a deep violet shell."
+    },
+    "wild_shell_fishscale": {
+      "name": "Silver Fish Scales",
+      "description": "Each turquoise scale has a silver crescent and fine growth lines."
+    },
+    "wild_shell_nacre": {
+      "name": "Ocean Nacre",
+      "description": "Blue and blush layers flow into one another across a smooth pearl lining."
+    },
+    "wild_shell_oyster": {
+      "name": "Oyster Shell",
+      "description": "Gray calcareous ridges build up in layers with ragged edges."
+    },
+    "wild_shell_scallop": {
+      "name": "Scallop Shells",
+      "description": "Raised ribs fan out from the hinge to the shell’s fluted edge."
+    },
+    "mineral_abalone": {
+      "name": "Violet Mother-of-Pearl",
+      "description": "Dark folds separate violet and green bands of mother-of-pearl."
+    },
+    "mineral_agate": {
+      "name": "Banded Agate",
+      "description": "Milky filaments separate layers of polished honey agate."
+    },
+    "mineral_amethyst": {
+      "name": "Faceted Amethyst",
+      "description": "Pale growth bands wrap around hexagonal points of different sizes."
+    },
+    "mineral_ashlar": {
+      "name": "Limestone Ashlar",
+      "description": "Chipped bevels and lime mortar outline limestone blocks of unequal length."
+    },
+    "mineral_celadon": {
+      "name": "Celadon Glaze",
+      "description": "A fine network of hairline cracks fills the gaps between larger fractures in jade glaze."
+    },
+    "mineral_clinker": {
+      "name": "Glowing Lava Crust",
+      "description": "Molten rock glows in pockets beneath a broken, cooling crust."
+    },
+    "mineral_cobalt": {
+      "name": "Cobalt Blossom",
+      "description": "Outlined blue petals with pale centres show through the clear glaze."
+    },
+    "mineral_cobble": {
+      "name": "River Cobbles",
+      "description": "Rounded stones with domed centres bedded in dark sand."
+    },
+    "mineral_coral": {
+      "name": "Red Coral",
+      "description": "Ribbed cups rise from a porous red coral skeleton."
+    },
+    "mineral_dune": {
+      "name": "Sand Ridges",
+      "description": "Fine sand ripples climb long slopes and fade at the crest."
+    },
+    "mineral_fluting": {
+      "name": "Fluted Porcelain",
+      "description": "Dark glaze pools in narrow grooves along rounded porcelain ribs."
+    },
+    "mineral_frost_fern": {
+      "name": "Fern Frost",
+      "description": "Paired branches grow along the six arms of each ice crystal."
+    },
+    "mineral_halite": {
+      "name": "Rock Salt",
+      "description": "Square pink salt crystals step down towards hollow centres."
+    },
+    "mineral_herringbone": {
+      "name": "Herringbone Brick",
+      "description": "Fired clay bricks vary in colour across a diagonal herringbone bond."
+    },
+    "mineral_inlay": {
+      "name": "Gold Inlay",
+      "description": "Paired gold curves frame diamond settings in deep blue porcelain."
+    },
+    "mineral_kintsugi": {
+      "name": "Kintsugi Porcelain",
+      "description": "Raised gold seams join dark porcelain shards. Hairline repairs branch off the main seams."
+    },
+    "mineral_lapis": {
+      "name": "Lapis Lazuli",
+      "description": "Pale calcite veins cross blue grains scattered with metallic pyrite flecks."
+    },
+    "mineral_malachite": {
+      "name": "Malachite Slice",
+      "description": "Deep green rings and pale threads wrap around darker mineral cores."
+    },
+    "mineral_opal": {
+      "name": "Fire Opal",
+      "description": "Turquoise and warm amber flakes show through a smoky matrix."
+    },
+    "mineral_opus": {
+      "name": "Octagonal Paving",
+      "description": "Dark diamonds fill the gaps between pale octagonal flagstones."
+    },
+    "mineral_roof_slate": {
+      "name": "Slate Roof",
+      "description": "Uneven grey slates overlap the joints in the row below."
+    },
+    "mineral_rutile": {
+      "name": "Rutilated Quartz",
+      "description": "Bundles of golden needles intersect inside smoky quartz."
+    },
+    "mineral_salt_pan": {
+      "name": "Salt Flat",
+      "description": "Raised white salt rims follow cracks in a dry lake bed."
+    },
+    "mineral_scallop": {
+      "name": "Overlapping Scallops",
+      "description": "Fine ribs fan across pale shells whose lips overlap the next row."
+    },
+    "mineral_sea_nacre": {
+      "name": "Turquoise Nacre",
+      "description": "Pale edges trace undulating turquoise layers with a soft rose sheen."
+    },
+    "mineral_selenite": {
+      "name": "Fibrous Selenite",
+      "description": "Fine grooves run along the milky blades of intergrown gypsum."
+    },
+    "mineral_shale": {
+      "name": "Fractured Shale",
+      "description": "Broken edges reveal paler rock between thin layers of shale."
+    },
+    "mineral_silk_veins": {
+      "name": "Veined Porcelain",
+      "description": "Fine blue-grey veins fork beneath a smooth ivory glaze."
+    },
+    "mineral_tiger_eye": {
+      "name": "Tiger’s Eye",
+      "description": "Fine brown fibres form broad ribbons of golden quartz."
+    },
+    "mineral_volcanic": {
+      "name": "Volcanic Rock",
+      "description": "Dark fractures and trapped gas pits break up the surface. Oxide marks the exposed edges."
+    },
+    "mineral_white_pearl": {
+      "name": "Saltwater Pearl",
+      "description": "A milky surface with soft rose swirls and a few tiny dimples."
     }
   },
   "families": {

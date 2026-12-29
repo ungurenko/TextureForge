@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Волокнистый рог",
+  "description": "В полированном коричневом роге видны длинные светлые волокна.",
+  "category": "horn",
+  "tags": [
+    "horn",
+    "striated",
+    "keratin",
+    "comb",
+    "wild_horn_striated"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "horn",
+  "pattern": "striated",
+  "shader": "lit",
+  "seed": 27337,
+  "resolution": 512,
+  "color": "#372223",
+  "accent": "#c18f5d",
+  "roughness": 0.35,
+  "metallic": 0,
+  "scale": 7,
+  "depth": 0.52,
+  "wear": 0.34,
+  "micro": 0.72,
+  "glow": 0,
+  "shape": 0.47,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#daae70",
+      "opacity": 0.16,
+      "enabled": true,
+      "seed": 27378,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Папоротник",
+  "description": "Узкие листочки с заострёнными концами тянутся вдоль изогнутого стебля.",
+  "category": "leaf",
+  "tags": [
+    "leaf",
+    "fern",
+    "foliage",
+    "woodland",
+    "wild_leaf_fern"
+  ],
+  "origin": "TextureForge",
+  "dependencies": [],
+  "generator": "leaf",
+  "pattern": "fern",
+  "shader": "lit",
+  "seed": 41513,
+  "resolution": 512,
+  "color": "#153f2f",
+  "accent": "#a4ce59",
+  "roughness": 0.51,
+  "metallic": 0,
+  "scale": 4,
+  "depth": 0.63,
+  "wear": 0.13,
+  "micro": 0.52,
+  "glow": 0,
+  "shape": 0.57,
+  "rotation": 0,
+  "units": "m",
+  "tile_size": 1,
+  "layers": [
+    {
+      "id": "noise",
+      "type": "noise",
+      "color": "#bfd275",
+      "opacity": 0.17,
+      "enabled": true,
+      "seed": 41554,
+      "blend": "soft_light",
+      "mask": ""
+    }
+  ],
+  "graph": []
+}

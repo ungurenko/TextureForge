@@ -22,7 +22,12 @@ struct Capture {
         let host = NSHostingView(rootView: MainWindow().environmentObject(editor))
         window.contentView = host
         window.setContentSize(size)
-        window.orderFrontRegardless()
+        let materialStudio = env["TF_CAPTURE_STUDIO"] == "1"
+        let materialLibrary = env["TF_CAPTURE_LIBRARY"] == "1"
+        if materialStudio || materialLibrary {
+            window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+            window.orderBack(nil)
+        } else { window.orderFrontRegardless() }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             let folder = URL(fileURLWithPath: CommandLine.arguments.last!, isDirectory: true)
@@ -54,7 +59,62 @@ struct Capture {
                     let data = bitmap.representation(using: .png, properties: [:])!
                     try! data.write(to: folder.appendingPathComponent(name + ".png"))
                 }
-                for dark in [true, false] {
+                if materialStudio {
+                    let studio = editor.studio
+                    if let file = env["TF_CAPTURE_KIT"] {
+                        editor.inStudio = true
+                        studio.open(URL(fileURLWithPath: file))
+                    } else {
+                        await shot("Studio-entry")
+                        editor.enterMaterialStudio()
+                    }
+                    @MainActor func ready() async {
+                        while studio.busy { try? await Task.sleep(nanoseconds: 50_000_000) }
+                        if let issue = studio.error ?? studio.renderIssue { print(issue); exit(5) }
+                    }
+                    await ready()
+                    if let id = env["TF_CAPTURE_PART"] { studio.select(id) }
+                    await shot("Studio")
+                    if studio.project?.mesh.hasVertexColors == true {
+                        studio.channel = "vertex"
+                        await shot("Studio-vertex")
+                        studio.channel = "material"
+                    }
+                    if let id = studio.project?.kit.variants.dropFirst().first?.id {
+                        studio.compare(id)
+                        await ready()
+                        await shot("Studio-compare")
+                        studio.compare("")
+                        await ready()
+                    }
+                    editor.dark = false
+                    studio.chooseTool(.paint)
+                    await shot("Studio-brush")
+                    editor.dark = true
+                    studio.chooseTool(.decal)
+                    await shot("Studio-stamp")
+                    studio.chooseTool(.pick)
+                    await shot("Studio-layers")
+                    if let layer = studio.layers.first {
+                        studio.selectLayer(layer.id)
+                        studio.channel = "masks/" + layer.id
+                        await shot("Studio-mask")
+                    }
+                    if env["TF_CAPTURE_KIT"] == nil {
+                        studio.newProject()
+                        await shot("Studio-empty")
+                    }
+                }
+                if materialLibrary {
+                    editor.toggleLibrary()
+                    editor.libraryFocus = env["TF_CAPTURE_FOCUS"] ?? MaterialIndex.showcase[0]
+                    for dark in [true, false] {
+                        editor.dark = dark
+                        await shot(dark ? "Library-dark" : "Library-light")
+                    }
+                    editor.toggleLibrary()
+                }
+                for dark in [true, false] where !materialStudio {
                     editor.dark = dark
                     await shot(dark ? "Desktop-dark" : "Desktop-light")
                 }

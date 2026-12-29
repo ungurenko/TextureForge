@@ -139,7 +139,7 @@ final class SceneStage {
         camera.position = SCNVector3(d * sin(orbit.yaw) * cp, d * sin(orbit.pitch), d * cos(orbit.yaw) * cp)
         camera.look(at: SCNVector3Zero)
     }
-    func apply(_ maps: TextureMaps, channel: Channel, exposure: Double, rig: Int) {
+    static func material(_ maps: TextureMaps, channel: String) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         material.isDoubleSided = true
@@ -147,10 +147,10 @@ final class SceneStage {
             guard let image = maps.images[key] else { return nil }
             return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
         }
-        let colorKey = channel == .material ? "basecolor" : channel.key
+        let colorKey = channel == "material" ? "basecolor" : channel
         if let image = texture(colorKey) { material.diffuse.contents = image }
         else { material.diffuse.contents = NSColor(hex: "#687D83") }
-        if channel == .material {
+        if channel == "material" {
             if let image = texture("normal") { material.normal.contents = image }
             material.normal.intensity = 0.85
             if let image = texture("roughness") { material.roughness.contents = image }
@@ -170,9 +170,18 @@ final class SceneStage {
             material.roughness.contents = 0.8
             material.metalness.contents = 0
         }
+        return material
+    }
+
+    func apply(_ maps: TextureMaps, channel: Channel, exposure: Double, rig: Int) {
+        let material = Self.material(maps, channel: channel == .material ? "material" : channel.key)
         object.enumerateChildNodes { node, _ in
             if let g = node.geometry { g.materials = [material] }
         }
+        light(exposure: exposure, rig: rig)
+    }
+
+    func light(exposure: Double, rig: Int) {
         key.light?.intensity = CGFloat(110 * exposure)
         fill.light?.intensity = CGFloat(30 * exposure)
         rim.light?.intensity = CGFloat(55 * exposure)

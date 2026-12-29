@@ -1,0 +1,496 @@
+namespace forge
+
+// Lengths are measured in repeats of the design. Fade detail close to Nyquist
+// instead of changing the number of threads when the map size changes.
+priv fn loom_center(t: f32) -> f32 {
+    frac(t+0.5)-0.5
+}
+
+// Use a polynomial bend for leaf placement. A transcendental difference of
+// one ULP in a nested offset can move a narrow leaf edge in a 16-bit export.
+priv fn loom_bend(t: f32) -> f32 {
+    let x = loom_center(t)
+    let a = 8.0*x*(1.0-2.0*abs(x))
+    a+0.225*a*(abs(a)-1.0)
+}
+
+priv fn loom_band(d: f32,w: f32,aa: f32) -> f32 {
+    smooth(w+aa,w-aa,abs(d))
+}
+
+priv fn loom_grain(u: f32,v: f32,kx: i32,ky: i32,s: u32) -> f32 {
+    noise.periodic_perlin2(u*kx.to_f32(),v*ky.to_f32(),kx,ky,s)
+}
+
+// Concentric layers follow the tool path through a deformed steel billet.
+// A second family of lines follows the finishing wheel rather than the welds.
+priv fn loom_steel(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,pitch: f32,mut p: Surface) {
+    let f = r.scale.to_f32()
+    let bend = 0.18+0.96*r.shape
+    let ripple = 0.11*wave(x+0.51*a+0.36*wave(y))+0.61*a+0.15*b
+    let flow = loom_grain(x/f,y/f,4,r.scale*2,r.seed+161)
+    let z = y*4.0+bend*(ripple+1.34*a+0.17*wave(x+y)+1.04*flow+0.43*b)
+    if r.pattern == "ladder" {
+        let notch = wave(x+0.12*a)*0.46+0.5
+        z = y*4.0+bend*(ripple+notch*wave(y+0.15*a)*1.12)
+    } else if r.pattern == "raindrop" {
+        let basin = cell((x+0.11*a)/f,(y+0.08*b)/f,r.scale,r.seed+342).f1
+        z = y*2.0+bend*(ripple+2.42*smooth(0.61,0.0,basin))
+    } else if r.pattern == "feathered" {
+        let ridge = abs(loom_center(x+0.07*a+0.025*b))
+        z = y*5.0+bend*(ripple+5.9*ridge-2.85*sq(ridge)+0.91*flow+0.44*b)
+    }
+    let body = wave(z+0.031*wave(z*2.0)+0.085*micro)
+    let wire = smooth(0.32,0.97,wave(2.0*z+0.11))*smooth(21.0,49.0,pitch)
+    let etch = mix(0.37,0.68*smooth(-0.49,0.86,body)+0.27*wire,smooth(9.0,22.0,pitch))
+    let streak = loom_grain(x/f,y/f,6,r.scale*24,r.seed+98)*r.micro*smooth(17.0,55.0,pitch)
+    let oxide = r.wear*smooth(0.07,0.52,0.91*a+0.46*b+0.11*micro+0.10*etch)
+    p.mask = etch
+    p.col = mul(tint(base,accent,etch),1.0+0.13*a+0.24*streak+0.087*micro-0.31*oxide)
+    p.h = 0.56-0.095*etch-0.017*wire+0.039*streak+0.041*a+0.017*micro-0.055*oxide
+    p.rough += 0.13*etch+0.103*streak+0.31*oxide
+    p.m *= 1.0-0.59*oxide
+}
+
+// Project round wire to an ellipse. The sheared rows have opposite tilts.
+// Each wire has a separate crown so the upper band can cover a crossing.
+priv fn loom_link(x: f32,y: f32,rx: f32,ry: f32,skew: f32) -> f32 {
+    let u = loom_center(x)
+    let v = loom_center(y)+skew*u
+    (length(u/rx,v/ry)-1.0)*std.f32.min(rx,ry)
+}
+
+// A constant-width wire around a rotated ellipse. The gradient converts
+// elliptical radius to a distance along the local outward normal.
+priv fn loom_oval(x: f32,y: f32) -> f32 {
+    let a = 1.58*(x+y)
+    let b = 2.67*(x-y)
+    let radius = length(a,b)
+    let scale = std.f32.max(0.264,radius/std.f32.max(0.01,length(2.23446*a,3.776*b)))
+    (radius-1.0)*scale
+}
+
+priv fn loom_mail(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,aa: f32,mut p: Surface) {
+    let u = x+0.023*a+0.009*b
+    let v = y+0.024*b
+    let width = 0.033+0.051*r.shape
+    let first = loom_link(u,v,0.396,0.346,0.27)
+    let second = loom_link(u+0.5,v+0.5,0.396,0.346,-0.27)
+    let head: f32 = 0.0
+    if r.pattern == "riveted" {
+        let seat = length(loom_center(u),loom_center(v-0.346))
+        head = smooth(width*1.35+aa,0.0,seat)
+        first = std.f32.min(abs(first),seat*0.83)
+    } else if r.pattern == "kingsmail" {
+        first = abs(loom_link(u,v,0.358,0.298,0.235))-0.052
+        second = abs(loom_link(u+0.5,v+0.5,0.358,0.298,-0.235))-0.052
+        width *= 0.67
+    } else if r.pattern == "gusoku" {
+        first = loom_link(u,v,0.314,0.314,0.0)
+        let horizontal = loom_link(u+0.5,v,0.277,0.112,0.0)
+        let vertical = loom_link(v+0.5,u,0.277,0.112,0.0)
+        second = std.f32.min(abs(horizontal),abs(vertical))*1.23
+    } else {
+        let s = loom_center(u)
+        let t = loom_center(v)
+        let w = loom_center(u+0.5)
+        let z = loom_center(v+0.5)
+        first = abs(loom_oval(s,t))-0.052
+        second = abs(loom_oval(w,-z))-0.052
+        width *= 0.63
+    }
+    let row1 = loom_band(first,width,aa)
+    let row2 = loom_band(second,width,aa)
+    let wire = row1+row2*(1.0-row1)
+    let crown1 = row1*(0.61+0.29*wave(v)+0.36*smooth(1.13,0.0,abs(first)/width))
+    let crown2 = row2*(0.61-0.24*wave(u)+0.36*smooth(1.13,0.0,abs(second)/width))
+    let rise = std.f32.max(crown1,crown2)
+    let polish = smooth(0.65,1.14,rise)
+    let shadow = (1.0-polish)*r.wear*sat(0.70+a+0.31*b)
+    let contact = smooth(2.1,1.08,std.f32.max(abs(first),abs(second))/width)
+    let exposed = smooth(0.67,1.11,std.f32.max(abs(first),abs(second))/width)
+    let joint = 1.0-0.42*contact*exposed
+    let join = smooth(-0.11,0.09,crown2-crown1)*row2
+    let dye = tint(base,accent,0.56*join+0.44*head)
+    let backing = mul(base,0.074+0.012*b+0.031*micro)
+    p.mask = wire
+    p.col = tint(backing,mul(dye,(0.19+0.68*rise+0.14*polish+0.18*micro-0.108*shadow+0.29*head)*joint),wire)
+    p.h = 0.24+0.41*rise+0.118*head-0.102*(1.0-joint)+0.024*micro+0.027*a
+    p.rough = mix(0.84,r.roughness+0.16*(1.0-polish)+0.24*shadow+0.051*micro,wire)
+    p.m *= wire*(1.0-0.52*shadow)
+}
+
+// A pointed leaf with a controllable waist. Values below zero are inside.
+priv fn loom_leaf(x: f32,y: f32,w: f32,h: f32) -> f32 {
+    std.f32.max(abs(x)-w*(1.0-sq(y/h)),abs(y)-h)
+}
+
+// Three sets of curved leaves around a spear-shaped centre and a beaded foot.
+priv fn loom_palm(x: f32,y: f32,w: f32,aa: f32) -> f32 {
+    let a = abs(loom_center(x))
+    let b = loom_center(y)
+    let lance = loom_leaf(a,b+0.152,0.065+w,0.27)
+    let spine = loom_leaf(a,b+0.145,0.023,0.173)
+    let spear = smooth(aa,-aa,std.f32.max(lance,-spine))
+    let leaf = loom_leaf(a-0.174+0.61*b+1.12*sq(b),b+0.012,0.054+w,0.204)
+    let wing = loom_leaf(a-0.294+0.99*(b-0.118)+2.6*sq(b-0.118),b-0.118,0.052+w,0.159)
+    let tip = loom_leaf(a-0.197+0.74*(b-0.288),b-0.288,0.042+w,0.081)
+    let fan = smooth(aa,-aa,std.f32.min(leaf,std.f32.min(wing,tip)))
+    let collar = std.f32.max(abs(b-0.222-2.8*sq(a))-w, a-0.112)
+    let bead = abs(length(a,b-0.361)-0.055)-w*0.81
+    std.f32.max(std.f32.max(spear,fan),smooth(aa,-aa,std.f32.min(collar,bead)))
+}
+
+priv fn loom_embroidery(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,pitch: f32,aa: f32,mut p: Surface) {
+    let u = x+0.023*a+0.008*b
+    let v = y+0.017*b
+    let s = abs(loom_center(u))
+    let t = abs(loom_center(v))
+    let width = 0.011+0.027*r.shape
+    let mark: f32 = 0.0
+    let relief: f32 = 0.0
+    let direction = v*19.0+0.97*wave(u)
+    if r.pattern == "palmette" {
+        mark = loom_palm(u,v,width,aa)
+        let bud = loom_band(length(0.5-s,0.5-t)-0.115,width*0.79,aa)
+        let pearl = loom_band(length(0.5-s,0.5-t),1.44*width,aa)
+        mark = std.f32.max(mark,std.f32.max(bud,pearl))
+        relief = mark*(0.78+0.27*wave(s*5.0+v))
+        direction = v*21.0+8.0*s
+    } else if r.pattern == "laurel" {
+        let arc = loom_center(u+0.057*loom_bend(v))
+        let step = loom_center(v*3.0+0.22*loom_bend(arc))
+        let petal = loom_leaf(abs(arc)-0.162+0.33*step,step,0.052+width,0.38)
+        let vein = loom_leaf(abs(arc)-0.162+0.33*step,step,0.011,0.26)
+        let leaf = smooth(aa,-aa,std.f32.max(petal,-vein))
+        let bud = length(abs(arc)-0.33,step*0.33+0.066)
+        mark = std.f32.max(leaf,std.f32.max(loom_band(arc,width,aa),loom_band(bud,width*1.76,aa)))
+        direction = step*4.0-abs(arc)*11.0
+        relief = mark*(0.74+0.25*smooth(0.0,-0.096,petal))
+    } else if r.pattern == "starburst" {
+        let m = std.f32.max(s,t)
+        let n = std.f32.min(s,t)
+        let star = std.f32.min(m+1.92*n,(2.92*m-0.92*n)*0.707107)
+        let outer = loom_band(star-0.432,width*1.48,aa*1.68)
+        let rays = smooth(0.29+aa,0.29-aa,star)*smooth(0.069-aa,0.069+aa,length(s,t))
+        let jewel = loom_band(length(s,t),width*1.22,aa)
+        let corner = loom_band(abs(0.87-s-t),width,aa)
+        mark = std.f32.max(std.f32.max(outer,rays),std.f32.max(jewel,corner))
+        relief = mark*(0.66+0.29*wave(2.0*star))
+        direction = 10.0*star
+    } else if r.pattern == "braid" {
+        let bend = 0.216*wave(u)
+        let cross1 = loom_band(loom_center(v-bend),width*2.7,aa)
+        let cross2 = loom_band(loom_center(v+bend),width*2.7,aa)
+        let high = smooth(-0.2,0.2,wave(u+0.25))
+        let upper = mix(cross1,cross2,high)
+        let lower = mix(cross2,cross1,high)
+        let edging = loom_band(t-0.37,width*0.64,aa)
+        mark = std.f32.max(upper,std.f32.max(lower,edging))
+        relief = upper+0.54*lower*(1.0-upper)+0.55*edging
+        direction = 20.0*u+2.0*wave(2.0*v)
+    } else {
+        let gx = abs(std.f32.floor(13.0*loom_center(u)+0.5))
+        let gy = abs(std.f32.floor(13.0*loom_center(v)+0.5))
+        let petal = std.f32.min(abs(gx-gy)+0.22*gx,gx+gy)
+        let knot = std.f32.min(abs(gx+gy-7.0)+0.5*std.f32.min(gx,gy),abs(gx+gy-10.0))
+        let dist = std.f32.min(abs(gx+gy-5.0),std.f32.min(petal,knot))
+        let dx = loom_center(u*13.0)
+        let dy = loom_center(v*13.0)
+        let cross1 = loom_band(dx-dy,0.11+width*2.0,13.0*aa)
+        let cross2 = loom_band(dx+dy,0.11+width*2.0,13.0*aa)
+        let motif = smooth(0.96,0.80,dist)*smooth(0.51,0.33,std.f32.max(abs(dx),abs(dy)))
+        mark = std.f32.max(cross1,cross2)*motif
+        relief = (cross1+0.56*cross2*(1.0-cross1))*motif
+        direction = 13.0*(u+v)
+    }
+    let thread = wave(direction+0.087*micro)*r.micro*smooth(35.0,79.0,pitch)
+    let weave = wave(u*18.0)*wave(v*18.0)*r.micro*smooth(34.0,77.0,pitch)
+    let loss = r.wear*smooth(0.0,0.52,0.73*a+0.67*b+0.32*micro)
+    let dye = mul(base,1.0+0.13*a+0.25*weave+0.13*micro)
+    let floss = mul(accent,0.68+0.31*relief+0.22*thread+0.13*micro)
+    p.mask = mark*(1.0-0.79*loss)
+    p.col = tint(dye,floss,p.mask)
+    p.h = 0.39+0.30*relief*(1.0-0.52*loss)+0.041*thread*mark+0.038*weave*(1.0-mark)+0.02*micro
+    p.rough += 0.06*weave+0.18*loss-(0.22+0.11*thread)*p.mask
+    p.m *= p.mask
+}
+
+// A cord has a raised core, twisted fibres and a soft, alpha-covered edge.
+// Keep pigment outside the silhouette for filtering along transparent borders.
+priv fn loom_lace(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,pitch: f32,aa: f32,mut p: Surface) {
+    let u = x+0.017*a+0.008*b
+    let v = y+0.018*b
+    let s = abs(loom_center(u))
+    let t = abs(loom_center(v))
+    let m = std.f32.max(s,t)
+    let n = std.f32.min(s,t)
+    let radius = length(s,t)
+    let width = 0.015+0.036*r.shape
+    let gap: f32 = 0.0
+    let bead: f32 = 0.0
+    let direction = 17.0*(u+v)
+    if r.pattern == "quatrefoil" {
+        let arc = length(m-0.207,n)
+        let sprig = length(0.5-s,0.5-t)
+        let rim = std.f32.min(abs(arc-0.208),1.39*abs(arc-0.127))
+        let stem = std.f32.max(abs(s-t),0.23-m)
+        let spoke = std.f32.max(n-0.012,0.404-m)
+        gap = std.f32.min(rim,std.f32.min(stem,std.f32.min(spoke,abs(sprig-0.13))))
+        bead = smooth(0.064+aa,0.028-aa,std.f32.min(sprig,radius))
+        direction = 17.0*(m-n)+0.23*wave(4.0*n)
+    } else if r.pattern == "tulle" {
+        let hex1 = std.f32.min(0.5-s,0.5-0.5*s-1.5*t)
+        let hex2 = std.f32.min(s,0.5*s+1.5*t-0.5)
+        gap = std.f32.max(hex1,hex2)*0.82
+        width *= 0.86
+        let knot1 = length(0.5-s,1.732*(t-0.166667))
+        let knot2 = length(s,1.732*(t-0.333333))
+        bead = smooth(width*2.7+aa,width-aa,std.f32.min(knot1,knot2))
+    } else {
+        let petal = length((m-0.277)*0.46,n)
+        let diagonal = length(((s+t)*0.707107-0.27)*0.58,(s-t)*0.707107)
+        let fringe = length(0.5-s,0.5-t)
+        let rim = std.f32.min(abs(petal-0.084),abs(diagonal-0.073))
+        let chain = abs(fringe-0.306)*1.36
+        gap = std.f32.min(rim,std.f32.min(chain,abs(radius-0.098)))
+        bead = smooth(0.055+aa,0.021-aa,length(0.5-m,n))
+        direction = 19.0*m+12.0*n
+    }
+    let thread = wave(direction+0.085*micro)*r.micro*smooth(32.0,66.0,pitch)
+    let twist = wave(direction*2.0)*r.micro*smooth(65.0,120.0,pitch)
+    let loss = r.wear*smooth(0.13,0.45,a+0.49*b+0.39*micro)
+    let cord = smooth(width+aa,width-aa,gap-0.003*thread+0.013*loss)
+    let crown = smooth(width+aa,0.0,gap)
+    let trim = std.f32.max(crown,bead)
+    p.alpha = std.f32.max(cord,bead)*(1.0-loss*0.52)
+    p.mask = trim
+    p.col = mul(tint(base,accent,0.64*trim+0.3*bead),0.91+0.10*a+0.16*thread+0.12*twist+0.09*micro)
+    p.h = 0.37+p.alpha*(0.15+0.12*trim+0.035*thread+0.06*bead)+0.025*micro
+    p.rough += 0.11*loss-0.18*trim+0.09*twist
+    p.m *= trim
+}
+
+// Thread relief and colour are independent. Warp floats catch more light than
+// the weft, and fulling or raised pile can hide the interlacing underneath.
+priv fn loom_cloth(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,pitch: f32,aa: f32,mut p: Surface) {
+    let k = r.scale
+    let f = k.to_f32()
+    let u = x+0.013*a+0.005*b
+    let v = y+0.015*b+0.005*a
+    let s = abs(loom_center(u))
+    let t = abs(loom_center(v))
+    let loft = 0.21+0.23*r.shape
+    let fade = smooth(12.0,33.0,pitch)
+    let warp = wave(7.0*u+0.08*b+0.054*micro)
+    let weft = wave(8.0*v+0.09*a-0.037*micro)
+    let fibre = loom_grain(x/f,y/f,k*14,k*3,r.seed+105)*r.micro*smooth(12.0,38.0,pitch)
+    let fuzz = loom_grain(x/f,y/f,k*5,k*19,r.seed+185)*r.micro*smooth(16.0,45.0,pitch)
+    let yarn = (0.32*warp+0.26*weft+0.33*warp*weft)*r.micro*fade
+    let rubbed = r.wear*smooth(0.06,0.46,0.68*a+0.49*b+0.51*micro+0.22*fibre)
+    let mark: f32 = 0.0
+    let loft_h: f32 = 0.0
+    let nap: f32 = 0.0
+    let sheen: f32 = 0.0
+    if r.pattern == "broadcloth" {
+        let rib = wave(5.0*u+4.0*v+0.21*a+0.07*b+0.064*micro)
+        let twill = smooth(-0.49,0.76,rib)-0.50
+        let mat = sat(0.48+0.8*b+0.53*fuzz+0.51*micro)
+        let float_wool = (0.94-r.shape*0.46)*twill*(1.0-0.40*mat)*smooth(8.0,23.0,pitch)
+        mark = sat(0.19+0.17*a+0.12*mat+0.17*float_wool+0.084*fibre)
+        nap = 0.158*float_wool+0.143*fuzz+0.164*fibre+0.072*yarn+0.044*mat
+        loft_h = 0.12*float_wool+0.061*fibre+0.058*fuzz+0.021*yarn
+        sheen = 0.068*mat-0.14*float_wool+0.06*fuzz
+    } else if r.pattern == "jacquard" {
+        let bud = loom_palm(u+0.5,v,loft*0.071,aa)
+        let ribbon = 0.25+0.181*wave(v+0.25)
+        let ogee = loom_band(abs(s-ribbon)-0.037,0.038*loft,aa)
+        let seed = loom_leaf(s,loom_center(v-0.5),0.11+0.14*loft,0.279)
+        let border = loom_band(seed,0.045*loft,aa)
+        let sprout = smooth(aa,-aa,loom_leaf(s,loom_center(v-0.5),0.056,0.166))
+        mark = std.f32.max(bud,std.f32.max(ogee,std.f32.max(border,sprout)))
+        let shine = mix(weft,warp,mark)*fade*r.micro
+        nap = 0.078*shine+0.073*wave(v+0.08*b)*(0.5-mark)+0.085*fibre
+        loft_h = 0.109*mark+0.028*shine+0.03*fibre
+        sheen = -0.165*mark+0.093*shine
+    } else if r.pattern == "charmeuse" {
+        let slant = wave(u+v+0.36*a+0.037*b)
+        let drift = loom_grain(x/f,y/f,k*2,3,r.seed+713)
+        let knot = smooth(0.67,1.0,wave(3.0*u+2.0*v+0.07*a))*smooth(0.57,0.98,weft)*fade
+        let shine = (warp*fade*(1.0-knot)-0.32*knot)*r.micro*(1.27-loft)
+        mark = sat(0.32+0.23*drift+0.063*slant+0.23*fibre+0.09*shine)
+        nap = 0.049*drift+0.089*shine+0.143*fibre+0.058*fuzz
+        loft_h = 0.028*shine+0.024*drift+0.028*fibre-0.017*knot
+        sheen = 0.088*drift-0.14*loft+0.094*knot+0.08*shine
+    } else if r.pattern == "herringbone" {
+        let rib = wave(6.0*s+5.0*v+0.061*b)
+        let turn = smooth(-0.25,0.25,wave(u))
+        let comb = smooth(-0.75,0.73,rib)
+        mark = sat(0.21+0.16*turn+fade*(comb-0.3)*(0.35+loft))
+        nap = 0.073*yarn+0.19*fibre+0.11*fuzz
+        loft_h = 0.12*mark+0.037*yarn+0.049*fibre
+        sheen = -0.119*mark+0.076*turn
+    } else if r.pattern == "basket" {
+        let run = wave(u+0.25)
+        let pick = wave(v+0.25)
+        let turn = smooth(-0.21,0.21,run*pick)
+        let span = mix(abs(run),abs(pick),turn)
+        let strands = mix(wave(u*6.0),wave(v*6.0),turn)*r.micro*fade
+        let crown = smooth(0.0,1.18-loft,span)
+        mark = sat(0.073+0.59*turn+0.17*crown+0.16*strands)
+        nap = -0.33*(1.0-crown)+0.17*strands+0.115*fuzz
+        loft_h = 0.235*(crown-0.52)+0.06*strands+0.038*yarn
+        sheen = -0.111*crown+0.11*strands
+    } else if r.pattern == "corduroy" {
+        let channel = smooth(loft+0.064,0.0,s)
+        let pile = smooth(loft+0.058,loft-0.103,s)
+        let plush = fibre+fuzz+micro
+        mark = sat(0.61*channel+0.17*pile+0.13*plush)
+        nap = -0.17*(1.0-pile)+0.15*plush
+        loft_h = 0.18*(channel-0.5)+0.12*(pile-0.5)+0.057*plush+0.018*yarn
+        sheen = 0.11*channel-0.073*plush
+    } else if r.pattern == "tartan" {
+        let across = loom_band(s,loft*0.47,aa)
+        let along = loom_band(t,loft*0.47,aa)
+        let fine1 = loom_band(abs(s-0.296)-0.037,0.018,aa)
+        let fine2 = loom_band(abs(t-0.296)-0.037,0.018,aa)
+        let cross = wave(7.0*u+6.0*v)*fade*r.micro
+        let plaid = mix(across,along,0.5+0.27*cross)
+        mark = sat(plaid*0.63+0.31*std.f32.max(fine1,fine2)+0.26*across*along)
+        let line = std.f32.max(loom_band(s,0.018,aa),loom_band(t,0.018,aa))
+        nap = 0.29*line+0.11*cross+0.13*yarn+0.12*fibre
+        loft_h = 0.055*cross+0.065*yarn+0.051*line+0.023*fuzz
+        sheen = 0.076*cross-0.12*line
+    } else if r.pattern == "matelasse" {
+        let arc = 0.011*wave(4.0*u)
+        let left = abs(loom_center(u+v+arc))
+        let right = abs(loom_center(u-v+arc))
+        let edge = std.f32.min(left,right)
+        let pouf = smooth(0.0,loft,edge)
+        let seam = loom_band(edge-0.057,0.018,aa)
+        let pearl = loom_band(length(left,right)-0.54,0.021,aa)*smooth(0.22,0.35,edge)
+        mark = sat(0.63*seam+0.3*pouf+0.34*pearl)
+        nap = -0.18*(1.0-pouf)+0.086*yarn+0.085*fibre
+        loft_h = 0.235*(pouf-0.45)+0.049*seam-0.076*pearl+0.023*yarn
+        sheen = -0.11*mark+0.04*fuzz
+    } else if r.pattern == "slub" {
+        let flax = loom_grain(x/f,y/f,k*2,k*9,r.seed+126)
+        let linen = loom_grain(x/f,y/f,k*11,k*2,r.seed+179)
+        let bulge = smooth(0.49-loft*0.72,0.56,std.f32.max(flax,linen))
+        let cross = wave(5.0*u+0.17*linen)*wave(5.0*v+0.21*flax)*fade
+        mark = sat(0.18+0.41*bulge+0.23*cross+0.13*yarn+0.14*linen)
+        nap = 0.21*cross+0.23*fibre+0.21*fuzz
+        loft_h = 0.123*bulge+0.073*cross+0.059*yarn+0.043*fuzz
+        sheen = 0.063*cross-0.13*bulge
+    } else {
+        let drift = loom_grain(x/f,y/f,4,k*2,r.seed+191)
+        let pile = smooth(-loft,loft,0.73*b+drift+0.37*a)
+        let plush = 0.73*fibre+0.75*fuzz+micro
+        mark = sat(0.043+0.43*pile+0.12*plush)
+        nap = 0.14*drift+0.33*plush
+        loft_h = 0.067*drift+0.043*plush
+        sheen = 0.207*pile+0.054*plush-0.115
+    }
+    let dye = tint(base,accent,mark)
+    p.mask = mark
+    p.col = mul(dye,1.0+0.105*a+0.049*b+0.085*micro+nap+0.19*rubbed)
+    p.h = 0.5+0.025*a+0.018*b+0.016*micro+loft_h-0.049*rubbed
+    p.rough = r.roughness+0.057*a+0.084*micro+sheen-0.13*rubbed
+}
+
+// Relief drives both the polishing of the upper skin and pigment in low areas.
+// Tooling, pebbling and ray skin share only their fine pores and wear model.
+priv fn loom_hide(r: Recipe,x: f32,y: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,pitch: f32,aa: f32,mut p: Surface) {
+    let k = r.scale
+    let f = k.to_f32()
+    let u = x+0.033*a+0.019*b+0.009*micro
+    let v = y+0.026*b+0.021*a
+    let s = abs(loom_center(u))
+    let t = abs(loom_center(v))
+    let pore = smooth(0.27,0.02,cell(u/f,v/f,k*9,r.seed+511).f1)*r.micro*smooth(11.0,33.0,pitch)
+    let flex = cell((u+0.038*micro)/f,(v+0.044*micro)/f,k*3,r.seed+317)
+    let wrinkle = smooth(0.15,0.013,flex.edge)*sat(0.39+0.56*a+0.41*b+0.29*micro)
+    let pressure = 0.41+0.81*r.shape
+    let relief: f32 = 0.0
+    let mark: f32 = 0.0
+    let face: f32 = 0.0
+    if r.pattern == "tooled" {
+        let frame = abs(s+t-0.5)
+        let bevel = loom_band(frame,0.043,aa)
+        let cut = loom_band(frame-0.065,0.016,aa)
+        let petal = loom_leaf(s-0.123+0.48*(t-0.126),t-0.126,0.041,0.121)
+        let fleur = loom_band(petal,0.016,aa)
+        let bead = smooth(0.073+aa,0.0,length(s,t))
+        let outer = std.f32.max(0.5-s,0.5-t)
+        let inner = std.f32.min(0.5-s,0.5-t)
+        let rosette = loom_leaf(inner,outer-0.082,0.043,0.076)
+        let bud = smooth(aa,-aa,rosette)
+        let stud = loom_band(length(0.5-s,0.5-t),0.032,aa)
+        let edge = loom_band(length(0.5-s,0.5-t)-0.172,0.014,aa)
+        relief = 0.13*bevel-0.12*cut+0.084*fleur+0.107*bead+0.11*bud-0.105*edge+0.077*stud
+        mark = sat(0.49*bevel+0.35*fleur+0.58*bead+0.44*bud+0.61*stud)
+        face = 0.13+0.44*b-0.39*cut-0.46*edge
+    } else if r.pattern == "pebbled" {
+        let leather = cell((u+0.12*b+0.059*micro)/f,(v+0.171*a)/f,k,r.seed+13)
+        let pebble = smooth(0.0,0.34,leather.edge)
+        let fold = smooth(0.18,0.008,leather.edge)*sat(0.65+0.45*a+0.36*micro)
+        relief = 0.065*pebble-0.132*fold+0.071*b-0.077*wrinkle
+        mark = sat(0.19*pebble+0.23*b+0.147*micro)
+        face = pebble*0.52-0.61*fold
+    } else if r.pattern == "shagreen" {
+        let bead = cell((u+0.067*a)/f,(v+0.068*b)/f,k,r.seed+41)
+        let pearl = smooth(0.05,0.47,bead.edge)*smooth(0.61,0.0,bead.f1)
+        let wall = smooth(0.01,0.18,bead.edge)
+        let dot = smooth(0.15+aa,0.015,bead.f1)
+        relief = 0.15*pearl+0.136*(wall-0.52)-0.046*dot
+        mark = sat(0.54*pearl+0.16*wall+0.21*dot+0.046*b)
+        face = 0.74*pearl+0.42*wall-0.37
+    } else if r.pattern == "quilted" {
+        let left = abs(loom_center(u+v))
+        let right = abs(loom_center(u-v))
+        let seam = std.f32.min(left,right)
+        let pad = smooth(0.015,0.37,seam)
+        let thread = loom_band(seam-0.051,0.016,aa)*smooth(0.023,0.279,abs(loom_center(9.0*u)))
+        let button = smooth(0.107+aa,0.017,length(left,right))
+        relief = 0.244*(pad-0.55)+0.097*thread+0.158*button
+        mark = sat(0.75*thread+0.95*button+0.082*pad)
+        face = pad-0.53
+    } else {
+        let across = wave(u+v+0.25)
+        let along = wave(u-v+0.25)
+        let turn = smooth(-0.038,0.038,across*along)
+        let ribbon = mix(abs(across),abs(along),turn)
+        let seam = smooth(0.24,0.059,ribbon)
+        let score = loom_band(ribbon-0.47,0.058,aa*4.8)
+        relief = 0.156*(ribbon-0.36)-0.139*seam-0.057*score
+        mark = sat(0.59*turn+0.11*ribbon-0.08*seam)
+        face = 0.76*ribbon-0.92*seam-0.28*score-0.31
+    }
+    let wear = r.wear*smooth(0.04,0.58,a+0.61*b+0.43*micro+0.56*face)*sat(0.47+0.87*face)
+    p.mask = mark
+    let dye = tint(base,accent,sat(mark+wear*0.77))
+    p.col = mul(dye,1.0+0.16*a+0.117*b+0.21*micro+0.32*face-0.23*wrinkle-0.16*pore)
+    p.h = 0.51+0.046*a+0.041*b+0.057*micro+pressure*relief-0.077*wrinkle-0.069*pore
+    p.rough += 0.097*wrinkle+0.061*pore-0.14*face-0.12*mark-0.16*wear
+}
+
+pub fn library_loom(r: Recipe,u: f32,v: f32,a: f32,b: f32,micro: f32,base: RGB,accent: RGB,mut p: Surface) {
+    let f = r.scale.to_f32()
+    let x = u*f
+    let y = v*f
+    let pitch = r.resolution.to_f32()/f
+    let aa = std.f32.min(0.24,0.65/pitch)
+    if r.generator == "damascus" {
+        loom_steel(r,x,y,a,b,micro,base,accent,pitch,mut p)
+    } else if r.generator == "mail" {
+        loom_mail(r,x,y,a,b,micro,base,accent,aa,mut p)
+    } else if r.generator == "embroidery" {
+        loom_embroidery(r,x,y,a,b,micro,base,accent,pitch,aa,mut p)
+    } else if r.generator == "lace" {
+        loom_lace(r,x,y,a,b,micro,base,accent,pitch,aa,mut p)
+    } else if r.generator == "textile" {
+        loom_cloth(r,x,y,a,b,micro,base,accent,pitch,aa,mut p)
+    } else {
+        loom_hide(r,x,y,a,b,micro,base,accent,pitch,aa,mut p)
+    }
+}

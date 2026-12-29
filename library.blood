@@ -1,0 +1,100 @@
+namespace forge
+
+// The preset filename is the stable ID. A translated title is presentation only.
+pub fn preset_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let ids: Vec<str> = []
+    for file in std.sys.Fs.list("$root/presets")? {
+        if file.name.ends_with(".json") && !file.name.starts_with(".") {
+            ids.push(file.name[0..file.name.len()-5].clone())
+        }
+    }
+    ids.sort()
+    ids
+}
+
+@derive(std.Json)
+pub struct LibraryEntry {
+    id: str
+    name: str
+    description: str
+    category: str
+    generator: str
+    pattern: str
+    tags: Vec<str>
+    color: str
+    accent: str
+    shader: str
+    tile_size: f32
+    seed: u32
+}
+
+pub fn library_match(text: str,words: Vec<str>) -> bool {
+    let key = std.text.lower(text)
+    for word in words {
+        if !word.is_empty() && !key.contains(word) { return false }
+    }
+    true
+}
+
+pub fn library(root: str,args: Vec<str>,language: str) -> u8 needs { std.sys.Fs,std.sys.Stdio } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    let generator = arg(args,"--generator","")
+    if !generator.is_empty() && !generators().contains(generator) { return error("Unknown generator") }
+    let category = arg(args,"--category","")
+    let wanted = arg(args,"--material","")
+    let words = std.text.lower(arg(args,"--query","")).split(" ")
+    let locales = std.json.decode<std.json.Value>(std.sys.Fs.read_text("$root/locales/en.json")?)?
+    let aliases = std.json.decode<std.json.Value>(std.sys.Fs.read_text("$root/locales/library.json")?)?
+    let items: Vec<LibraryEntry> = []
+    for id in preset_ids(root)? {
+        if !wanted.is_empty() && wanted != id { continue }
+        let r = std.json.decode<Recipe>(recipe_text(root,"$root/presets/$id.json")?)?
+        if !generator.is_empty() && generator != r.generator { continue }
+        if !category.is_empty() && category != r.category { continue }
+        let issue = validate(r)
+        if !issue.is_empty() { return error("$id $issue") }
+        let key = "$id ${r.name} ${r.description} ${r.generator} ${r.pattern} ${r.category} ${r.shader}"
+        for tag in r.tags { key.push(" $tag") }
+        for path in [r.generator.clone(),r.category.clone(),"${r.generator}.${r.pattern}"] {
+            if aliases.get_view(path) is .Some(entry) { key.push(" ${entry.encode()}") }
+        }
+        if locales.get_view("presets") is .Some(entries) {
+            if entries.get_view(id) is .Some(label) {
+                let en = std.json.decode<EnglishPreset>(label.encode())?
+                key.push(" ${en.name} ${en.description}")
+                if language == "en" {
+                    r.name = en.name.clone()
+                    r.description = en.description.clone()
+                }
+            }
+        }
+        if library_match(key,words) {
+            items.push(LibraryEntry { id:id.clone(),name:r.name.clone(),description:r.description.clone(),
+                category:r.category.clone(),generator:r.generator.clone(),pattern:r.pattern.clone(),tags:r.tags.clone(),
+                color:r.color.clone(),accent:r.accent.clone(),shader:r.shader.clone(),tile_size:r.tile_size,seed:r.seed })
+        }
+    }
+    if !wanted.is_empty() && items.is_empty() { return error("No matching material") }
+    std.sys.Stdio.write_out("{\"version\":1,\"count\":${items.len()},\"items\":${std.json.encode(items)}}\n")?
+    0
+}
+
+test "library search uses both alphabets and every word" {
+    assert library_match("СТАЛЬ с насечками Silver",["silver","стал"])
+    assert !library_match("Фарфор",["фарф","жемчуг"])
+}
+test "every registered generator has legal patterns and stable encoding" {
+    let names = generators()
+    assert names.len() == 32
+    assert enum_id(names,"pattern") == 12
+    for i in 0..names.len() {
+        let name = names[i]
+        assert enum_id(names,name) == i.to_u32()
+        let patterns = choices(name)
+        assert !patterns.is_empty()
+        for j in 0..patterns.len() {
+            assert !patterns[j].is_empty() && enum_id(patterns,patterns[j]) == j.to_u32()
+            let recipe = Recipe { version:1,name:"Probe",generator:name.clone(),pattern:patterns[j].clone() }
+            assert validate(recipe).is_empty()
+        }
+    }
+}

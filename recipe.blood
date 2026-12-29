@@ -76,7 +76,7 @@ pub fn valid_color(s: str) -> bool {
 pub fn one(s: str, options: str) -> bool { !s.is_empty() && !s.contains("|") && options.contains("|${s}|") }
 pub fn validate(r: Recipe) -> str {
     if r.version != 1 || r.name.is_empty() { return "Expected version 1 and a name" }
-    if !one(r.generator,"|metal|leather|fabric|skin|eye|stone|wood|nature|fantasy|hair|noise|pattern|source|") { return "Unknown generator" }
+    if !generators().contains(r.generator) { return "Unknown generator" }
     if !choices(r.generator).contains(r.pattern) { return "Unknown pattern for this generator. See textureforge patterns" }
     if r.resolution < 32 || r.resolution > 8192 || r.scale < 1 || r.scale > 128 || r.rotation % 90 != 0 || r.rotation > 270 || r.seed > 1000000000 { return "Invalid resolution, scale, rotation or seed" }
     if !valid_color(r.color) || !valid_color(r.accent) || !unit(r.roughness) || !unit(r.metallic) || !unit(r.depth) || !unit(r.wear) || !unit(r.micro) || !unit(r.glow) || !unit(r.shape) || r.tile_size < 0.001 || r.tile_size > 10000.0 || r.units != "m" { return "Invalid color, physical scale or surface parameter" }
