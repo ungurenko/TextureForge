@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "id": "sky_chorus",
+  "name": "Sky Chorus",
+  "duration": 2.5,
+  "events": [
+    {
+      "id": "release",
+      "time": 0.925
+    },
+    {
+      "id": "hit",
+      "time": 1.2
+    },
+    {
+      "id": "settle",
+      "time": 1.8
+    }
+  ],
+  "layers": [
+    {
+      "id": "flight_feathers",
+      "name": "Flight Feathers",
+      "enabled": true,
+      "preset": "frost_lance",
+      "shape": "wing",
+      "anchor": "source",
+      "event": "release",
+      "start": -0.3375,
+      "duration": 1.425,
+      "color": "#6ECCFF",
+      "count": 11,
+      "seed": 49073,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.98,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.06,
+          "alpha": 0,
+          "spin": -28,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.219298,
+          "x": 0,
+          "y": 1.1,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.79,
+          "alpha": 0.91,
+          "spin": -8,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.429825,
+          "x": 0,
+          "y": 1.19,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.19,
+          "alpha": 1,
+          "spin": 6,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.649123,
+          "x": 0,
+          "y": 1.22,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.04,
+          "alpha": 0.81,
+          "spin": 10,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 1.66,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.37,
+          "alpha": 0,
+          "spin": 28,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "inner_down",
+      "name": "Inner Down",
+      "enabled": true,
+      "preset": "frost_charm",
+      "shape": "wing",
+      "anchor": "source",
+      "event": "hit",
+      "start": -0.5125,
+      "duration": 1.1125,
+      "color": "#FFF1B6",
+      "count": 7,
+      "seed": 33325,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.12,
+          "alpha": 0,
+          "spin": -17,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.292135,
+          "x": 0,
+          "y": 1.03,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.65,
+          "alpha": 0.85,
+          "spin": -5,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.51236,
+          "x": 0,
+          "y": 1.1,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.8,
+          "alpha": 0.93,
+          "spin": -13,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 1.42,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.36,
+          "alpha": 0,
+          "spin": 16,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "dawn",
+      "name": "Dawn",
+      "enabled": true,
+      "preset": "aura_dawn",
+      "shape": "effect",
+      "anchor": "source",
+      "event": "hit",
+      "start": -0.45,
+      "duration": 1.025,
+      "color": "#7CD8FD",
+      "count": 1,
+      "seed": 13206,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.045,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.16,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.439024,
+          "x": 0,
+          "y": 0.045,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.14,
+          "alpha": 0.68,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.11,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.28,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "grace",
+      "name": "Grace",
+      "enabled": true,
+      "preset": "frost_lance",
+      "shape": "ribbon",
+      "anchor": "source",
+      "event": "hit",
+      "start": -0.3625,
+      "duration": 0.6475,
+      "color": "#80F1FF",
+      "count": 3,
+      "seed": 15934,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 1.15,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.06,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.312741,
+          "x": 0,
+          "y": 1.68,
+          "z": 0.11,
+          "travel": 0.48,
+          "scale": 0.72,
+          "alpha": 0.95,
+          "spin": 25,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.559846,
+          "x": 0,
+          "y": 0.76,
+          "z": 0,
+          "travel": 1,
+          "scale": 0.57,
+          "alpha": 0.97,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.23,
+          "z": 0,
+          "travel": 1,
+          "scale": 0.1,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "resonance",
+      "name": "Resonance",
+      "enabled": true,
+      "preset": "aura_spell",
+      "shape": "ring",
+      "anchor": "source",
+      "event": "hit",
+      "start": -0.11,
+      "duration": 0.86,
+      "color": "#A1EFFF",
+      "count": 3,
+      "seed": 29698,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.08,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.12,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.151163,
+          "x": 0,
+          "y": 0.085,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.87,
+          "alpha": 0.93,
+          "spin": 12,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.680233,
+          "x": 0,
+          "y": 0.16,
+          "z": 0,
+          "travel": 0,
+          "scale": 2.1,
+          "alpha": 0.38,
+          "spin": 50,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.19,
+          "z": 0,
+          "travel": 0,
+          "scale": 2.3,
+          "alpha": 0,
+          "spin": 80,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "chime",
+      "name": "Chime",
+      "enabled": true,
+      "preset": "impact_shatter",
+      "shape": "burst",
+      "anchor": "source",
+      "event": "hit",
+      "start": -0.075,
+      "duration": 0.85,
+      "color": "#FFF0AD",
+      "count": 20,
+      "seed": 16058,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 1.25,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.03,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.147059,
+          "x": 0,
+          "y": 1.23,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.7,
+          "alpha": 1,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 1.51,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.68,
+          "alpha": 0,
+          "spin": 20,
+          "ease": "smooth"
+        }
+      ]
+    }
+  ]
+}

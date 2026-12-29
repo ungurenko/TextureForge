@@ -1,6 +1,6 @@
 # VFX Studio
 
-Press **⇧⌘V** to open VFX Studio in TextureForge 0.6.0. Choose **Glacier Heart** and press **Space**. Watch the crystal condense, leave the palm, break on impact and fade.
+Press **⇧⌘V** to open VFX Studio in TextureForge 0.7.0. Choose **Glacier Heart** and press **Space**. Watch the crystal condense, leave the palm, break on impact and fade.
 
 ![Glacier Heart in the TextureForge editor](vfx-studio.png)
 

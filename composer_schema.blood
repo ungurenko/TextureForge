@@ -1,0 +1,114 @@
+namespace forge
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Composition {
+    version: u64
+    id: str
+    name: str
+    duration: f64
+    events: Vec<ComposerEvent>
+    layers: Vec<ComposerLayer>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ComposerEvent { id: str, time: f64 }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ComposerLayer {
+    id: str
+    name: str
+    enabled: bool
+    preset: str
+    shape: str
+    anchor: str
+    event: str
+    start: f64
+    duration: f64
+    color: str
+    count: u64
+    seed: u32
+    keys: Vec<ComposerKey>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ComposerKey {
+    t: f64
+    x: f64, y: f64, z: f64
+    travel: f64, scale: f64, alpha: f64, spin: f64
+    ease: str
+}
+
+priv fn check_keys(keys: Vec<ComposerKey>) -> str {
+    if keys.len() < 2 || keys.len() > 64 { return "Expected 2..64 keys" }
+    if keys[0].t != 0.0 || keys[keys.len()-1].t != 1.0 { return "Keys must start at 0 and end at 1" }
+    let previous: f64 = -1.0
+    for i in 0..keys.len() {
+        let key = keys[i]
+        if !(key.t > previous && key.t <= 1.0) { return "Key $i — times must strictly increase in 0..1" }
+        previous = key.t
+        if !one(key.ease,"|linear|smooth|hold|") { return "Key $i — use linear, smooth or hold" }
+        if !(key.travel >= 0.0 && key.travel <= 1.0) { return "Key $i — travel must be in 0..1" }
+        if !(key.scale >= 0.0 && key.scale <= 12.0) { return "Key $i — scale must be in 0..12" }
+        if !(key.alpha >= 0.0 && key.alpha <= 1.0) { return "Key $i — alpha must be in 0..1" }
+        if !(key.x >= -100.0 && key.x <= 100.0 && key.y >= -100.0 && key.y <= 100.0 && key.z >= -100.0 && key.z <= 100.0) {
+            return "Key $i — position offsets must be in -100..100 m"
+        }
+        if !(key.spin >= -36000.0 && key.spin <= 36000.0) { return "Key $i — spin must be in -36000..36000 degrees" }
+    }
+    ""
+}
+
+priv fn check_layer(track: ComposerLayer) -> str {
+    if !vfx_label(track.name) { return "Expected a name without control characters" }
+    if !vfx_id(track.preset) { return "Invalid preset id" }
+    if !one(track.shape,"|effect|wing|jaw|tendril|ring|ribbon|burst|") { return "Unknown shape" }
+    if !one(track.anchor,"|source|target|world|") { return "Use source, target or world for anchor" }
+    if !valid_color(track.color) { return "Expected a #RRGGBB color" }
+    if track.count == 0 || track.count > 32 { return "Count must be in 1..32" }
+    if track.seed > 2147483647 { return "Seed must be in 0..2147483647" }
+    if !(track.duration >= 0.05 && track.duration <= 30.0) { return "Duration must be in 0.05..30 s" }
+    check_keys(track.keys)
+}
+
+// Return absolute start times in source order. Keep the artist's event links
+// and offsets intact in the editable composition, including inactive layers.
+pub fn composer_starts(scene: Composition) -> Vec<f64> fails { VfxError } {
+    if scene.version != 1 { fail VfxError { message:"Expected composition version 1" } }
+    if !vfx_id(scene.id) { fail VfxError { message:"Invalid composition id" } }
+    if !vfx_label(scene.name) { fail VfxError { message:"Expected a composition name without control characters" } }
+    if !(scene.duration >= 0.1 && scene.duration <= 30.0) { fail VfxError { message:"Duration must be in 0.1..30 s" } }
+    if scene.events.len() > 32 { fail VfxError { message:"Expected at most 32 events" } }
+    if scene.layers.is_empty() || scene.layers.len() > 32 { fail VfxError { message:"Expected 1..32 layers" } }
+    let times = Map.new<str,f64>()
+    for marker in scene.events {
+        if !vfx_id(marker.id) || times.contains(marker.id) { fail VfxError { message:"Invalid or duplicate event id '${marker.id}'" } }
+        if !(marker.time >= 0.0 && marker.time <= scene.duration) {
+            fail VfxError { message:"Event ${marker.id} lies outside the composition" }
+        }
+        times.insert(marker.id.clone(),marker.time)
+    }
+    let ids = Set.new<str>()
+    let starts = Vec.with_capacity<f64>(scene.layers.len())
+    for track in scene.layers {
+        if !vfx_id(track.id) || !ids.insert(track.id.clone()) { fail VfxError { message:"Invalid or duplicate layer id '${track.id}'" } }
+        let issue = check_layer(track)
+        if !issue.is_empty() { fail VfxError { message:"Layer ${track.id} — $issue" } }
+        let start = track.start
+        if !track.event.is_empty() {
+            let .Some(time) = times.lookup(track.event) else {
+                fail VfxError { message:"Layer ${track.id} — unknown event '${track.event}'" }
+            }
+            start += time
+        }
+        // Allow only rounding loss at scene boundaries, e.g. 0.1 + 0.2.
+        if !(start >= -1e-12 && start+track.duration <= scene.duration+1e-12) {
+            fail VfxError { message:"Layer ${track.id} lies outside the composition" }
+        }
+        starts.push(std.num.max(0.0,start))
+    }
+    starts
+}

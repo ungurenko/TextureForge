@@ -1,6 +1,31 @@
 # TextureForge VFX for Unity URP
 
-Use Unity 6 with the Universal Render Pipeline active and Linear color space. The kit includes a runtime component, an editor menu, four shaders and their shared HLSL. It works without VFX Graph, external texture packs, scripts from a game, camera texture overrides or network access.
+Use Unity 6 with the Universal Render Pipeline active and Linear color space. The kit includes two runtime components, two editor actions, five shaders and their shared HLSL. It works without VFX Graph, external texture packs, scripts from a game, camera texture overrides or network access.
+
+## Play a composition
+
+1. Copy the full **VFX** folder from TextureForge 0.7 into **Assets/TextureForge/**. In the Mac app you can export the kit from the Composer file menu.
+2. Open Composer with **⇧⌘K**, choose an example, then use **Export for Unity**. Copy its complete export directory under **Assets/**. Keep the nested effect directories beside **manifest.json**.
+3. Select **manifest.json** and choose **Tools → TextureForge → Create Composer Prefab**. Drag the resulting prefab into the scene. Bind **Socket** and **Destination** to transforms or leave them empty to use the player position. Press Play.
+4. To update the prefab, keep the same composition ID, replace the data in place, preserve Unity metadata and run the menu again. The importer refuses to overwrite a prefab that belongs to another manifest.
+
+The editable document is **composition.json**. Blood resolves timing, samples the seven motion channels and generates the nested VFX kits. The Unity player reads the exported **manifest.json**. It needs no runtime compiler. Objects are positioned in world space with Y up.
+
+```csharp
+// With Auto Play off, bind a caster and an opponent, then start the sequence.
+player.Bind(palm, opponent);
+player.Play();
+
+// Alternatively, give a replay or animation controller ownership of the clock.
+player.Sample(player.CueTime("hit"), palm.position, opponent.position);
+player.Stop();
+```
+
+`Play()` raises `Marker` once for each crossed event in chronological order. By default `Sample(seconds, source, target)` takes over silently. Pass a fourth argument with the previous timestamp to dispatch forward crossings during manual playback. Call `Stop()` on interruption. Let the host simulation own damage and rewards. Disable **Use Lights** if the scene already manages local lights. For mobile, export with the mobile profile and enable **Reduced Detail** on the component to simplify procedural geometry.
+
+For a moving group, set `targetRadiusScale` to fit the footprint of target-anchored rings and tendrils without changing their height. The default is 1.
+
+To load from a Resources folder, call `LoadResources("VFX/Example")` on a component with Auto Play off. Keep the same directory structure and set every nested field.png to linear colour with alpha preserved. The menu importer configures the textures for prefab users.
 
 ## First effect
 

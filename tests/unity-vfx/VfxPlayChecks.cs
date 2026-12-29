@@ -20,6 +20,8 @@ public static class VfxPlayChecks
     private static int firstFrame, lastFrame, checkpoint;
     private static float paused;
     private static ForgeEffect player;
+    private static ForgeComposition score;
+    private static string cues;
     private static Transform socket;
     private static readonly Vector3 Target = new Vector3(3.2f, .34f, -.61f);
 
@@ -64,6 +66,18 @@ public static class VfxPlayChecks
             player.SizeMultiplier = 1.5f;
             player.Bind(socket);
             player.Play(true);
+            var composition = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Compositions/abyssal_bloom/abyssal_bloom.prefab");
+            score = Object.Instantiate(composition, socket).GetComponent<ForgeComposition>();
+            Check(score.IsPlaying, "Composition did not auto-play.");
+            score.Bind(socket, null);
+            score.targetRadiusScale = 1.4f;
+            cues = "";
+            score.Marker += id => {
+                cues += "/" + id;
+                if (id == "hit") score.Stop();
+            };
+            score.Play();
         }
         catch (Exception ex) { Fail(ex); }
     }
@@ -94,6 +108,11 @@ public static class VfxPlayChecks
             }
             else if (checkpoint == 2 && age >= 187)
             {
+                Check(!score.IsPlaying && cues == "/release/hit", "Composer advance, callback stop or marker order.");
+                score.autoPlay = false;
+                score.gameObject.SetActive(false);
+                score.gameObject.SetActive(true);
+                Check(!score.IsPlaying, "Pooled composition restarted.");
                 Check(player.Stage == ForgeStage.Hold && player.IsPlaying, "Manual hold expired.");
                 Check((player.Center - socket.position - Vector3.up * .255f).magnitude < .0001f, "Lost moving socket.");
                 Light light = Lights().Single();
@@ -143,12 +162,13 @@ public static class VfxPlayChecks
     {
         try
         {
-            if (player || Resources.FindObjectsOfTypeAll<GameObject>().Any(go => go.name == "TextureForge VFX ice_orb"))
+            if (player || score || Resources.FindObjectsOfTypeAll<GameObject>().Any(go =>
+                go.name == "TextureForge VFX ice_orb" || go.name == "TextureForge • score"))
             {
                 EditorApplication.delayCall += VerifyCleanup;
                 return;
             }
-            Debug.Log("TF_PASS Play mode auto-start, pause, bind, hold, release, hit, light, pooled reuse and destruction.");
+            Debug.Log("TF_PASS Play mode Composer events, callback stop, auto-start, pause, bind, hold, release, hit, light, pooled reuse and destruction.");
             Finish(0);
         }
         catch (Exception ex) { Fail(ex); }

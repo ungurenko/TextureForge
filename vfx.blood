@@ -36,7 +36,7 @@ priv fn vfx_options(args: Vec<str>) -> str {
     ""
 }
 
-priv fn read_vfx(path: str,preset: str) -> VfxRecipe needs { std.sys.Fs } fails { VfxError } {
+pub fn read_vfx(path: str,preset: str) -> VfxRecipe needs { std.sys.Fs } fails { VfxError } {
     let source = std.sys.Fs.read_regular_bounded(path,VFX_RECIPE_BYTES) catch {
         std.sys.IoError { .. } => { fail VfxError { message:"Cannot read VFX recipe $path (maximum 64 KiB)" } }
     }
@@ -75,7 +75,7 @@ priv struct VfxReport {
     out: str
 }
 
-priv fn write_vfx(r: VfxRecipe,b: VfxBudget,timeline: VfxTimeline,out: str) needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
+pub fn write_vfx(r: VfxRecipe,b: VfxBudget,timeline: VfxTimeline,out: str) needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
     let effect = vfx_json(r)?
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { fail VfxError { message:"Output directory must be empty" } }
     std.sys.Fs.make_dir_all(out)?

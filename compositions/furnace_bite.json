@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "id": "furnace_bite",
+  "name": "Furnace Bite",
+  "duration": 2.5,
+  "events": [
+    {
+      "id": "release",
+      "time": 0.925
+    },
+    {
+      "id": "hit",
+      "time": 1.2
+    },
+    {
+      "id": "settle",
+      "time": 1.8
+    }
+  ],
+  "layers": [
+    {
+      "id": "fault",
+      "name": "Fault",
+      "enabled": true,
+      "preset": "portal_cinder",
+      "shape": "ring",
+      "anchor": "target",
+      "event": "release",
+      "start": -0.3175,
+      "duration": 1.2175,
+      "color": "#FF731F",
+      "count": 5,
+      "seed": 16740,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.032,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.1,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.264887,
+          "x": 0,
+          "y": 0.052,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.16,
+          "alpha": 0.78,
+          "spin": 16,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.486653,
+          "x": 0,
+          "y": 0.07,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.9,
+          "alpha": 0.97,
+          "spin": 21,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.09,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.5,
+          "alpha": 0,
+          "spin": 48,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "ivory_fangs",
+      "name": "Ivory Fangs",
+      "enabled": true,
+      "preset": "fire_sulfur",
+      "shape": "jaw",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.4425,
+      "duration": 1.075,
+      "color": "#FF721D",
+      "count": 7,
+      "seed": 36921,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": -0.52,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.2,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.253488,
+          "x": 0,
+          "y": -0.09,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.25,
+          "alpha": 0.98,
+          "spin": 3,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.411628,
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.24,
+          "alpha": 1,
+          "spin": 8,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.546512,
+          "x": 0,
+          "y": 0.055,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.11,
+          "alpha": 0.93,
+          "spin": 12,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": -0.71,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.82,
+          "alpha": 0,
+          "spin": 20,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "magma",
+      "name": "Magma",
+      "enabled": true,
+      "preset": "fire_cinder",
+      "shape": "effect",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.43,
+      "duration": 0.9575,
+      "color": "#FF591F",
+      "count": 1,
+      "seed": 15965,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.08,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.22,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.373368,
+          "x": 0,
+          "y": 0.18,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.4,
+          "alpha": 0.95,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.14,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.47,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "slag",
+      "name": "Slag",
+      "enabled": true,
+      "preset": "impact_dust",
+      "shape": "burst",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.05,
+      "duration": 0.7,
+      "color": "#FFC369",
+      "count": 30,
+      "seed": 13113,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.34,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.01,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.185714,
+          "x": 0,
+          "y": 0.56,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.91,
+          "alpha": 1,
+          "spin": 4,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.44,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.82,
+          "alpha": 0,
+          "spin": 25,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "aftershock",
+      "name": "Aftershock",
+      "enabled": true,
+      "preset": "impact_flash",
+      "shape": "ring",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.005,
+      "duration": 0.6425,
+      "color": "#FF4915",
+      "count": 2,
+      "seed": 33046,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.11,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.28,
+          "alpha": 0,
+          "spin": 18,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.264591,
+          "x": 0,
+          "y": 0.047,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.51,
+          "alpha": 0.85,
+          "spin": 28,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.04,
+          "z": 0,
+          "travel": 0,
+          "scale": 2.12,
+          "alpha": 0,
+          "spin": 35,
+          "ease": "smooth"
+        }
+      ]
+    }
+  ]
+}

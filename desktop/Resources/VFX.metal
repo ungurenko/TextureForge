@@ -29,6 +29,7 @@ float3 object(float3 v, constant Params &u) {
     return v;
 }
 float3 environment(float3 dir, constant Params &u, float energy) {
+    if (u.options.y < 0) return float3(0); // isolated composer layer, screen blended
     float3 dark = float3(0.032,0.052,0.076);
     float3 pale = float3(0.87,0.888,0.907);
     float3 bg = mix(dark,pale,u.options.x);

@@ -20,6 +20,7 @@ namespace TextureForge.VFX
         private readonly float seed;
         private Light light;
         private SampleFrame frame;
+        private float layerAlpha = 1;
         private float time, flow, spin, energy, diameter, size, scatter, pulse;
 
         public ForgeRenderer(GameObject owner, EffectData data)
@@ -90,11 +91,12 @@ namespace TextureForge.VFX
         {
             material.SetFloat("_Clock", time);
             material.SetFloat("_Energy", energy);
-            material.SetFloat("_Opacity", recipe.opacity * Mathf.Min(1, frame.energy * 2));
+            material.SetFloat("_Opacity", recipe.opacity * layerAlpha * Mathf.Min(1, frame.energy * 2));
         }
 
-        public void Draw(SampleFrame sample, float clock, float scale, Vector3 start, Vector3 center, int layer, bool useLight)
+        public void Draw(SampleFrame sample, float clock, float scale, Vector3 start, Vector3 center, int layer, bool useLight, float alpha = 1, float rotation = 0)
         {
+            layerAlpha = alpha;
             frame = sample;
             time = clock;
             flow = time * recipe.speed;
@@ -105,7 +107,7 @@ namespace TextureForge.VFX
             size = diameter * frame.size;
             scatter = frame.scatter;
 
-            root.transform.position = center;
+            root.transform.SetPositionAndRotation(center, Quaternion.Euler(0, rotation, 0));
             if (root.layer != layer)
             {
                 root.layer = layer;
@@ -122,10 +124,10 @@ namespace TextureForge.VFX
                 float body = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.08f, .73f, scatter));
                 shell.enabled = body > .001f;
                 shell.transform.localScale = Vector3.one * (size * body);
-                shellMaterial.SetFloat("_Opacity", recipe.opacity * body * Mathf.Min(1, frame.energy * 2));
+                shellMaterial.SetFloat("_Opacity", recipe.opacity * layerAlpha * body * Mathf.Min(1, frame.energy * 2));
                 // Leave the impact flash visible through the dissolving shell.
                 if (shellMaterial.HasProperty("_DepthWrite"))
-                    shellMaterial.SetFloat("_DepthWrite", scatter > 0 || recipe.opacity < .1f ? 0 : 1);
+                    shellMaterial.SetFloat("_DepthWrite", scatter > 0 || recipe.opacity * layerAlpha < .1f ? 0 : 1);
             }
             switch (recipe.generator)
             {
@@ -168,7 +170,7 @@ namespace TextureForge.VFX
             float radius = recipe.lightRadius * scale;
             light.enabled = true;
             light.range = radius;
-            light.intensity = radius * radius * energy * recipe.opacity * (.17f + .035f * pulse);
+            light.intensity = radius * radius * energy * layerAlpha * recipe.opacity * (.17f + .035f * pulse);
         }
 
         private static Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));

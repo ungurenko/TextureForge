@@ -110,29 +110,72 @@ public static class VfxChecks
 
     private static void CheckShaders()
     {
-        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield" })
+        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer" })
         {
-            var shader = Resources.Load<Shader>("TFVfx" + name);
+            var shader = Resources.Load<Shader>(name == "Composer" ? "TFComposer" : "TFVfx" + name);
             Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),
                 name + " shader " + (shader ? string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(m => m.message)) : "missing"));
         }
     }
 
+    public static void Composer()
+    {
+        Studio();
+        foreach (var id in new[] { "sky_chorus", "abyssal_bloom", "furnace_bite" })
+        {
+            string path = "Assets/Compositions/" + id + "/manifest.json";
+            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(ForgeCompositionImporter.Create(path)));
+            var prefab = ForgeCompositionImporter.Create(path);
+            Check(guid.Length > 0 && guid == AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(prefab)), "Changed GUID");
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            try
+            {
+                var player = root.GetComponent<ForgeComposition>();
+                string markers = "";
+                player.Marker += name => markers += "/" + name;
+                float hit = player.CueTime("hit");
+                Vector3 a = Vector3.zero, b = Vector3.right * .35f;
+                Color32[] Picture(string name) => Render(id + name, Vector3.up * .83f, 3.8f);
+                player.Sample(hit, a, b, 0);
+                var pixels = Picture("");
+                player.Sample(.71f, a, b);
+                player.Sample(hit, a, b, hit);
+                Check(markers == "/release/hit", id + " marker order or duplicates");
+                Check(pixels.SequenceEqual(Picture("-seek")), id + " seek diverged");
+                player.Stop();
+                Check(pixels.Zip(Picture("-off"), (x,y) => !x.Equals(y)).Count(d => d) > 400, id + " invisible");
+                player.reducedDetail = true;
+                player.Sample(hit, a, b);
+                Picture("-mobile");
+                player.Sample(player.Duration, a, b, hit);
+                Check(markers == "/release/hit/settle" && !player.IsPlaying, "Missing final event");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+        CheckShaders();
+        Debug.Log("TF_PASS Composer prefab reimport, markers, deterministic seek, quality and stop.");
+    }
+
     public static void Compile()
     {
         Studio();
-        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield" })
+        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer" })
         {
-            var shader = Resources.Load<Shader>("TFVfx" + name);
+            var shader = Resources.Load<Shader>(name == "Composer" ? "TFComposer" : "TFVfx" + name);
             var pass = ShaderUtil.GetShaderData(shader).GetSubshader(0).GetPass(0);
             foreach (var backend in new[] { ShaderCompilerPlatform.Metal, ShaderCompilerPlatform.Vulkan, ShaderCompilerPlatform.GLES3x })
             {
                 bool metal = backend == ShaderCompilerPlatform.Metal;
-                var variant = pass.CompileVariant(metal ? ShaderType.Fragment : ShaderType.Vertex, Array.Empty<string>(), backend,
-                    metal ? BuildTarget.StandaloneOSX : BuildTarget.Android);
-                Check(variant.Success && variant.ShaderData.Length > 0, backend + " " + name + " " +
-                    string.Join(", ", variant.Messages.Select(m => m.message)));
-                Debug.Log($"TF_COMPILED {name} {backend}");
+                // This editor exposes Android pass data through the vertex request.
+                var stages = metal ? new[] { ShaderType.Vertex, ShaderType.Fragment } : new[] { ShaderType.Vertex };
+                foreach (var stage in stages)
+                {
+                    var variant = pass.CompileVariant(stage, Array.Empty<string>(), backend,
+                        metal ? BuildTarget.StandaloneOSX : BuildTarget.Android);
+                    Check(variant.Success && variant.ShaderData.Length > 0, backend + " " + name + " " +
+                        string.Join(", ", variant.Messages.Select(m => m.message)));
+                    Debug.Log($"TF_COMPILED {name} {stage} {backend}");
+                }
             }
         }
         Debug.Log("TF_PASS Metal, Vulkan and OpenGL ES 3 compile.");

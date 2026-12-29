@@ -1,0 +1,73 @@
+namespace forge
+
+@derive(std.Json)
+pub struct ComposerManifest {
+    version: u64
+    id: str
+    name: str
+    duration: f64
+    events: Vec<ComposerEvent>
+    layers: Vec<ComposerTrack>
+}
+
+@derive(std.Json)
+pub struct ComposerTrack {
+    id: str
+    name: str
+    shape: str
+    preset: str
+    anchor: str
+    start: f64
+    duration: f64
+    color: str
+    count: u64
+    seed: u32
+    frames: Vec<ComposerFrame>
+}
+
+@derive(Copy, std.Json)
+pub struct ComposerFrame {
+    x: f64, y: f64, z: f64
+    travel: f64, scale: f64, alpha: f64, spin: f64
+}
+
+priv fn composer_frame(a: ComposerKey,b: ComposerKey,t: f64) -> ComposerFrame {
+    let u = (t-a.t)/(b.t-a.t)
+    let w = if t >= b.t { 1.0 } else if a.ease == "hold" { 0.0 } else if a.ease == "smooth" { u*u*(3.0-2.0*u) } else { u }
+    let v = 1.0-w
+    ComposerFrame {
+        x:a.x*v+b.x*w, y:a.y*v+b.y*w, z:a.z*v+b.z*w,
+        travel:a.travel*v+b.travel*w, scale:a.scale*v+b.scale*w,
+        alpha:a.alpha*v+b.alpha*w, spin:a.spin*v+b.spin*w
+    }
+}
+
+// One forward pass through the keys. The outgoing key controls the whole
+// interval, including multi-turn rotation and jumps at the end of a hold.
+pub fn composer_frames(keys: Vec<ComposerKey>,duration: f64) -> Vec<ComposerFrame> {
+    let intervals = std.f64.floor(duration*60.0+0.5).to_u64()
+    let frames = Vec.with_capacity<ComposerFrame>(intervals+1)
+    let next: u64 = 1
+    for i in 0..=intervals {
+        let t = i.to_f64()/intervals.to_f64()
+        while t > keys[next].t { next += 1 }
+        frames.push(composer_frame(keys[next-1],keys[next],t))
+    }
+    frames
+}
+
+pub fn composer_manifest(scene: Composition,starts: Vec<f64>) -> ComposerManifest {
+    let layers: Vec<ComposerTrack> = []
+    for i in 0..scene.layers.len() {
+        let track = scene.layers[i]
+        if !track.enabled { continue }
+        layers.push(ComposerTrack {
+            id:track.id.clone(), name:track.name.clone(), shape:track.shape.clone(),
+            preset:track.preset.clone(), anchor:track.anchor.clone(), start:starts[i],
+            duration:track.duration, color:track.color.clone(), count:track.count, seed:track.seed,
+            frames:composer_frames(track.keys,track.duration)
+        })
+    }
+    ComposerManifest { version:scene.version,id:scene.id.clone(),name:scene.name.clone(),
+        duration:scene.duration,events:scene.events.clone(),layers:move layers }
+}

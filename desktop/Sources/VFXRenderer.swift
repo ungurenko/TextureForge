@@ -21,6 +21,7 @@ struct VFXCamera: Equatable {
     var pitch: Float = 0.227
     var zoom: Float = 1
     var path = false
+    var composing = false
     var grid = true
     var light = false
     var diameter: Float = 0.21
@@ -66,7 +67,7 @@ private struct VFXUniforms {
         let lift = Float(effect.lift) / d
         scene = V(scale, lift, camera.layers.contains(.mist) ? Float(effect.mist) : 0, Float(effect.lightRadius) / d)
         seed = V(Float(effect.seed % 65521) / 65521, Float(effect.quality.index), Float(sample.stage), sample.progress)
-        let flight = effect.timeline.flight > 0
+        let flight = !camera.composing && effect.timeline.flight > 0
         let point = SIMD3<Float>(0, lift - camera.lift / d, 0)
         let delta = SIMD3<Float>(flight ? 3.65 : 0, flight ? 0.09 - point.y : 0, 0)
         let current = point + delta * sample.travel
@@ -77,6 +78,7 @@ private struct VFXUniforms {
         var aim = SIMD3<Float>(full ? delta.x / 2 : current.x, 0, 0)
         if kind == .fire || kind == .smoke { aim.y += 0.29 }
         if kind == .aura || kind == .frost { aim.y += 0.14 }
+        if camera.composing { aim = .zero }
         let framing: Float
         switch kind {
         case .fire, .smoke: framing = 4.0
@@ -87,7 +89,7 @@ private struct VFXUniforms {
         }
         let aspect = Float(width) / Float(max(1, height))
         let lens = Float(2.94) * min(1, aspect) * camera.zoom
-        let distance = 2.0 * (full ? max(framing, 8.45 / min(1.8, max(1, aspect))) : framing)
+        let distance: Float = camera.composing ? 9 : 2.0 * (full ? max(framing, 8.45 / min(1.8, max(1, aspect))) : framing)
         let (sy, cy) = (sin(camera.yaw), cos(camera.yaw))
         let (sp, cp) = (sin(camera.pitch), cos(camera.pitch))
         let dir = SIMD3<Float>(sy * cp, -sp, cy * cp)
@@ -98,7 +100,7 @@ private struct VFXUniforms {
         center = V(current, max(0.00001, scale * sample.size))
         origin = V(point, -max(0.77, camera.lift / d))
         func visible(_ layer: VFXLayer) -> Float { camera.layers.contains(layer) ? 1 : 0 }
-        options = V(camera.light ? 1 : 0, camera.grid ? 1 : 0, flight ? 1 : 0, visible(.trails))
+        options = V(camera.light ? 1 : 0, camera.composing ? -1 : camera.grid ? 1 : 0, flight ? 1 : 0, visible(.trails))
         layers = V(visible(.core), visible(.shards), visible(.mist), visible(.particles))
     }
 }

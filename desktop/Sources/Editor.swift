@@ -41,15 +41,22 @@ struct HistoryState: Equatable {
 final class Editor: ObservableObject {
     let preferences: UserDefaults
     @Published var language: AppLanguage {
-        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage"); studio.language = language; effects?.language = language }
+        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage"); studio.language = language; effects?.language = language; composer.language = language }
     }
     private(set) var presetLabels: [String: (source: Recipe, english: PresetCatalog.Entry)] = [:]
     let studio: MaterialStudio
     let effects: VFXStudio?
+    let composer: Composer
+    @Published var inComposer = false
     @Published var inVFX = false {
         didSet {
             guard inVFX != oldValue else { return }
-            if inVFX { effects?.start() } else { effects?.suspend() }
+            if inVFX {
+                if !inComposer { effects?.start() }
+            } else {
+                inComposer = false
+                effects?.suspend()
+            }
         }
     }
     @Published var inStudio = false
@@ -147,6 +154,7 @@ final class Editor: ObservableObject {
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         studio = MaterialStudio(engine: root, temporary: tmp, support: support)
         effects = VFXStudio(root: root, temporary: tmp, support: support, preferences: preferences, language: initialLanguage)
+        composer = Composer(root: root, support: support, library: effects?.library ?? [], language: initialLanguage)
         studio.language = language
         favorites = Set(preferences.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
         patterns = PatternCatalog.load(executable: root.appendingPathComponent("bin/textureforge"))
@@ -250,7 +258,16 @@ final class Editor: ObservableObject {
             library.first { $0.generator == "hair" && $0.pattern == pattern }
         }
     }
+    func enterComposer() {
+        guard effects != nil else { error = ui("Не найдена библиотека эффектов."); return }
+        inLibrary = false
+        inStudio = false
+        if inVFX { effects?.suspend() }
+        inComposer = true
+        inVFX = true
+    }
     func enterVFX() {
+        if inComposer { inComposer = false; effects?.start() }
         guard effects != nil else { error = ui("Не найдена библиотека эффектов."); return }
         inLibrary = false
         inStudio = false
@@ -385,6 +402,7 @@ final class Editor: ObservableObject {
         work?.cancel(); ticket?.cancel(); busy = false; status = "Обновление отменено"
     }
     func shutdown() {
+        composer.shutdown()
         effects?.shutdown()
         studio.shutdown()
         work?.cancel(); ticket?.cancel(); compareWork?.cancel(); compareTicket?.cancel()
@@ -430,6 +448,16 @@ final class Editor: ObservableObject {
         do {
             let data = try Data(contentsOf: url)
             if let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if document["layers"] != nil && document["events"] != nil {
+                    do {
+                        let value = try Composition.read(data, presets: composer.presets)
+                        // Blood also rejects duplicate fields and oversized inputs.
+                        try StudioEngine.run(composer.executable,["compose","validate","--recipe",url.path],ticket:JobTicket())
+                        composer.replace(value, file: url)
+                        enterComposer()
+                    } catch { self.error = ui("Проверьте слои, события и ключи композиции.") }
+                    return
+                }
                 if document["vfx_project"] != nil || (document["timeline"] != nil && document["generator"] != nil) {
                     guard let effects else { error = ui("Не найдена библиотека эффектов."); return }
                     do {

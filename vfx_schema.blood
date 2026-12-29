@@ -64,7 +64,7 @@ pub fn vfx_id(id: str) -> bool {
     true
 }
 
-priv fn vfx_label(text: str) -> bool {
+pub fn vfx_label(text: str) -> bool {
     let visible = false
     for c in text.chars() {
         if c < 32 || (c >= 127 && c <= 159) { return false }

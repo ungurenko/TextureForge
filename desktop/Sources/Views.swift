@@ -181,6 +181,18 @@ struct LibraryPane: View {
             }
             .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
             .help(editor.ui("Открыть редактор визуальных эффектов"))
+            Button(action: editor.enterComposer) {
+                HStack {
+                    Image(systemName: "rectangle.stack.badge.play")
+                    Text("VFX Composer").fontWeight(.semibold)
+                    Spacer()
+                    Text("⇧⌘K").font(.caption.monospaced())
+                }
+                .foregroundStyle(p.accent).padding(10)
+                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
+            .help(editor.ui("Слой и ключи"))
             if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
                 Button(action: editor.enterHairStudio) {
                     HStack {

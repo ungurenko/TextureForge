@@ -1,0 +1,47 @@
+namespace forge
+
+priv fn motion_key(t: f64,value: f64,ease: str) -> ComposerKey {
+    ComposerKey { t,x:value,y:-value,z:value*2.0,travel:value,scale:value*12.0,alpha:1.0-value,spin:value*720.0,ease:ease.clone() }
+}
+
+test "Composer holds until the exact key and uses outgoing easing" {
+    let keys: Vec<ComposerKey> = [motion_key(0.0,0.0,"hold"),motion_key(0.25,1.0,"linear"),motion_key(0.5,0.0,"smooth"),motion_key(1.0,1.0,"hold")]
+    let frames = composer_frames(keys,0.8)
+    assert frames.len() == 49
+    assert frames[11].spin == 0.0 && frames[12].spin == 720.0
+    assert frames[15].spin == 540.0 && frames[24].spin == 0.0
+    assert frames[30].travel == 0.15625 && frames[30].alpha == 0.84375
+    assert frames[48].travel == 1.0 && frames[48].spin == 720.0
+    for f in frames {
+        assert f.x == -f.y && f.z == f.x*2.0 && f.x == f.travel
+        assert f.scale >= 0.0 && f.scale <= 12.0
+    }
+}
+
+test "Composer samples both ends of a hold at the minimum and maximum durations" {
+    let keys: Vec<ComposerKey> = [motion_key(0.0,0.0,"hold"),motion_key(1.0,1.0,"linear")]
+    for duration in [0.05f64,0.075,0.101,30.0] {
+        let frames = composer_frames(keys,duration)
+        assert frames.len() >= 4 && frames.len() <= 1801
+        assert frames[0].alpha == 1.0 && frames[frames.len()-2].alpha == 1.0
+        assert frames[frames.len()-1].alpha == 0.0
+    }
+}
+
+test "Composer resolves offsets without changing editable keys or disabled tracks" {
+    let track = ComposerLayer { id:"light",name:"Light",enabled:true,preset:"ice_orb",shape:"effect",anchor:"source",
+        event:"hit",start:-0.5,duration:1.5,color:"#00aaff",count:1,seed:1,
+        keys:[motion_key(0.0,0.0,"linear"),motion_key(1.0,1.0,"linear")] }
+    let hidden = track.clone()
+    hidden.id = "hidden"
+    hidden.enabled = false
+    let scene = Composition { version:1,id:"test",name:"Test",duration:2.0,events:[ComposerEvent { id:"hit",time:1.0 }],
+        layers:[move track,move hidden] }
+    let starts = composer_starts(scene) ?? []
+    assert starts.len() == 2 && starts[0] == 0.5 && starts[1] == 0.5
+    let baked = composer_manifest(scene,starts)
+    assert baked.layers.len() == 1 && baked.layers[0].start == 0.5
+    assert scene.layers.len() == 2 && scene.layers[0].start == -0.5
+    scene.events.clear()
+    assert (composer_starts(scene) ?? []).is_empty()
+}

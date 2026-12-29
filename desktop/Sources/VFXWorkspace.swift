@@ -119,6 +119,12 @@ private struct VFXShelf: View {
                 Button { editor.inVFX = false } label: {
                     Label(editor.ui("К материалам"), systemImage: "chevron.left")
                 }.font(.system(size: 12, weight: .medium)).buttonStyle(.plain).foregroundStyle(p.accent)
+                Button(action: editor.enterComposer) {
+                    Label("VFX Composer", systemImage: "rectangle.stack.badge.play")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.accent)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
+                }.buttonStyle(.plain)
                 HStack {
                     Text(editor.ui("Эффекты")).font(.system(size: 18, weight: .semibold))
                     Spacer()

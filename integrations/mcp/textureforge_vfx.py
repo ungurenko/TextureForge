@@ -51,7 +51,7 @@ def schema():
 
 def fetch(asset):
     row = tf.verified(asset)
-    if row.get("textureforge_vfx") != 1:
+    if row.get("textureforge_vfx") != 1 or row.get("textureforge_composer"):
         raise ValueError("Expected a VFX Studio asset ID")
     directory = Path(row["path"]).parent
     for name in FILES:
@@ -131,6 +131,8 @@ def execute(p, cancelled=None):
     from registry import HOME
     from transfer import space
 
+    if p.get("composer"):
+        return compose(p, cancelled)
     op = p["operation"]
     if op == "schema":
         return schema()
@@ -198,8 +200,123 @@ def execute(p, cancelled=None):
     return dict(assets=results, recipe=recipe, count=count, warnings=warnings)
 
 
+def composition_examples():
+    folder = Path(tf.cli()).parent.parent / "compositions"
+    return {path.stem: path for path in sorted(folder.glob("*.json")) if path.is_file() and not path.is_symlink()}
+
+
+def composition_source(p):
+    if sum(p.get(k) is not None for k in ("example", "recipe", "asset")) != 1:
+        raise ValueError("Specify exactly one example, recipe or composition asset")
+    if p.get("asset") is not None:
+        row = tf.verified(p["asset"])
+        if row.get("textureforge_composer") != 1:
+            raise ValueError("Expected a VFX Composer asset ID")
+        path, _ = tf.verified_artifact(row, row["files"]["composition.json"], "composition.json")
+        return json.loads(Path(path).read_bytes()), row
+    if p.get("example") is not None:
+        path = composition_examples().get(p["example"])
+        if not path:
+            raise ValueError("Unknown composition example")
+        return json.loads(path.read_bytes()), None
+    return p["recipe"], None
+
+
+def compose(p, cancelled=None):
+    from db import db, put, record_file, sha
+    from registry import HOME
+    from transfer import space
+
+    op = p["operation"]
+    if op == "schema":
+        return dict(version=1, examples=list(composition_examples()), profiles=PROFILES,
+                    shapes=["effect", "wing", "jaw", "tendril", "ring", "ribbon", "burst"],
+                    anchors=["source", "target", "world"], easing=["linear", "smooth", "hold"],
+                    workflow="Inspect an example to get a recipe. Change a copy and validate. "
+                             "Bake returns all frames. Export creates one immutable asset. Poll job_status.",
+                    limits=dict(duration=[.1, 30], layers=[1, 32], events=[0, 32], layerSeconds=[.05, 30],
+                                keys=[2, 64], count=[1, 32], seed=[0, 2147483647], travel=[0, 1], alpha=[0, 1],
+                                scale=[0, 12], offsetMetres=[-100, 100], spinDegrees=[-36000, 36000]))
+    if op not in ("validate", "inspect", "bake", "export"):
+        raise ValueError("Unknown composition operation")
+    recipe, parent = composition_source(p)
+    raw = json.dumps(recipe, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    if len(raw) > 1048576:
+        raise ValueError("Composition exceeds 1 MiB")
+    with tempfile.TemporaryDirectory(prefix="composer-", dir=HOME / "staging") as tmp:
+        path = Path(tmp) / "composition.json"
+        path.write_bytes(raw)
+
+        def run(mode, *args):
+            return tf.run_engine(["compose", mode, "--recipe", path, *args], cancelled, "VFX Composer")
+
+        if op == "bake":
+            return run("bake")
+        info = run("validate")
+        if op == "validate":
+            return info
+        if op == "inspect":
+            result = dict(info, recipe=recipe)
+            if parent:
+                result["source"] = dict(id=parent["id"], files=parent["files"], rights=tf.rights(parent["id"]))
+            return result
+        space((12 * info["effects"] + 32) * 1024**2)
+        checkpoint(cancelled)
+        start = time.monotonic()
+        token = "tf-composer-" + uuid.uuid4().hex
+        out = HOME / "derived" / token
+        quality = p.get("quality") or "high"
+        out.mkdir()
+        try:
+            report = run("export", "--out", out, "--quality", quality)
+            names = ["composition.json", "manifest.json"]
+            for layer in recipe["layers"]:
+                if layer["enabled"] and layer["shape"] == "effect":
+                    names.extend(layer["id"] + "/" + name for name in FILES)
+            files = {name: str(out / name) for name in names}
+            technical = dict(report, quality=quality)
+            del technical["out"]
+            row = dict(id="local:" + token, provider="local", kind="vfx", category="composition",
+                       title=recipe["name"], tags=["vfx", "textureforge", "composer", recipe["id"]],
+                       description="VFX Composer · " + quality, textureforge_vfx=1, textureforge_composer=1,
+                       files=files, technical=technical, hashes={f: sha(f) for f in files.values()},
+                       dependencies=[parent["id"]] if parent else [],
+                       input_hashes={parent["id"]: parent["sha256"]} if parent else {},
+                       changes={"tool": "TextureForge VFX Composer", "quality": quality},
+                       license="inherited" if parent else "original", author="TextureForge procedural generation",
+                       terms="Original procedural output. Parent compositions are recorded in dependencies.",
+                       elapsed_ms=round(1000 * (time.monotonic() - start)), **record_file(out / "manifest.json"))
+            if parent:
+                tf.verified(parent["id"])
+            checkpoint(cancelled)
+            with db() as c:
+                put(c, row)
+        except BaseException:
+            shutil.rmtree(out, ignore_errors=True)
+            raise
+    fields = ("id", "path", "files", "elapsed_ms", "dependencies", "technical", "license", "sha256")
+    return dict({k: row[k] for k in fields}, rights=tf.rights(row["id"]))
+
+
 def register(m):
     import jobs
+
+    @m.tool()
+    async def textureforge_compose(operation: Literal["schema", "inspect", "validate", "bake", "export"],
+                                    example: Source | None = None, asset: Source | None = None,
+                                    recipe: dict[str, Any] | None = None,
+                                    quality: Literal["cinematic", "high", "medium", "low", "mobile"] | None = None,
+                                    background: bool = True) -> dict[str, Any]:
+        """Compose animated VFX layers. Inspect one example, recipe or asset. Bake returns all frames. Export queues a catalog job."""
+        if quality is not None and operation != "export":
+            raise ValueError("Only export accepts quality")
+        request = dict(action="vfx", composer=True, operation=operation, example=example, asset=asset,
+                       recipe=recipe, quality=quality)
+        if len(json.dumps(request, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()) > 1048576 + 4096:
+            raise ValueError("Composition request exceeds the recipe budget")
+        if operation != "export":
+            return await asyncio.to_thread(execute, request)
+        return await jobs.submit("textureforge", request, background)
 
     @m.tool()
     async def textureforge_vfx(operation: Literal["schema", "list", "inspect", "validate", "export"],

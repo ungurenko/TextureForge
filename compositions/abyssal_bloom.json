@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "id": "abyssal_bloom",
+  "name": "Abyssal Bloom",
+  "duration": 2.5,
+  "events": [
+    {
+      "id": "release",
+      "time": 0.925
+    },
+    {
+      "id": "hit",
+      "time": 1.2
+    },
+    {
+      "id": "settle",
+      "time": 1.8
+    }
+  ],
+  "layers": [
+    {
+      "id": "current",
+      "name": "Current",
+      "enabled": true,
+      "preset": "orb_tide",
+      "shape": "ribbon",
+      "anchor": "source",
+      "event": "release",
+      "start": -0.265,
+      "duration": 0.615,
+      "color": "#40DFC9",
+      "count": 3,
+      "seed": 23901,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 1.36,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.03,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.341463,
+          "x": 0,
+          "y": 1.92,
+          "z": 0,
+          "travel": 0.33,
+          "scale": 0.85,
+          "alpha": 0.85,
+          "spin": 12,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.674797,
+          "x": 0,
+          "y": 0.35,
+          "z": 0,
+          "travel": 0.96,
+          "scale": 0.64,
+          "alpha": 0.76,
+          "spin": 18,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.12,
+          "z": 0,
+          "travel": 1,
+          "scale": 0.28,
+          "alpha": 0,
+          "spin": 18,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "trench",
+      "name": "Trench",
+      "enabled": true,
+      "preset": "portal_mire",
+      "shape": "ring",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.415,
+      "duration": 1.265,
+      "color": "#40DFDE",
+      "count": 4,
+      "seed": 19964,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.07,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.14,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.209486,
+          "x": 0,
+          "y": 0.08,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.72,
+          "alpha": 0.84,
+          "spin": 16,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.395257,
+          "x": 0,
+          "y": 0.045,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.92,
+          "alpha": 0.94,
+          "spin": 32,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 0.08,
+          "z": 0,
+          "travel": 0,
+          "scale": 2.08,
+          "alpha": 0,
+          "spin": 70,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "embrace",
+      "name": "Embrace",
+      "enabled": true,
+      "preset": "vortex_abyss",
+      "shape": "tendril",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.4,
+      "duration": 1.15,
+      "color": "#7747F8",
+      "count": 8,
+      "seed": 22289,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": -0.94,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.68,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.18913,
+          "x": 0,
+          "y": -0.16,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.82,
+          "alpha": 0.91,
+          "spin": 15,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.347826,
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "travel": 0,
+          "scale": 2.01,
+          "alpha": 0.98,
+          "spin": 32,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.543478,
+          "x": 0,
+          "y": 0.03,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.81,
+          "alpha": 0.84,
+          "spin": 52,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": -1.64,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.27,
+          "alpha": 0,
+          "spin": 70,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "undertow",
+      "name": "Undertow",
+      "enabled": true,
+      "preset": "vortex_abyss",
+      "shape": "effect",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.315,
+      "duration": 0.93,
+      "color": "#2089AF",
+      "count": 1,
+      "seed": 27528,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": -0.22,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.28,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.33871,
+          "x": 0,
+          "y": 0.015,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.78,
+          "alpha": 0.51,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": -0.1,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.28,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        }
+      ]
+    },
+    {
+      "id": "plankton",
+      "name": "Plankton",
+      "enabled": true,
+      "preset": "impact_pulse",
+      "shape": "burst",
+      "anchor": "target",
+      "event": "hit",
+      "start": -0.2,
+      "duration": 0.9125,
+      "color": "#70FFEF",
+      "count": 27,
+      "seed": 27001,
+      "keys": [
+        {
+          "t": 0.0,
+          "x": 0,
+          "y": 0.04,
+          "z": 0,
+          "travel": 0,
+          "scale": 0.07,
+          "alpha": 0,
+          "spin": 0,
+          "ease": "smooth"
+        },
+        {
+          "t": 0.432877,
+          "x": 0,
+          "y": 0.35,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.45,
+          "alpha": 0.9,
+          "spin": 26,
+          "ease": "smooth"
+        },
+        {
+          "t": 1.0,
+          "x": 0,
+          "y": 1.02,
+          "z": 0,
+          "travel": 0,
+          "scale": 1.93,
+          "alpha": 0,
+          "spin": 47,
+          "ease": "smooth"
+        }
+      ]
+    }
+  ]
+}

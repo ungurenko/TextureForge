@@ -105,6 +105,7 @@ struct Checks {
         do {
             if ProcessInfo.processInfo.environment["TF_CHECK_VFX_ONLY"] == "1" {
                 try await checkVFX(folder)
+                try checkComposer(folder)
                 return
             }
             try require(editor.library.count == 150, "Library")
@@ -296,6 +297,7 @@ struct Checks {
             try await checkHairStudio(editor, folder: folder)
             try await checkStudio(editor, folder: folder)
             try await checkVFX(folder)
+            try checkComposer(folder)
             print("PASS: \(files.count) presets, full maps, editing, undo/redo, map/scene drop, image filter, save/open, comparison, batch export/cancellation")
         } catch {
             print("FAIL: \(error)")

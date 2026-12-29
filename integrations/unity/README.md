@@ -2,7 +2,7 @@
 
 Choose a material response in TextureForge. The exporter writes the maps and a small `shader.json` file. Import the directory into Unity to create a material that uses those maps.
 
-TextureForge 0.6.0 includes the importer and all 17 profiles in the [Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.6.0). If you only need the Unity files, [download the Unity URP kit](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-Unity-URP.zip).
+TextureForge 0.7.0 includes the importer and all 17 profiles in the [Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.7.0). If you only need the Unity files, [download the Unity URP kit](https://github.com/ungurenko/TextureForge/releases/download/v0.7.0/TextureForge-0.7.0-Unity-URP.zip).
 
 [![Unity URP Lit and TextureForge High renders of the same materials](../../docs/shaders.png)](../../docs/shaders.png)
 
@@ -10,7 +10,7 @@ Each pair uses the same recipe, geometry, lights and camera. The left image uses
 
 ## Material Studio kits
 
-Copy the **Editor** and **Shaders** folders from the 0.6.0 kit into `Assets/TextureForge/`. Keep both editor scripts together. For animated effects, also copy the **VFX** folder and follow the [VFX import guide](VFX/README.md). When upgrading from 0.3.0, update the existing files in place to preserve their Unity metadata and avoid duplicate classes.
+Copy the **Editor** and **Shaders** folders from the 0.7.0 kit into `Assets/TextureForge/`. Keep both editor scripts together. For animated effects, also copy the **VFX** folder and follow the [VFX import guide](VFX/README.md). When upgrading from 0.3.0, update the existing files in place to preserve their Unity metadata and avoid duplicate classes.
 
 1. Export a complete kit in Material Studio. From the repository root you can also run `./bin/textureforge studio --kit studio/atelier.json --variant all --size 512 --out work/outfit`.
 2. Choose **Tools → TextureForge → Import material kit…** and select the exported `kit.json`. Keep its `source` directory and part folders beside it. The original source project and a draft export are different files.

@@ -7,7 +7,9 @@ struct MainWindow: View {
     var body: some View {
         let palette = Palette(dark: editor.dark)
         Group {
-            if editor.inVFX, let effects = editor.effects {
+            if editor.inComposer {
+                ComposerWorkspace().environmentObject(editor.composer)
+            } else if editor.inVFX, let effects = editor.effects {
                 VFXWorkspace().environmentObject(effects)
             } else if editor.inLibrary {
                 LibraryWorkspace(studio: editor.studio)
@@ -160,7 +162,9 @@ struct EditorCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Material Library") { editor.toggleLibrary() }.keyboardShortcut("l")
             Divider()
-            if editor.inVFX, let effects = editor.effects {
+            if editor.inComposer {
+                Button(editor.ui("Новая композиция")) { editor.composer.replace(Composition()) }.keyboardShortcut("n")
+            } else if editor.inVFX, let effects = editor.effects {
                 Button(editor.ui("Создать копию эффекта"), action: effects.duplicate).keyboardShortcut("n")
             } else {
                 Button(editor.ui("Новый проект")) {
@@ -177,12 +181,17 @@ struct EditorCommands: Commands {
                 editor.inLibrary = false
                 if editor.inStudio { editor.inStudio = false } else { editor.enterMaterialStudio() }
             }.keyboardShortcut("m", modifiers: [.command, .shift])
-            Button(editor.inVFX ? editor.ui("К материалам") : "VFX Studio") {
-                if editor.inVFX { editor.inVFX = false } else { editor.enterVFX() }
+            Button("VFX Composer", action: editor.enterComposer).keyboardShortcut("k", modifiers: [.command, .shift])
+            Button(editor.inVFX && !editor.inComposer ? editor.ui("К материалам") : "VFX Studio") {
+                if editor.inVFX && !editor.inComposer { editor.inVFX = false } else { editor.enterVFX() }
             }.keyboardShortcut("v", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
-            if editor.inVFX, let effects = editor.effects {
+            if editor.inComposer {
+                Button(editor.ui("Сохранить")) { editor.composer.save() }.keyboardShortcut("s")
+                Button(editor.ui("Сохранить как…")) { editor.composer.save(as:true) }.keyboardShortcut("s", modifiers:[.command,.shift])
+                Button(editor.ui("Экспорт для Unity…"), action:editor.composer.export).keyboardShortcut("e", modifiers:[.command,.shift])
+            } else if editor.inVFX, let effects = editor.effects {
                 VFXSaveCommands(studio: effects)
             } else if editor.inStudio {
                 Button(editor.ui("Сохранить")) { studio.save() }.keyboardShortcut("s")
@@ -203,7 +212,10 @@ struct EditorCommands: Commands {
             }
         }
         CommandGroup(replacing: .undoRedo) {
-            if editor.inVFX, let effects = editor.effects {
+            if editor.inComposer {
+                Button(editor.ui("Отменить")) { editor.composer.undo() }.keyboardShortcut("z")
+                Button(editor.ui("Повторить")) { editor.composer.undo(true) }.keyboardShortcut("z", modifiers:[.command,.shift])
+            } else if editor.inVFX, let effects = editor.effects {
                 VFXUndoCommands(studio: effects)
             } else if editor.inStudio {
                 Button(editor.ui("Отменить"), action: studio.undo).keyboardShortcut("z").disabled(studio.undoStack.isEmpty)

@@ -15,7 +15,9 @@ cp "$BUILD/tf-vfx-preview" "$HERE/Resources/VFX.metal" "$ENGINE/bin/"
 rm -rf "$BUILD/VFXSwatches" "$ENGINE/VFXSwatches" "$ENGINE/vfx/presets"
 "$BUILD/tf-vfx-preview" --catalog "$ROOT" --out "$BUILD/VFXSwatches"
 cp -R "$BUILD/VFXSwatches" "$ENGINE/"
-mkdir -p "$ENGINE/vfx/presets"
+rm -rf "$ENGINE/compositions"
+mkdir -p "$ENGINE/vfx/presets" "$ENGINE/compositions"
+cp "$ROOT"/compositions/*.json "$ENGINE/compositions/"
 cp "$ROOT"/vfx/presets/*.json "$ENGINE/vfx/presets/"
 cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
 cp -R "$HERE"/Resources/*.lproj "$APP/Contents/Resources/"
@@ -61,8 +63,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>TextureForge</string>
 <key>CFBundleDisplayName</key><string>TextureForge</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.0</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.7.0</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>CFBundleIconFile</key><string>TextureForge</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>

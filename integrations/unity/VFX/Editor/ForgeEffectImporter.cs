@@ -60,18 +60,7 @@ namespace TextureForge.VFX.Editor
                     throw new IOException("An unrelated asset occupies " + path + ". Use a dedicated export folder.");
             }
 
-            var importer = (TextureImporter)AssetImporter.GetAtPath(fieldPath);
-            importer.textureType = TextureImporterType.Default;
-            importer.textureShape = TextureImporterShape.Texture2D;
-            importer.sRGBTexture = false;
-            importer.alphaSource = TextureImporterAlphaSource.FromInput;
-            importer.alphaIsTransparency = false;
-            importer.mipmapEnabled = true;
-            importer.wrapMode = TextureWrapMode.Repeat;
-            importer.filterMode = FilterMode.Trilinear;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = 1024;
-            importer.SaveAndReimport();
+            PrepareField(fieldPath);
 
             GameObject root = existing ? PrefabUtility.LoadPrefabContents(path) : new GameObject(id);
             try
@@ -87,6 +76,22 @@ namespace TextureForge.VFX.Editor
                 if (existing) PrefabUtility.UnloadPrefabContents(root);
                 else UnityEngine.Object.DestroyImmediate(root);
             }
+        }
+
+        internal static void PrepareField(string fieldPath)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(fieldPath);
+            importer.textureType = TextureImporterType.Default;
+            importer.textureShape = TextureImporterShape.Texture2D;
+            importer.sRGBTexture = false;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = false;
+            importer.mipmapEnabled = true;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.maxTextureSize = 1024;
+            importer.SaveAndReimport();
         }
 
         private static T Load<T>(string path) where T : UnityEngine.Object

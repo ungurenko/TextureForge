@@ -1,0 +1,92 @@
+namespace forge
+
+priv fn composer_options(args: Vec<str>) -> str {
+    if args.len() < 2 || !one(args[1],"|validate|bake|export|") { return "Use compose validate, bake or export" }
+    let i: u64 = 2
+    let flags: Vec<str> = []
+    while i < args.len() {
+        let name = args[i]
+        if flags.contains(name) { return "Duplicate flag $name" }
+        if name != "--recipe" && !(args[1] == "export" && one(name,"|--out|--quality|")) { return "Unexpected composer option $name" }
+        if i+1 == args.len() || args[i+1].starts_with("--") || args[i+1].trim().is_empty() { return "Missing value for $name" }
+        flags.push(name.clone())
+        i += 2
+    }
+    if !flags.contains("--recipe") { return "Specify a composition with --recipe" }
+    if args[1] == "export" && !flags.contains("--out") { return "Specify a new or empty output directory with --out" }
+    if flags.contains("--quality") && !vfx_quality(arg(args,"--quality","")) { return "Unknown VFX quality" }
+    ""
+}
+
+// Resolve all referenced presets before creating the destination. A disabled
+// track must still be editable and share the same validation as an active one.
+priv fn composer_effects(scene: Composition,root: str,quality: str) -> Map<str,VfxRecipe> needs { std.sys.Fs } fails { VfxError } {
+    let effects = Map.new<str,VfxRecipe>()
+    for track in scene.layers {
+        let r = read_vfx("$root/vfx/presets/${track.preset}.json",track.preset)?
+        if track.enabled && track.shape == "effect" {
+            r.color = track.color.clone()
+            r.seed = track.seed
+            r.lift = 0.0
+            r.quality = quality.clone()
+            effects.insert(track.id.clone(),move r)
+        }
+    }
+    effects
+}
+
+priv fn write_composition(out: str,source: [u8],manifest: str,effects: Map<str,VfxRecipe>) needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
+    if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { fail VfxError { message:"Output directory must be empty" } }
+    std.sys.Fs.make_dir_all(out)?
+    std.sys.Fs.create_dir("$out/.writing")?
+    defer { std.sys.Fs.remove("$out/.writing") ?? () }
+    if std.sys.Fs.list(out)?.len() != 1 { fail VfxError { message:"Output changed while preparing export" } }
+    for id in effects.keys_view() {
+        if effects.get_view(id) is .Some(r) { write_vfx(r,vfx_budget(r),vfx_timeline(r.timeline),"$out/$id")? }
+    }
+    std.sys.Fs.write_atomic("$out/composition.json",source)?
+    // Importers can discover a scene only after all referenced kits exist.
+    std.sys.Fs.write_atomic("$out/manifest.json",manifest)?
+}
+
+@derive(std.Json)
+priv struct ComposerReport {
+    valid: bool
+    id: str
+    duration: f64
+    events: u64
+    layers: u64
+    enabled: u64
+    effects: u64
+    @std.Json(omit_empty)
+    out: str
+}
+
+pub fn run_composer(args: Vec<str>,root: str) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
+    let issue = composer_options(args)
+    if !issue.is_empty() { return error(issue) }
+    let path = arg(args,"--recipe","")
+    let source = std.sys.Fs.read_regular_bounded(path,1048576) catch {
+        std.sys.IoError { .. } => { fail VfxError { message:"Cannot read composition $path (maximum 1 MiB)" } }
+    }
+    let scene = std.json.decode_bytes<Composition>(source.view_of()) catch {
+        bad => { fail VfxError { message:"Invalid composition $path, ${bad.format()}" } }
+    }
+    let starts = composer_starts(scene)?
+    let effects = composer_effects(scene,root,arg(args,"--quality","high"))?
+    let out = arg(args,"--out","")
+    if args[1] != "validate" {
+        let manifest = std.json.encode(composer_manifest(scene,starts))
+        if args[1] == "bake" {
+            std.sys.Stdio.write_out(manifest)?
+            return 0
+        }
+        write_composition(out,source.view_of(),manifest,effects)?
+    }
+    let enabled: u64 = 0
+    for track in scene.layers { if track.enabled { enabled += 1 } }
+    let report = ComposerReport { valid:true,id:scene.id.clone(),duration:scene.duration,events:scene.events.len(),
+        layers:scene.layers.len(),enabled,effects:effects.len(),out:move out }
+    std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+    0
+}

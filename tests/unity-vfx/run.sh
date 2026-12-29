@@ -33,6 +33,11 @@ for tier in mobile low medium cinematic; do
     bin/textureforge vfx export --preset ice_orb --quality "$tier" --out "$project/Assets/Exports/ice_orb-$tier"
 done >> "$TF_LAB/exports.log"
 
+mkdir -p "$project/Assets/Compositions"
+for recipe in compositions/*.json; do
+    bin/textureforge compose export --recipe "$recipe" --out "$project/Assets/Compositions/$(basename "$recipe" .json)"
+done >> "$TF_LAB/exports.log"
+
 function run_unity_check() {
     local method="$1" log="$TF_LAB/$1.log"
     shift
@@ -52,6 +57,7 @@ function run_unity_check() {
 
 # Render using the graphics device and run Play mode with a fixed time step.
 run_unity_check VfxChecks.Prepare -quit
+run_unity_check VfxChecks.Composer -quit
 run_unity_check VfxChecks.Run -quit
 run_unity_check VfxChecks.Orb -quit
 if [[ "${TF_CHECK_COMPILERS:-0}" == 1 ]]; then

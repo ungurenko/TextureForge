@@ -25,7 +25,8 @@ struct Capture {
         window.setContentSize(size)
         let materialStudio = env["TF_CAPTURE_STUDIO"] == "1"
         let materialLibrary = env["TF_CAPTURE_LIBRARY"] == "1"
-        let effects = env["TF_CAPTURE_VFX"] == "1"
+        let composer = env["TF_CAPTURE_COMPOSER"] == "1"
+        let effects = env["TF_CAPTURE_VFX"] == "1" || composer
         if materialStudio || materialLibrary || effects {
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             window.orderBack(nil)
@@ -61,7 +62,18 @@ struct Capture {
                     let data = bitmap.representation(using: .png, properties: [:])!
                     try! data.write(to: folder.appendingPathComponent(name + ".png"))
                 }
-                if effects {
+                if composer {
+                    editor.enterComposer()
+                    let model = editor.composer
+                    for example in model.examples {
+                        model.replace(example)
+                        model.seek(model.doc.cue("hit")+0.07)
+                        await shot("Composer-" + example.id)
+                    }
+                    editor.dark = false
+                    model.showScene = true
+                    await shot("Composer-light")
+                } else if effects {
                     guard let studio = editor.effects else { print("Missing effects"); exit(6) }
                     if env["TF_CAPTURE_FAST"] == nil { await shot("VFX-entry") }
                     editor.enterVFX()
