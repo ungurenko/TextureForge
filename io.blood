@@ -8,7 +8,7 @@ pub fn check_options(args: Vec<str>) -> str {
         if seen.contains(name) { return "Duplicate flag $name" }
         seen.push(name.clone())
         if name == "--serial" { i += 1; continue }
-        if !one(name,"|--padding|--anatomy|--geometry|--input|--out|--material|--recipe|--size|--seed|--count|--filter|--height-input|--roughness-input|--mask-input|--backend|--normal|--cache|--family|--rarity|--mesh|--light|--tiles|--target|--format|--node|--pack|--gamma|--contrast|--saturation|--warmth|--flatten|") { return "Unknown option $name" }
+        if !one(name,"|--padding|--anatomy|--geometry|--input|--out|--material|--recipe|--size|--seed|--count|--filter|--height-input|--roughness-input|--mask-input|--language|--backend|--normal|--cache|--family|--rarity|--mesh|--light|--tiles|--target|--format|--node|--pack|--gamma|--contrast|--saturation|--warmth|--flatten|") { return "Unknown option $name" }
         if i+1 == args.len() || args[i+1].starts_with("--") || args[i+1].is_empty() { return "Missing value for $name" }
         i += 2
     }

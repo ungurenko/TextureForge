@@ -9,13 +9,19 @@ struct Capture {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let support = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeCapture-" + UUID().uuidString)
-        let editor = Editor(supportDirectory: support)
+        let suite = "TextureForgeTests-" + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        let editor = Editor(supportDirectory: support, preferences: preferences)
         if let mode = ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_BACKEND"] { editor.backend = mode }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820), styleMask: [.borderless], backing: .buffered, defer: false)
+        let env = ProcessInfo.processInfo.environment
+        if let lang = env["TF_CAPTURE_LANGUAGE"].flatMap(AppLanguage.init(rawValue:)) { editor.language = lang }
+        let compact = env["TF_CAPTURE_COMPACT"] == "1"
+        let size = compact ? NSSize(width: 1050, height: 680) : NSSize(width: 1320, height: 820)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: MainWindow().environmentObject(editor))
         window.contentView = host
-        window.setContentSize(NSSize(width: 1320, height: 820))
+        window.setContentSize(size)
         window.orderFrontRegardless()
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -39,17 +45,35 @@ struct Capture {
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                 }
             } else {
-                for dark in [true, false] {
-                    editor.dark = dark
+                @MainActor func shot(_ name: String) async {
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     host.layoutSubtreeIfNeeded()
                     host.displayIfNeeded()
                     guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(3) }
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     let data = bitmap.representation(using: .png, properties: [:])!
-                    try! data.write(to: folder.appendingPathComponent(dark ? "Desktop-dark.png" : "Desktop-light.png"))
+                    try! data.write(to: folder.appendingPathComponent(name + ".png"))
+                }
+                for dark in [true, false] {
+                    editor.dark = dark
+                    await shot(dark ? "Desktop-dark" : "Desktop-light")
+                }
+                if env["TF_CAPTURE_MORE"] == "1" {
+                    editor.dark = true
+                    if let steel = editor.library.first(where: { $0.tags.contains("enchanted_steel") }) {
+                        editor.selectPreset(steel)
+                    }
+                    editor.selectedSection = "Слои"
+                    await shot("Layers")
+                    editor.recipe.graph = [GraphNode(id: "noise", op: "perlin")]
+                    editor.selectedSection = "Граф"
+                    await shot("Graph")
+                    editor.language = editor.language.resolved == .en ? .ru : .en
+                    editor.selectedSection = "Материал"
+                    await shot("Switched")
                 }
             }
+            preferences.removePersistentDomain(forName: suite)
             editor.shutdown()
             try? FileManager.default.removeItem(at: support)
             exit(0)

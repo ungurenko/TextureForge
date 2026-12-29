@@ -7,7 +7,7 @@ pub struct Family {
     motif: str
     presets: Vec<str>
 }
-pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
+pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool,language: str) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
     if !one(id,"|order|celestial|chimera|immortal|depths|") || !one(rarity,"|common|rare|relic|") { return error("Unknown family or rarity") }
     if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { return error("Output directory must be empty") }
     std.sys.Fs.make_dir_all(out)?
@@ -15,9 +15,18 @@ pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial:
     defer { std.sys.Fs.remove("$out/.writing") ?? () }
     if std.sys.Fs.list(out)?.len() != 1 { return error("Output changed while preparing export") }
     let spec = std.json.decode<Family>(std.sys.Fs.read_text("$root/families/$id.json")?)?
+    if language == "en" {
+        let text = english_entry(root,"families",id)?
+        if !text.is_empty() {
+            let entry = std.json.decode<EnglishFamily>(text)?
+            spec.name = entry.name.clone()
+            spec.motif = entry.motif.clone()
+        }
+    }
     for mat in spec.presets {
         if mat.contains("/") || mat.contains("..") { return error("Invalid member") }
         let r = std.json.decode<Recipe>(std.sys.Fs.read_text("$root/presets/$mat.json")?)?
+        if language == "en" { translate_preset(root,mat,mut r)? }
         r.resolution = size
         if rarity == "common" { r.wear = sat(r.wear*1.35); r.glow *= 0.26 }
         if rarity == "relic" && r.generator == "metal" {

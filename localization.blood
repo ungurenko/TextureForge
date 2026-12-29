@@ -1,0 +1,28 @@
+namespace forge
+
+// Only installed presets are translated. Names in user-supplied recipes are data.
+pub fn english_entry(root: str,section: str,id: str) -> str needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    let labels = std.json.decode<std.json.Value>(std.sys.Fs.read_text("$root/locales/en.json")?)?
+    if labels.get_view(section) is .Some(entries) {
+        if entries.get_view(id) is .Some(entry) { return entry.encode() }
+    }
+    ""
+}
+@derive(std.Json)
+pub struct EnglishPreset {
+    name: str
+    description: str
+}
+@derive(std.Json)
+pub struct EnglishFamily {
+    name: str
+    motif: str
+}
+pub fn translate_preset(root: str,id: str,mut recipe: Recipe) needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    let text = english_entry(root,"presets",id)?
+    if !text.is_empty() {
+        let entry = std.json.decode<EnglishPreset>(text)?
+        recipe.name = entry.name.clone()
+        recipe.description = entry.description.clone()
+    }
+}

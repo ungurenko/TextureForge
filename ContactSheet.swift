@@ -20,7 +20,11 @@ func label(_ str:String,_ x:Int,_ top:Int,_ size:CGFloat,_ color:NSColor){
  (str as NSString).draw(at:NSPoint(x:x,y:height-top),withAttributes:attributes)
 }
 label("TextureForge",24,49,26,.white)
-label(["materials":"52 материала","noise":"Галерея шумов","pattern":"Галерея узоров"][type]!,211,45,17,.systemTeal)
+let russian = CommandLine.arguments.dropFirst(3).first == "ru"
+let titles = russian
+    ? ["materials":"\(materials.count) материала","noise":"Галерея шумов","pattern":"Галерея узоров"]
+    : ["materials":"\(materials.count) materials","noise":"Noise gallery","pattern":"Pattern gallery"]
+label(titles[type]!,211,45,17,.systemTeal)
 for (i,item) in materials.enumerated(){
  let x=24+(i%cols)*192, y=72+(i/cols)*212
  let name=item["name"] as! String

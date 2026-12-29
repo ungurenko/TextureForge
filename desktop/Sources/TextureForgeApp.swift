@@ -15,7 +15,7 @@ struct MainWindow: View {
             }
             HStack(spacing: 8) {
                 Circle().fill(editor.busy ? Color.orange : palette.accent).frame(width: 7, height: 7)
-                Text(editor.exporting ? "Экспорт карт" : editor.filtering ? "Обработка изображения" : editor.status).font(.system(size: 11, weight: .medium)).foregroundStyle(palette.muted)
+                Text(editor.exporting ? editor.ui("Экспорт карт") : editor.filtering ? editor.ui("Обработка изображения") : editor.statusText).font(.system(size: 11, weight: .medium)).foregroundStyle(palette.muted)
                 if editor.exporting && editor.batchTotal > 0 {
                     ProgressView(value: Double(editor.batchProgress), total: Double(editor.batchTotal))
                         .frame(width: 90).controlSize(.small)
@@ -23,17 +23,25 @@ struct MainWindow: View {
                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(palette.muted)
                 }
                 if editor.exporting {
-                    Button("Отменить экспорт") { editor.cancelExport() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(palette.accent)
+                    Button(editor.ui("Отменить экспорт")) { editor.cancelExport() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(palette.accent)
                 } else if editor.busy {
-                    Button("Отмена") { editor.cancelPreview() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(palette.accent)
+                    Button(editor.ui("Отмена")) { editor.cancelPreview() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(palette.accent)
                 }
                 Spacer()
+                Menu {
+                    LanguagePicker()
+                } label: {
+                    Label(editor.language.resolved == .ru ? "Русский" : "English", systemImage: "globe")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Язык"))
+                Rectangle().fill(palette.border).frame(width: 1, height: 14)
                 Text("Metal / Roughness").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(palette.muted)
                 Rectangle().fill(palette.border).frame(width: 1, height: 14)
                 Button { editor.dark.toggle() } label: {
                     Image(systemName: editor.dark ? "sun.max" : "moon")
                         .foregroundStyle(palette.muted).font(.system(size: 13))
-                }.buttonStyle(.plain).help("Сменить тему")
+                }.buttonStyle(.plain).help(editor.ui("Сменить тему"))
             }.padding(.horizontal, 16).frame(height: 32)
                 .background(palette.panel)
                 .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
@@ -51,23 +59,24 @@ struct MainWindow: View {
             if editor.dropTargeted {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14).stroke(palette.accent, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
-                    Label("Отпустите карту, модель или проект", systemImage: "arrow.down.doc")
+                    Label(editor.ui("Отпустите карту, модель или проект"), systemImage: "arrow.down.doc")
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
                         .padding(16).background(palette.panel, in: RoundedRectangle(cornerRadius: 12))
                 }.padding(5).allowsHitTesting(false)
             }
         }
-        .confirmationDialog("Куда подключить карту?", isPresented: $editor.dropPrompt, titleVisibility: .visible) {
-            ForEach(MapInput.allCases) { kind in Button(kind.title) { editor.assignDrop(kind) } }
-            Button("Отмена", role: .cancel) { editor.pendingDrop = nil }
+        .confirmationDialog(editor.ui("Куда подключить карту?"), isPresented: $editor.dropPrompt, titleVisibility: .visible) {
+            ForEach(MapInput.allCases) { kind in Button(editor.ui(kind.title)) { editor.assignDrop(kind) } }
+            Button(editor.ui("Отмена"), role: .cancel) { editor.pendingDrop = nil }
         } message: { Text(editor.pendingDrop?.lastPathComponent ?? "") }
         .sheet(isPresented: $editor.batchDialog) { BatchExportSheet().environmentObject(editor) }
+        .environment(\.locale, Locale(identifier: editor.language.resolved.rawValue))
         .environment(\.palette, palette)
         .preferredColorScheme(editor.dark ? .dark : .light)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in editor.shutdown() }
         .frame(minWidth: 1050, minHeight: 680)
         .alert("TextureForge", isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })) {
-            Button("Закрыть") { editor.error = nil }
+            Button(editor.ui("Закрыть")) { editor.error = nil }
         } message: { Text(editor.error ?? "") }
     }
 }
@@ -84,15 +93,16 @@ struct BatchExportSheet: View {
     @StateObject private var options = BatchOptions()
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Пакет вариантов").font(.system(size: 20, weight: .semibold)).foregroundStyle(p.text)
-            Text(editor.recipe.name).font(.system(size: 13, weight: .medium)).foregroundStyle(p.muted)
-            Stepper("Количество · \(options.count)", value: $options.count, in: 2...min(1000, max(2, 1_000_000_001 - editor.recipe.seed)))
-            Text("Размер \(editor.recipe.resolution) × \(editor.recipe.resolution). Seed от \(editor.recipe.seed) до \(editor.recipe.seed + options.count - 1). Для каждого варианта будет создана папка с картами.")
+            Text(editor.ui("Пакет вариантов")).font(.system(size: 20, weight: .semibold)).foregroundStyle(p.text)
+            Text(editor.displayName).font(.system(size: 13, weight: .medium)).foregroundStyle(p.muted)
+            Stepper(editor.ui("Количество") + " · \(options.count)", value: $options.count, in: 2...min(1000, max(2, 1_000_000_001 - editor.recipe.seed)))
+            Text(String(format: editor.ui("Размер %d × %d. Seed от %d до %d. Для каждого варианта будет создана папка с картами."),
+                        editor.recipe.resolution, editor.recipe.resolution, editor.recipe.seed, editor.recipe.seed + options.count - 1))
                 .font(.system(size: 12)).foregroundStyle(p.muted).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Отмена") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Выбрать папку…") {
+                Button(editor.ui("Отмена")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(editor.ui("Выбрать папку…")) {
                     let n = options.count
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { editor.chooseBatchFolder(count: n) }
@@ -114,19 +124,22 @@ struct TextureForgeApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 820)
         .commands {
+            CommandGroup(after: .appSettings) {
+                Menu(editor.ui("Язык")) { LanguagePicker().environmentObject(editor) }
+            }
             CommandGroup(replacing: .newItem) {
-                Button("Новый проект", action: editor.newProject).keyboardShortcut("n")
-                Button("Открыть…", action: editor.open).keyboardShortcut("o")
+                Button(editor.ui("Новый проект"), action: editor.newProject).keyboardShortcut("n")
+                Button(editor.ui("Открыть…"), action: editor.open).keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Сохранить", action: editor.save).keyboardShortcut("s")
-                Button("Сохранить как…", action: editor.saveAs).keyboardShortcut("s", modifiers: [.command, .shift])
-                Button("Экспорт карт…", action: editor.export).keyboardShortcut("e", modifiers: [.command, .shift])
-                Button("Пакетный экспорт…") { editor.batchDialog = true }
+                Button(editor.ui("Сохранить"), action: editor.save).keyboardShortcut("s")
+                Button(editor.ui("Сохранить как…"), action: editor.saveAs).keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(editor.ui("Экспорт карт…"), action: editor.export).keyboardShortcut("e", modifiers: [.command, .shift])
+                Button(editor.ui("Пакетный экспорт…")) { editor.batchDialog = true }
             }
             CommandGroup(replacing: .undoRedo) {
-                Button("Отменить", action: editor.undo).keyboardShortcut("z").disabled(editor.undoStack.isEmpty)
-                Button("Повторить", action: editor.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(editor.redoStack.isEmpty)
+                Button(editor.ui("Отменить"), action: editor.undo).keyboardShortcut("z").disabled(editor.undoStack.isEmpty)
+                Button(editor.ui("Повторить"), action: editor.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(editor.redoStack.isEmpty)
             }
         }
     }

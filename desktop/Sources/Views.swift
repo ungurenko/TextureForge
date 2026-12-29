@@ -73,38 +73,38 @@ struct Header: View {
             Text("TextureForge").font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(p.text)
             Rectangle().fill(p.border).frame(width: 1, height: 25).padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text("МАТЕРИАЛЫ").font(.system(size: 9, weight: .semibold)).tracking(1.7).foregroundStyle(p.muted)
-                Text(editor.projectURL?.deletingPathExtension().lastPathComponent ?? editor.recipe.name)
+                Text(editor.ui("МАТЕРИАЛЫ")).font(.system(size: 9, weight: .semibold)).tracking(1.7).foregroundStyle(p.muted)
+                Text(editor.projectURL?.deletingPathExtension().lastPathComponent ?? editor.displayName)
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(p.text).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Picker("Вычисления", selection: $editor.backend) {
-                Text("Авто").tag("auto")
+            Picker(editor.ui("Вычисления"), selection: $editor.backend) {
+                Text(editor.ui("Авто")).tag("auto")
                 Text("Metal").tag("metal")
                 Text("CPU").tag("cpu")
             }
             .labelsHidden().pickerStyle(.menu).frame(width: 92)
-            .help("Вычисления для превью, фильтров и экспорта. Авто выбирает режим по размеру и числу вариантов.")
+            .help(editor.ui("Вычисления для превью, фильтров и экспорта. Авто выбирает режим по размеру и числу вариантов."))
             .disabled(editor.exporting || editor.filtering)
-            IconButton(icon: "arrow.uturn.backward", title: "Отменить ⌘Z", action: editor.undo).disabled(editor.undoStack.isEmpty).opacity(editor.undoStack.isEmpty ? 0.4 : 1)
-            IconButton(icon: "arrow.uturn.forward", title: "Повторить ⇧⌘Z", action: editor.redo).disabled(editor.redoStack.isEmpty).opacity(editor.redoStack.isEmpty ? 0.4 : 1)
+            IconButton(icon: "arrow.uturn.backward", title: editor.ui("Отменить ⌘Z"), action: editor.undo).disabled(editor.undoStack.isEmpty).opacity(editor.undoStack.isEmpty ? 0.4 : 1)
+            IconButton(icon: "arrow.uturn.forward", title: editor.ui("Повторить ⇧⌘Z"), action: editor.redo).disabled(editor.redoStack.isEmpty).opacity(editor.redoStack.isEmpty ? 0.4 : 1)
             Rectangle().fill(p.border).frame(width: 1, height: 24)
             Menu {
-                Button("Новый проект", action: editor.newProject).keyboardShortcut("n")
-                Button("Открыть…", action: editor.open).keyboardShortcut("o")
-                Button("Сохранить как…", action: editor.saveAs)
-                Button("Импортировать изображение…", action: editor.importImage)
-                Button("Импортировать модель…", action: editor.importModel)
+                Button(editor.ui("Новый проект"), action: editor.newProject).keyboardShortcut("n")
+                Button(editor.ui("Открыть…"), action: editor.open).keyboardShortcut("o")
+                Button(editor.ui("Сохранить как…"), action: editor.saveAs)
+                Button(editor.ui("Импортировать изображение…"), action: editor.importImage)
+                Button(editor.ui("Импортировать модель…"), action: editor.importModel)
             } label: {
-                Label("Файл", systemImage: "folder").font(.system(size: 13, weight: .medium))
+                Label(editor.ui("Файл"), systemImage: "folder").font(.system(size: 13, weight: .medium))
             }.menuStyle(.borderlessButton).fixedSize().foregroundStyle(p.text)
-            Button(action: editor.save) { Label("Сохранить", systemImage: "square.and.arrow.down") }
+            Button(action: editor.save) { Label(editor.ui("Сохранить"), systemImage: "square.and.arrow.down") }
                 .buttonStyle(ForgeButton(primary: false)).keyboardShortcut("s")
-            Button(action: editor.export) { Label("Экспорт", systemImage: "square.and.arrow.up") }
+            Button(action: editor.export) { Label(editor.ui("Экспорт"), systemImage: "square.and.arrow.up") }
                 .buttonStyle(ForgeButton(primary: true)).disabled(editor.exporting)
             Menu {
-                Button("Экспорт карт…", action: editor.export)
-                Button("Пакет вариантов…") { editor.batchDialog = true }
+                Button(editor.ui("Экспорт карт…"), action: editor.export)
+                Button(editor.ui("Пакет вариантов…")) { editor.batchDialog = true }
             } label: { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted) }
                 .menuStyle(.borderlessButton).fixedSize().disabled(editor.exporting)
         }
@@ -143,31 +143,31 @@ struct LibraryPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Библиотека").font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
+                Text(editor.ui("Библиотека")).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
                 Spacer()
                 Text("\(editor.filtered.count)").font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(p.muted).padding(.horizontal, 7).padding(.vertical, 3).background(p.raised, in: Capsule())
             }.padding(.horizontal, 16).padding(.top, 20)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.muted)
-                TextField("Поиск материалов", text: $editor.query).textFieldStyle(.plain).font(.system(size: 12))
+                TextField(editor.ui("Поиск материалов"), text: $editor.query).textFieldStyle(.plain).font(.system(size: 12))
                 if !editor.query.isEmpty {
                     Button { editor.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(p.muted) }.buttonStyle(.plain)
                 }
             }.padding(9).background(p.raised, in: RoundedRectangle(cornerRadius: 8)).padding(.horizontal, 14).padding(.top, 15)
             HStack(spacing: 5) {
-                filter("Все", only: false)
-                filter("Избранное", only: true)
+                filter(editor.ui("Все"), only: false)
+                filter(editor.ui("Избранное"), only: true)
             }.padding(.horizontal, 14).padding(.vertical, 12)
             Menu {
-                Button("Все категории") { editor.category = "Все категории" }
-                ForEach(Array(Set(editor.library.map { categoryTitle($0.category) })).sorted(), id: \.self) { category in
-                    Button(category) { editor.category = category }
+                Button(editor.ui("Все категории")) { editor.category = "" }
+                ForEach(Array(Set(editor.library.map(\.category))).sorted(by: { editor.ui(categoryTitle($0)) < editor.ui(categoryTitle($1)) }), id: \.self) { category in
+                    Button(editor.ui(categoryTitle(category))) { editor.category = category }
                 }
             } label: {
                 HStack {
                     Image(systemName: "line.3.horizontal.decrease")
-                    Text(editor.category)
+                    Text(editor.category.isEmpty ? editor.ui("Все категории") : editor.ui(categoryTitle(editor.category)))
                     Spacer()
                     Image(systemName: "chevron.down").font(.system(size: 9))
                 }.font(.system(size: 11, weight: .medium)).foregroundStyle(p.muted)
@@ -182,23 +182,23 @@ struct LibraryPane: View {
                                 HStack(spacing: 9) {
                                     MaterialSwatch(recipe: item, executable: editor.cli, size: 39)
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(item.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text).lineLimit(2)
-                                        Text(categoryTitle(item.category)).font(.system(size: 10)).foregroundStyle(p.muted).lineLimit(1)
+                                        Text(editor.localized(item).name).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text).lineLimit(2)
+                                        Text(editor.ui(categoryTitle(item.category))).font(.system(size: 10)).foregroundStyle(p.muted).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
                                 }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).help(editor.localized(item).description)
                             Button { editor.toggleFavorite(item.name) } label: {
                                 Image(systemName: editor.favorites.contains(item.name) ? "star.fill" : "star")
                                     .font(.system(size: 11)).foregroundStyle(editor.favorites.contains(item.name) ? p.accent : p.muted)
-                            }.buttonStyle(.plain).help("Избранное")
+                            }.buttonStyle(.plain).help(editor.ui("Избранное"))
                         }
                         .padding(8)
                         .background(selected ? p.selected : Color.clear, in: RoundedRectangle(cornerRadius: 9))
                         .overlay { RoundedRectangle(cornerRadius: 9).stroke(selected ? p.accent.opacity(0.75) : .clear, lineWidth: 1) }
                     }
                     if editor.filtered.isEmpty {
-                        Text("Материалы не найдены").font(.system(size: 12)).foregroundStyle(p.muted).padding(14)
+                        Text(editor.ui("Материалы не найдены")).font(.system(size: 12)).foregroundStyle(p.muted).padding(14)
                     }
                 }.padding(9)
             }
@@ -210,39 +210,39 @@ struct LibraryPane: View {
                         Button {
                             editor.selectedInput = kind
                         } label: {
-                            if editor.selectedInput == kind { Label(kind.title, systemImage: "checkmark") }
-                            else { Text(kind.title) }
+                            if editor.selectedInput == kind { Label(editor.ui(kind.title), systemImage: "checkmark") }
+                            else { Text(editor.ui(kind.title)) }
                         }
                     }
                 } label: {
                     HStack {
-                        Text("Вход · " + editor.selectedInput.title).lineLimit(1)
+                        Text(editor.ui("Вход") + " · " + editor.ui(editor.selectedInput.title)).lineLimit(1)
                         Spacer()
                         Image(systemName: "chevron.down").font(.system(size: 9))
                     }.font(.system(size: 11, weight: .medium)).foregroundStyle(p.muted)
                 }.menuStyle(.borderlessButton)
                 HStack {
-                    Button { editor.importImage() } label: { Label("Импорт карты", systemImage: "photo.badge.plus") }
+                    Button { editor.importImage() } label: { Label(editor.ui("Импорт карты"), systemImage: "photo.badge.plus") }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(p.accent)
                     Spacer(minLength: 2)
                     if editor.sourceImage != nil || !editor.inputMaps.isEmpty {
                         Menu {
                             if editor.sourceImage != nil {
-                                Button("Удалить базовый цвет") { editor.removeImage(.basecolor) }
+                                Button(editor.ui("Удалить базовый цвет")) { editor.removeImage(.basecolor) }
                             }
                             ForEach(MapInput.allCases.filter { $0 != .basecolor && editor.inputMaps[$0.rawValue] != nil }) { kind in
-                                Button("Удалить · " + kind.title) { editor.removeImage(kind) }
+                                Button(editor.ui("Удалить") + " · " + editor.ui(kind.title)) { editor.removeImage(kind) }
                             }
                         } label: { Image(systemName: "link.circle.fill").foregroundStyle(p.accent) }
-                            .menuStyle(.borderlessButton).fixedSize().help("Подключённые карты")
+                            .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Подключённые карты"))
                     }
                     if editor.sourceImage != nil {
                         Menu {
-                            ForEach([("Бесшовность", "seamless"), ("Размытие", "blur"), ("Горизонтальные линии", "horizontal"), ("Контуры", "edges"), ("Расширение", "dilate"), ("Сужение", "erode"), ("Стилизация", "stylize")], id: \.1) { title, value in
+                            ForEach([(editor.ui("Бесшовность"), "seamless"), (editor.ui("Размытие"), "blur"), (editor.ui("Горизонтальное размытие"), "horizontal"), (editor.ui("Контуры"), "edges"), (editor.ui("Расширение"), "dilate"), (editor.ui("Сужение"), "erode"), (editor.ui("Стилизация"), "stylize")], id: \.1) { title, value in
                                 Button(title) { editor.filterImage(value) }
                             }
                         } label: { Image(systemName: "camera.filters").foregroundStyle(p.accent) }
-                            .menuStyle(.borderlessButton).fixedSize().help("Фильтры базового цвета")
+                            .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Фильтры базового цвета"))
                     }
                 }
             }.padding(.horizontal, 15).padding(.vertical, 10)
@@ -302,48 +302,58 @@ struct StudioBackdrop: View {
 struct WorkspacePane: View {
     @EnvironmentObject var editor: Editor
     @Environment(\.palette) private var p
+    private var shapeButtons: some View {
+        HStack(spacing: 5) {
+            ForEach(Surface.allCases) { shape in
+                Button {
+                    if shape == .model && editor.importedURL == nil { editor.importModel() }
+                    else { editor.shape = shape }
+                } label: {
+                    Label(editor.ui(shape.rawValue), systemImage: shape.icon)
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .foregroundStyle(editor.shape == shape ? p.accent : p.muted)
+                        .background(editor.shape == shape ? p.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }.buttonStyle(.plain).help(editor.ui(shape.rawValue))
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ПРЕДПРОСМОТР").font(.system(size: 10, weight: .semibold)).tracking(1.5).foregroundStyle(p.muted)
-                    Text(editor.recipe.name).font(.system(size: 23, weight: .semibold, design: .rounded)).foregroundStyle(p.text).lineLimit(1)
+                    Text(editor.ui("ПРЕДПРОСМОТР")).font(.system(size: 10, weight: .semibold)).tracking(1.5).foregroundStyle(p.muted)
+                    Text(editor.displayName).font(.system(size: 23, weight: .semibold, design: .rounded)).foregroundStyle(p.text).lineLimit(1)
                 }
                 Spacer()
                 HStack(spacing: 5) {
                     Circle().fill(editor.busy ? Color.orange : p.accent).frame(width: 7, height: 7)
-                    Text(editor.busy ? "Обновление" : "PBR").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
+                    Text(editor.busy ? editor.ui("Обновление") : "PBR").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
                 }.padding(.horizontal, 9).padding(.vertical, 5).background(p.raised, in: Capsule())
             }.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 13)
             HStack(spacing: 5) {
-                ForEach(Surface.allCases) { shape in
-                    Button {
-                        if shape == .model && editor.importedURL == nil { editor.importModel() }
-                        else { editor.shape = shape }
-                    } label: {
-                        Label(shape.rawValue, systemImage: shape.icon)
-                            .font(.system(size: 11, weight: .medium))
-                            .padding(.horizontal, 8).padding(.vertical, 6)
-                            .foregroundStyle(editor.shape == shape ? p.accent : p.muted)
-                            .background(editor.shape == shape ? p.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                    }.buttonStyle(.plain).help(shape.rawValue)
+                ViewThatFits(in: .horizontal) {
+                    shapeButtons.fixedSize()
+                    shapeButtons.labelStyle(.titleOnly).fixedSize()
+                    shapeButtons.labelStyle(.iconOnly).fixedSize()
                 }
                 Spacer(minLength: 3)
                 Menu {
-                    Button("Тёплый студийный") { editor.rig = 0 }
-                    Button("Холодный") { editor.rig = 1 }
-                    Button("Нейтральный") { editor.rig = 2 }
+                    Button(editor.ui("Тёплый студийный")) { editor.rig = 0 }
+                    Button(editor.ui("Холодный")) { editor.rig = 1 }
+                    Button(editor.ui("Нейтральный")) { editor.rig = 2 }
                 } label: { Image(systemName: "sun.max").font(.system(size: 15)).foregroundStyle(p.muted) }
-                    .menuStyle(.borderlessButton).fixedSize().help("Освещение")
+                    .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Освещение"))
                 Menu {
-                    Button("Сохранить вариант") { editor.addVariant() }
+                    Button(editor.ui("Сохранить вариант")) { editor.addVariant() }
                     ForEach(Array(editor.variants.enumerated()), id: \.offset) { index, variant in
-                        Button("Сравнить с вариантом \(index + 1)") { editor.compareVariant(variant) }
+                        Button(editor.ui("Сравнить с вариантом") + " \(index + 1)") { editor.compareVariant(variant) }
                     }
-                    if editor.compare != nil { Button("Закрыть сравнение") { editor.closeComparison() } }
+                    if editor.compare != nil { Button(editor.ui("Закрыть сравнение")) { editor.closeComparison() } }
                 } label: { Image(systemName: "square.on.square").font(.system(size: 15)).foregroundStyle(p.muted) }
-                    .menuStyle(.borderlessButton).fixedSize().help("Варианты и сравнение")
-                IconButton(icon: "arrow.counterclockwise", title: "Сбросить камеру") { editor.resetCamera() }
+                    .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Варианты и сравнение"))
+                IconButton(icon: "arrow.counterclockwise", title: editor.ui("Сбросить камеру")) { editor.resetCamera() }
             }.padding(.horizontal, 13).padding(.vertical, 6)
              .background(p.panel, in: RoundedRectangle(cornerRadius: 9))
              .overlay { RoundedRectangle(cornerRadius: 9).stroke(p.border, lineWidth: 1) }
@@ -362,24 +372,24 @@ struct WorkspacePane: View {
                     }
                     VStack {
                         HStack {
-                            Text(editor.compare == nil ? "ОБЪЁМНЫЙ ВИД" : "ТЕКУЩИЙ")
+                            Text(editor.compare == nil ? editor.ui("ОБЪЁМНЫЙ ВИД") : editor.ui("ТЕКУЩИЙ"))
                                 .font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(p.muted)
                             Spacer()
                             if editor.compare != nil {
-                                Text("ВАРИАНТ").font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(p.muted)
+                                Text(editor.ui("ВАРИАНТ")).font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(p.muted)
                             }
                         }
                         Spacer()
                         HStack {
                             Image(systemName: "cursorarrow.motionlines")
-                            Text("Перетаскивание · вращение   /   прокрутка · масштаб")
+                            Text(editor.ui("Перетаскивание · вращение   /   прокрутка · масштаб"))
                         }.font(.system(size: 10, weight: .medium)).foregroundStyle(p.muted)
                     }.padding(14).allowsHitTesting(false)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .topTrailing) {
                     if editor.compare != nil {
-                        Button("Закрыть сравнение") { editor.closeComparison() }
+                        Button(editor.ui("Закрыть сравнение")) { editor.closeComparison() }
                             .buttonStyle(ForgeButton(primary: false)).padding(8)
                     }
                 }
@@ -396,7 +406,7 @@ struct ChannelStrip: View {
     @Environment(\.palette) private var p
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("КАНАЛЫ PBR").font(.system(size: 9, weight: .semibold)).tracking(1.4).foregroundStyle(p.muted).padding(.leading, 18)
+            Text(editor.ui("КАНАЛЫ PBR")).font(.system(size: 9, weight: .semibold)).tracking(1.4).foregroundStyle(p.muted).padding(.leading, 18)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(Channel.allCases) { channel in
@@ -411,7 +421,7 @@ struct ChannelStrip: View {
                                             .frame(width: 23, height: 23).clipShape(RoundedRectangle(cornerRadius: 4))
                                     }
                                 }
-                                Text(channel.rawValue).font(.system(size: 10, weight: .medium))
+                                Text(editor.ui(channel == .metallic ? "Металличность" : channel.rawValue)).font(.system(size: 10, weight: .medium))
                             }
                             .padding(.horizontal, 8).padding(.vertical, 5)
                             .foregroundStyle(editor.channel == channel ? p.accent : p.muted)

@@ -39,6 +39,11 @@ struct HistoryState: Equatable {
 
 @MainActor
 final class Editor: ObservableObject {
+    private let preferences: UserDefaults
+    @Published var language: AppLanguage {
+        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage") }
+    }
+    private(set) var presetLabels: [String: (source: Recipe, english: PresetCatalog.Entry)] = [:]
     @Published var recipe = Recipe()
     @Published var variants: [MaterialVariant] = []
     @Published var library: [Recipe] = []
@@ -77,7 +82,7 @@ final class Editor: ObservableObject {
     @Published var selectedSection = "Материал"
     @Published var query = ""
     @Published var favoritesOnly = false
-    @Published var category = "Все категории"
+    @Published var category = ""
     private var ticket: JobTicket?
     private var compareTicket: JobTicket?
     private var exportTicket: JobTicket?
@@ -93,7 +98,9 @@ final class Editor: ObservableObject {
     private let autosave: URL
     private let tmp: URL
 
-    init(supportDirectory: URL? = nil) {
+    init(supportDirectory: URL? = nil, preferences: UserDefaults = .standard) {
+        self.preferences = preferences
+        language = AppLanguage(rawValue: preferences.string(forKey: "interfaceLanguage") ?? "") ?? .system
         #if CAPTURE
         let path = ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"] ?? FileManager.default.currentDirectoryPath
         root = URL(fileURLWithPath: path, isDirectory: true)
@@ -105,7 +112,7 @@ final class Editor: ObservableObject {
         autosave = support.appendingPathComponent("autosave.textureforge")
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForge-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-        favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
+        favorites = Set(preferences.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
         patterns = PatternCatalog.load(executable: root.appendingPathComponent("bin/textureforge"))
         loadLibrary()
         if let initial = library.first(where: { $0.name == "Орденская насечка" }) { recipe = initial }
@@ -114,42 +121,58 @@ final class Editor: ObservableObject {
             variants = Self.restoreVariants(file)
             restoreScene(file)
         }
-        selectedPreset = library.contains(where: { $0.name == recipe.name }) ? recipe.name : nil
+        selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
         schedulePreview()
     }
 
     var cli: URL { root.appendingPathComponent("bin/textureforge") }
     var hasCLI: Bool { FileManager.default.isExecutableFile(atPath: cli.path) }
     var filtered: [Recipe] {
-        library.filter { item in
-            (!favoritesOnly || favorites.contains(item.name)) &&
-            (category == "Все категории" || categoryTitle(item.category) == category) &&
-            (query.isEmpty || ([item.name, item.category, categoryTitle(item.category)] + item.tags).joined(separator: " ").localizedCaseInsensitiveContains(query))
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = language.resolved
+        return library.filter { item in
+            guard !favoritesOnly || favorites.contains(item.name),
+                  category.isEmpty || item.category == category else { return false }
+            if search.isEmpty { return true }
+            let english = localized(item, in: .en)
+            let title = categoryTitle(item.category)
+            let terms = [item.name, english.name, item.category, title, AppLanguage.en.text(title),
+                         item.description, english.description] + item.tags
+            return terms.contains { $0.localizedCaseInsensitiveContains(search) }
+        }.sorted { a, b in
+            if a.name == "Орденская насечка" { return b.name != a.name }
+            if b.name == "Орденская насечка" { return false }
+            return localized(a, in: current).name.localizedStandardCompare(localized(b, in: current).name) == .orderedAscending
         }
     }
     func loadLibrary() {
         let folder = root.appendingPathComponent("presets")
         let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let catalog = PresetCatalog.load(root: root)
+        presetLabels = [:]
         let loaded = urls.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-            .compactMap { try? Recipe.decode(Data(contentsOf: $0), presets: folder) }
-        if !loaded.isEmpty {
-            library = loaded.sorted { a, b in
-                if a.name == "Орденская насечка" { return b.name != "Орденская насечка" }
-                if b.name == "Орденская насечка" { return false }
-                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            .compactMap { url -> Recipe? in
+                guard let item = try? Recipe.decode(Data(contentsOf: url), presets: folder) else { return nil }
+                if let english = catalog.presets[url.deletingPathExtension().lastPathComponent] {
+                    presetLabels[item.name] = (item, english)
+                    presetLabels[english.name] = (item, english)
+                }
+                return item
             }
+        if !loaded.isEmpty {
+            library = loaded
             return
         }
-        let base = Recipe()
-        var steel = base; steel.name = "Сталь"; steel.color = "#788C99"; steel.accent = "#A4ACAE"; steel.wear = 0.1
-        var copper = base; copper.name = "Старая медь"; copper.category = "Металл"; copper.color = "#9A6845"; copper.accent = "#469C91"; copper.roughness = 0.5
-        var stone = base; stone.name = "Базальт"; stone.category = "Камень"; stone.color = "#48535F"; stone.accent = "#89877E"; stone.metallic = 0.05; stone.roughness = 0.8
-        var ceramic = base; ceramic.name = "Патина"; ceramic.category = "Металл"; ceramic.color = "#397B79"; ceramic.accent = "#B7894E"
+        let base = Recipe(name: ui("Новый материал"))
+        var steel = base; steel.name = ui("Сталь"); steel.color = "#788C99"; steel.accent = "#A4ACAE"; steel.wear = 0.1
+        var copper = base; copper.name = ui("Старая медь"); copper.category = "metal"; copper.color = "#9A6845"; copper.accent = "#469C91"; copper.roughness = 0.5
+        var stone = base; stone.name = ui("Базальт"); stone.category = "stone"; stone.color = "#48535F"; stone.accent = "#89877E"; stone.metallic = 0.05; stone.roughness = 0.8
+        var ceramic = base; ceramic.name = ui("Патина"); ceramic.category = "metal"; ceramic.color = "#397B79"; ceramic.accent = "#B7894E"
         library = [base, steel, copper, stone, ceramic]
     }
     func toggleFavorite(_ name: String) {
         if favorites.contains(name) { favorites.remove(name) } else { favorites.insert(name) }
-        UserDefaults.standard.set(Array(favorites), forKey: "favorites")
+        preferences.set(Array(favorites), forKey: "favorites")
     }
     func edit(_ key: String, _ change: (inout Recipe) -> Void) {
         var next = recipe; change(&next)
@@ -217,7 +240,7 @@ final class Editor: ObservableObject {
             guard !Task.isCancelled else { return }
             switch quick {
             case .success(let result): maps = result; status = "Уточнение карт"
-            case .failure(let e): busy = false; status = "Ошибка превью: \(e.localizedDescription)"; return
+            case .failure(let e): busy = false; status = "Ошибка превью · \(e.localizedDescription)"; return
             }
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled else { return }
@@ -233,7 +256,7 @@ final class Editor: ObservableObject {
             busy = false
             switch full {
             case .success(let result): maps = result; status = "Превью обновлено · " + result.backend
-            case .failure(let e): status = "Ошибка карт: \(e.localizedDescription)"
+            case .failure(let e): status = "Ошибка карт · \(e.localizedDescription)"
             }
         }
     }
@@ -266,7 +289,7 @@ final class Editor: ObservableObject {
         process.waitUntilExit()
         ticket?.finish()
         guard process.terminationStatus == 0 else {
-            let message = String(data: data, encoding: .utf8) ?? "Ошибка генератора"
+            let message = String(data: data, encoding: .utf8) ?? "Generation failed"
             try? fm.removeItem(at: job)
             throw NSError(domain: "TextureForge", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: message])
         }
@@ -297,7 +320,7 @@ final class Editor: ObservableObject {
             do { try writeProject(to: url); status = "Проект сохранён" } catch { self.error = error.localizedDescription }
             return
         }
-        let panel = NSSavePanel(); panel.nameFieldStringValue = recipe.name + ".textureforge"
+        let panel = NSSavePanel(); panel.nameFieldStringValue = displayName + ".textureforge"
         panel.allowedContentTypes = [.textureForge]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try writeProject(to: url); projectURL = url; status = "Проект сохранён" } catch { self.error = error.localizedDescription }
@@ -320,14 +343,14 @@ final class Editor: ObservableObject {
                 recipe = try Recipe.decode(data, presets: root.appendingPathComponent("presets")); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
                 importedURL = nil; shape = .sphere
             }
-            selectedPreset = library.contains(where: { $0.name == recipe.name }) ? recipe.name : nil
+            selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
             status = "Проект открыт"
         } catch { self.error = error.localizedDescription }
     }
     func saveAs() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = recipe.name + ".textureforge"
+        panel.nameFieldStringValue = displayName + ".textureforge"
         panel.allowedContentTypes = [.textureForge]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try writeProject(to: url); projectURL = url; status = "Проект сохранён" }
@@ -336,14 +359,14 @@ final class Editor: ObservableObject {
     func newProject() {
         if !undoStack.isEmpty || sourceImage != nil || !inputMaps.isEmpty {
             let alert = NSAlert()
-            alert.messageText = "Создать новый проект?"
-            alert.informativeText = "Сохраните текущий проект перед созданием нового, если хотите к нему вернуться."
-            alert.addButton(withTitle: "Создать")
-            alert.addButton(withTitle: "Отмена")
+            alert.messageText = ui("Создать новый проект?")
+            alert.informativeText = ui("Сохраните текущий проект перед созданием нового, если хотите к нему вернуться.")
+            alert.addButton(withTitle: ui("Создать"))
+            alert.addButton(withTitle: ui("Отмена"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         importGeneration = UUID()
-        recipe = Recipe(); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
+        recipe = Recipe(name: ui("Новый материал")); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
         importedURL = nil; shape = .sphere; channel = .material; selectedPreset = nil
         undoStack.removeAll(); redoStack.removeAll(); closeComparison()
         schedulePreview(); scheduleAutosave()
@@ -404,8 +427,8 @@ final class Editor: ObservableObject {
         else if ["textureforge", "json"].contains(ext) { openURL(url) }
         else if UTType(filenameExtension: ext)?.conforms(to: .image) == true {
             pendingDrop = url; dropPrompt = true
-        } else { error = "Формат файла не поддерживается" }
-        if urls.count > 1 { status = "Обработан первый файл из \(urls.count)" }
+        } else { error = ui("Формат файла не поддерживается") }
+        if urls.count > 1 { status = String(format: ui("Обработан первый файл из %d"), urls.count) }
     }
     func assignDrop(_ kind: MapInput) {
         guard let url = pendingDrop else { return }
@@ -440,7 +463,7 @@ final class Editor: ObservableObject {
                     let message = pipe.fileHandleForReading.readDataToEndOfFile()
                     process.waitUntilExit(); job.finish()
                     guard process.terminationStatus == 0 else {
-                        throw NSError(domain: "TextureForge", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: String(data: message, encoding: .utf8) ?? "Ошибка фильтра"])
+                        throw NSError(domain: "TextureForge", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: String(data: message, encoding: .utf8) ?? "Filter failed"])
                     }
                     return .success(try Data(contentsOf: folder.appendingPathComponent("result/result.png")))
                 } catch { return .failure(error) }
@@ -505,7 +528,7 @@ final class Editor: ObservableObject {
                 return TextureMaps(images: [:])
             }.value
             guard !Task.isCancelled else { return }
-            if result.images.isEmpty { error = "Не удалось построить вариант"; compare = nil }
+            if result.images.isEmpty { error = ui("Не удалось построить вариант"); compare = nil }
             else { compareMaps = result }
         }
     }
@@ -517,11 +540,11 @@ final class Editor: ObservableObject {
     }
     func export() {
         guard !exporting else { return }
-        guard hasCLI else { error = "Генератор не найден по пути \(cli.path)"; return }
+        guard hasCLI else { error = ui("Генератор не найден по пути") + " " + cli.path; return }
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.prompt = "Экспортировать сюда"; panel.message = "Будет создана новая папка с картами материала."
+        panel.prompt = ui("Экспортировать сюда"); panel.message = ui("Будет создана новая папка с картами материала.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
+        let current = localized(recipe), executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         exporting = true; status = "Экспорт карт"
         let job = JobTicket()
         exportTicket = job
@@ -556,27 +579,28 @@ final class Editor: ObservableObject {
     func chooseBatchFolder(count: Int) {
         guard !exporting, hasCLI else { return }
         guard count >= 2 && count <= 1000 && recipe.seed >= 0 && recipe.seed + count <= 1_000_000_001 else {
-            error = "Число вариантов или начальный seed выходит за допустимые пределы."; return
+            error = ui("Число вариантов или начальный seed выходит за допустимые пределы."); return
         }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.prompt = "Экспортировать сюда"; panel.message = "Будет создана новая папка с вариантами."
+        panel.prompt = ui("Экспортировать сюда"); panel.message = ui("Будет создана новая папка с вариантами.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         exportBatch(to: folder, count: count)
     }
     func exportBatch(to folder: URL, count: Int) {
         guard !exporting, hasCLI, count >= 2, count <= 1000,
               recipe.seed >= 0, recipe.seed + count <= 1_000_000_001 else { return }
-        let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
+        let current = localized(recipe), executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
         let job = JobTicket()
         exportTicket = job; exporting = true; batchProgress = 0; batchTotal = count
+        let suffix = ui("варианты")
         status = "Пакетный экспорт"
         exportWork = Task { [weak self] in
             guard let self = self else { return }
             let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, Error> in
                 do {
                     let output = try Self.runVariations(current, executable: executable, temp: temp, folder: folder,
-                                                        image: image, inputs: inputs, count: count, ticket: job, backend: mode) { progress in
+                                                        image: image, inputs: inputs, count: count, ticket: job, backend: mode, suffix: suffix) { progress in
                         Task { @MainActor [weak self = self] in
                             guard let self = self, self.exportTicket === job, self.exporting else { return }
                             self.batchProgress = progress
@@ -594,12 +618,25 @@ final class Editor: ObservableObject {
         }
     }
     nonisolated static func runVariations(_ recipe: Recipe, executable: URL, temp: URL, folder: URL,
-                                         image: Data?, inputs: [String: Data], count: Int, ticket: JobTicket, backend: String = "auto",
+                                         image: Data?, inputs: [String: Data], count: Int, ticket: JobTicket, backend: String = "auto", suffix: String = "variations",
                                          progress: @escaping @Sendable (Int) -> Void) throws -> URL {
         let fm = FileManager.default, id = UUID().uuidString
         let work = temp.appendingPathComponent(id, isDirectory: true)
         let staging = folder.appendingPathComponent(".TextureForge-" + id, isDirectory: true)
-        defer { try? fm.removeItem(at: work); try? fm.removeItem(at: staging) }
+        defer {
+            try? fm.removeItem(at: work)
+            // A Metal worker may still be finishing a PNG when the CLI exits.
+            // Rename the failed batch first so new writes cannot race directory removal.
+            if fm.fileExists(atPath: staging.path) {
+                let discarded = folder.appendingPathComponent(".TextureForge-" + UUID().uuidString, isDirectory: true)
+                do {
+                    try fm.moveItem(at: staging, to: discarded)
+                    try? fm.removeItem(at: discarded)
+                } catch {
+                    try? fm.removeItem(at: staging)
+                }
+            }
+        }
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         let recipeURL = work.appendingPathComponent("recipe.json")
         try JSONEncoder().encode(recipe).write(to: recipeURL, options: .atomic)
@@ -642,9 +679,9 @@ final class Editor: ObservableObject {
         }
         var name = recipe.name.replacingOccurrences(of: "/", with: "-")
         if name.isEmpty || name == "." || name == ".." { name = "TextureForge" }
-        var destination = folder.appendingPathComponent(name + " — варианты", isDirectory: true)
+        var destination = folder.appendingPathComponent(name + " — " + suffix, isDirectory: true)
         if fm.fileExists(atPath: destination.path) {
-            destination = folder.appendingPathComponent(name + " — варианты-" + String(id.prefix(6)), isDirectory: true)
+            destination = folder.appendingPathComponent(name + " — " + suffix + "-" + String(id.prefix(6)), isDirectory: true)
         }
         try ticket.check()
         try fm.moveItem(at: staging, to: destination)

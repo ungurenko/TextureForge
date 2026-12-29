@@ -36,12 +36,20 @@ enum PatternCatalog {
             "weave": "Плетение", "twill": "Саржа", "brocade": "Парча", "stripe": "Полосы", "gauze": "Марля",
             "face": "Лицо", "lips": "Губы", "round": "Круглый", "slit": "Щелевой",
             "blocks": "Блоки", "basalt": "Базальт", "granite": "Гранит", "marble": "Мрамор",
-            "strata": "Слои", "gravel": "Гравий", "grain": "Волокна", "planks": "Доски",
+            "strata": "Пласты", "gravel": "Гравий", "grain": "Волокна", "planks": "Доски",
             "bark": "Кора", "rings": "Кольца", "sand": "Песок", "moss": "Мох", "soil": "Почва",
             "ice": "Лёд", "lava": "Лава", "snow": "Снег", "scales": "Чешуя", "crystal": "Кристалл",
             "bone": "Кость", "hair": "Волосы", "mineral": "Минерал", "tile": "Плитка",
             "brick": "Кирпич", "chain": "Кольчуга", "mesh": "Сетка", "stitches": "Стежки",
-            "cracks": "Трещины", "honeycomb": "Соты", "radial": "Радиальный"
+            "cracks": "Трещины", "honeycomb": "Соты", "radial": "Радиальный",
+            "ornament": "Орнамент", "parquet": "Паркет", "stone": "Камень", "pavers": "Брусчатка", "mosaic": "Мозаика",
+            "chips": "Сколы", "organic": "Органический", "fibres": "Волокна", "seam": "Шов",
+            "embroidery": "Вышивка", "scratches": "Царапины", "value": "Шум значений",
+            "perlin": "Шум Перлина", "simplex": "Симплексный шум", "opensimplex": "OpenSimplex",
+            "volume3": "Объёмный шум", "worley": "Шум Ворли", "voronoi": "Ячейки Вороного",
+            "cellular": "Ячеистый шум", "fbm": "Фрактальный шум", "ridged": "Гребни",
+            "turbulence": "Турбулентность", "warp": "Искажение координат", "curl": "Вихревой шум",
+            "white": "Белый шум", "blue": "Синий шум", "wave": "Волны", "gabor": "Шум Габора"
         ][pattern] ?? pattern
     }
 }

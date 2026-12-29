@@ -1,0 +1,234 @@
+{
+  "presets": {
+    "arena_stone": {
+      "name": "Arena Flagstones",
+      "description": "Uneven stone slabs with softly beveled edges."
+    },
+    "ash": {
+      "name": "Ash Wood",
+      "description": "Pale wood with sparse dark grain for tool and weapon handles."
+    },
+    "basalt": {
+      "name": "Cooled Basalt",
+      "description": "Dark volcanic rock with a freshly fractured surface."
+    },
+    "black_leather": {
+      "name": "Black Baldric",
+      "description": "Black leather straps with contrasting light stitching."
+    },
+    "black_steel": {
+      "name": "Blued Steel",
+      "description": "A dark polished finish with faint signs of battle wear."
+    },
+    "bone": {
+      "name": "Aged Bone",
+      "description": "Warm bone tones darkened with age."
+    },
+    "brass": {
+      "name": "Brass Setting",
+      "description": "Warm cast brass with shallow hammer marks."
+    },
+    "brocade": {
+      "name": "Sunburst Brocade",
+      "description": "Gold thread embroidered on blue fabric."
+    },
+    "bronze": {
+      "name": "Harbor Bronze",
+      "description": "Forged bronze with patches of green patina."
+    },
+    "copper": {
+      "name": "Copper Roofing",
+      "description": "Copper sheets with dark seams."
+    },
+    "crystal": {
+      "name": "Amethyst Cluster",
+      "description": "A cluster of crystal shards with a translucent violet tint."
+    },
+    "dragon_scales": {
+      "name": "Dragon Scales",
+      "description": "Overlapping armor scales with turquoise centers."
+    },
+    "embossed": {
+      "name": "Treasurer’s Leather",
+      "description": "A repeating motif embossed in dyed leather."
+    },
+    "enchanted_steel": {
+      "name": "Moon Sigil",
+      "description": "A glowing design engraved into blued steel."
+    },
+    "endgrain": {
+      "name": "Yew End Grain",
+      "description": "Growth rings around an irregular core."
+    },
+    "eye_amber": {
+      "name": "Honey Eyes",
+      "description": "A warm amber ring around a dark pupil."
+    },
+    "eye_blue": {
+      "name": "Northern Sky",
+      "description": "Steel-blue fibers around a pale blue iris center."
+    },
+    "eye_frost": {
+      "name": "Frostlight",
+      "description": "An icy iris with a soft inner glow."
+    },
+    "eye_jade": {
+      "name": "Jade Eyes",
+      "description": "Fine golden rays across a green iris."
+    },
+    "eye_sigil": {
+      "name": "Sigil Eye",
+      "description": "A vertical pupil set in a fiery iris."
+    },
+    "gold_engraving": {
+      "name": "Order’s Gold Inlay",
+      "description": "A chased gold motif on a warm metal base."
+    },
+    "granite": {
+      "name": "Gray Granite",
+      "description": "A granular stone surface flecked with feldspar."
+    },
+    "hide": {
+      "name": "Armored Hide",
+      "description": "Deep creases and scuff marks on a tough hide."
+    },
+    "ice": {
+      "name": "River Ice",
+      "description": "Fine pale cracks beneath a smooth surface."
+    },
+    "iron": {
+      "name": "Watchman’s Iron",
+      "description": "Small hand-forged facets and patches of mill scale."
+    },
+    "ivory_cloth": {
+      "name": "Ivory Broadcloth",
+      "description": "A dense, even weave for a white uniform."
+    },
+    "lava": {
+      "name": "Molten Lava",
+      "description": "Glowing veins between plates of cooled lava."
+    },
+    "linen": {
+      "name": "Striped Linen",
+      "description": "Coarse linen yarn crossed by six dark stripes."
+    },
+    "lips": {
+      "name": "Rosewood Lips",
+      "description": "Fine vertical ridges across the colored surface of the lips."
+    },
+    "marble": {
+      "name": "Clouded Marble",
+      "description": "Thin blue-gray veins through pale stone."
+    },
+    "moss": {
+      "name": "Forest Moss",
+      "description": "Small clumps of moss in patches of varying density."
+    },
+    "mourning": {
+      "name": "Mourning Silver",
+      "description": "A broad, pale ornament on silver."
+    },
+    "old_planks": {
+      "name": "Bridge Deck",
+      "description": "Four weathered planks with cracks from drying."
+    },
+    "pine_bark": {
+      "name": "Pine Bark",
+      "description": "Long furrows in old pine bark."
+    },
+    "raven": {
+      "name": "Raven Feather",
+      "description": "Dark strands that gradually lighten toward the tips."
+    },
+    "runes": {
+      "name": "Runes of the Deep",
+      "description": "A current glyph on a dark shell."
+    },
+    "saddle": {
+      "name": "Courier’s Saddle",
+      "description": "Warm tanned leather with broad creases."
+    },
+    "sand": {
+      "name": "Dune Sand",
+      "description": "Soft dune crests and fine windblown ripples."
+    },
+    "sandstone": {
+      "name": "Honey Sandstone",
+      "description": "Curving bands of sediment in honey-colored stone."
+    },
+    "scarlet_cloth": {
+      "name": "Scarlet Standard",
+      "description": "A scarlet banner with a diagonal weave."
+    },
+    "serpent": {
+      "name": "Serpent Skin",
+      "description": "Small, tightly spaced golden scales."
+    },
+    "silver": {
+      "name": "Polished Silver",
+      "description": "Fine crosswise brushing for ceremonial armor."
+    },
+    "skin_deep": {
+      "name": "Skin · Deep Tone",
+      "description": "Subtle variation in skin tone and fine pores."
+    },
+    "skin_freckles": {
+      "name": "Skin · Freckles",
+      "description": "Clusters of freckles across the bridge of the nose and cheekbones."
+    },
+    "skin_mature": {
+      "name": "Skin · Mature",
+      "description": "Pronounced creases on the forehead and around the eyes."
+    },
+    "skin_olive": {
+      "name": "Skin · Olive Undertone",
+      "description": "Warm cheeks with a slightly dewier T-zone."
+    },
+    "skin_rose": {
+      "name": "Skin · Rosy Undertone",
+      "description": "A soft blush and delicate pores."
+    },
+    "soil": {
+      "name": "Riverbank Soil",
+      "description": "Clumps of soil mixed with small fragments of dry earth."
+    },
+    "spear_tip": {
+      "name": "Spearhead",
+      "description": "Cool-toned hardened steel with fine scoring."
+    },
+    "suede": {
+      "name": "Ash Gray Suede",
+      "description": "Light gray suede with a fine, matte nap."
+    },
+    "veil": {
+      "name": "Sunlit Veil",
+      "description": "A sheer mesh for layering over other fabrics."
+    },
+    "walnut": {
+      "name": "Walnut",
+      "description": "Dense hardwood with a polished finish."
+    }
+  },
+  "families": {
+    "celestial": {
+      "name": "Sunlight",
+      "motif": "Fine golden rays, cool edges and translucent fabric."
+    },
+    "chimera": {
+      "name": "Amber",
+      "motif": "Shedding scales, a hardened crust and occasional glimpses of amber."
+    },
+    "depths": {
+      "name": "Verdigris",
+      "motif": "Cool highlights on scales with a green patina."
+    },
+    "immortal": {
+      "name": "Obsidian",
+      "motif": "Tarnished silver, feathers and carved glyphs."
+    },
+    "order": {
+      "name": "Parade",
+      "motif": "Brushed steel, a light uniform and a single scarlet diagonal stripe."
+    }
+  }
+}

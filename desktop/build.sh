@@ -8,6 +8,8 @@ mkdir -p "$BUILD" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/Textur
 swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
 mkdir -p "$APP/Contents/Resources/Engine/bin"
 cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
+cp -R "$HERE"/Resources/*.lproj "$APP/Contents/Resources/"
+cp -R "$ROOT/locales" "$APP/Contents/Resources/Engine/"
 cp -R "$ROOT/families" "$APP/Contents/Resources/Engine/"
 for file in forge textureforge tf-metal; do
   cp "$ROOT/bin/$file" "$APP/Contents/Resources/Engine/bin/$file"
@@ -25,6 +27,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleExecutable</key><string>TextureForge</string>
 <key>CFBundleIdentifier</key><string>ru.ungurenko.textureforge</string>
 <key>CFBundleName</key><string>TextureForge</string>

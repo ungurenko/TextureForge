@@ -13,12 +13,14 @@ pub fn error(msg: str) -> u8 needs { std.sys.Stdio } {
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks } fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
     let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
     if args.is_empty() || args[0] == "--help" {
-        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend auto|cpu|metal, --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
+        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge benchmark | list | patterns | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --backend auto|cpu|metal, --language en|ru (built-in preset and family metadata), --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
         return 0
     }
     let invalid = check_options(args)
     if !invalid.is_empty() { return error(invalid) }
     let op = args[0]
+    let language = arg(args,"--language",std.sys.Env.var("TEXTUREFORGE_LANGUAGE") ?? "ru")
+    if !one(language,"|en|ru|") { return error("Use --language en or ru") }
     if op == "patterns" { std.sys.Stdio.write_out(registry())?; return 0 }
     if op == "list" {
         let names: Vec<str> = []
@@ -43,7 +45,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     if op == "family" {
         let size = std.num.parse_u64(arg(args,"--size","512"))?
         let use_gpu = backend == "metal" || (backend == "auto" && installed && !serial && size >= 1024 && (invoke_gpu(["check"]) ?? false))
-        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial)?
+        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial,language)?
     }
     if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
     let input = arg(args,"--input","")
@@ -67,6 +69,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     }
     let path = arg(args,"--recipe","$dir/presets/$mat.json")
     let r = std.json.decode<Recipe>(recipe_text(dir,path)?)?
+    if language == "en" && !args.contains("--recipe") { translate_preset(dir,mat,mut r)? }
     if ref {
         r.color = swatch(palette[0])
         if palette.len() > 1 { r.accent = swatch(palette[palette.len()-1]) }

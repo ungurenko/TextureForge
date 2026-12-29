@@ -30,12 +30,54 @@ struct Checks {
     @MainActor static func main() async {
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"]!)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeChecks-" + UUID().uuidString)
-        let editor = Editor(supportDirectory: folder)
-        defer { editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
+        let suite = "TextureForgeTests-" + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        let editor = Editor(supportDirectory: folder, preferences: preferences)
+        defer { preferences.removePersistentDomain(forName: suite); editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
         do {
             try require(editor.library.count >= 50, "Library")
             try await wait { !editor.busy }
             try require(editor.maps.images["basecolor"] != nil && editor.maps.images["height"] != nil, "Full maps")
+            let originalRecipe = editor.recipe
+            let initialFavorites = editor.favorites
+            try require(AppLanguage.systemLanguage(["en-GB"]) == .en && AppLanguage.systemLanguage(["ru-RU"]) == .ru, "System language")
+            try require(AppLanguage.systemLanguage(["es-ES"]) == .en, "Unsupported locale fallback")
+            editor.language = .en
+            try require(editor.ui("Библиотека") == "Library" && editor.displayName == "Order’s Gold Inlay", "English labels")
+            try require(editor.statusText.hasPrefix("Preview updated"), "Translated live status")
+            let catalog = PresetCatalog.load(root: root)
+            try require(catalog.presets.count == editor.library.count, "All presets translated")
+            let english = editor.library.map { editor.localized($0) }
+            try require(Set(english.map(\.name)).count == english.count, "Distinct English names")
+            for item in english {
+                try require(!item.description.isEmpty && (item.description + item.name).range(of: "[А-Яа-яЁё]",options: .regularExpression) == nil, "English metadata")
+                try require(editor.library.contains(editor.localized(item, in: .ru)), "Bilingual recipe roundtrip")
+            }
+            for pattern in editor.patterns.values.flatMap({ $0 }) {
+                let key = PatternCatalog.title(pattern)
+                try require(key != pattern && (key == "OpenSimplex" || editor.ui(key) != key), "Pattern label: " + pattern)
+            }
+            editor.category = "metal"
+            editor.query = "лунная печать"
+            try require(editor.filtered.count == 1, "Russian search in English")
+            editor.query = "Moon Sigil"
+            editor.favoritesOnly = true
+            editor.language = .ru
+            try require(editor.filtered.count == 1 && editor.displayName == originalRecipe.name, "Favorites and search survive switch")
+            try require(editor.recipe == originalRecipe && editor.favorites == initialFavorites && editor.undoStack.isEmpty, "Switch preserves user data")
+            editor.language = .en
+            editor.category = ""; editor.query = ""; editor.favoritesOnly = false
+            let restored = Editor(supportDirectory: folder, preferences: preferences)
+            try require(restored.language == .en, "Saved language")
+            restored.shutdown()
+            editor.nameBinding.wrappedValue = "Шёлк / Custom"
+            editor.language = .ru
+            try require(editor.displayName == "Шёлк / Custom", "Custom name in Russian")
+            editor.language = .en
+            try require(editor.displayName == "Шёлк / Custom", "Custom name in English")
+            editor.undo()
+            try require(editor.recipe == originalRecipe, "Undo after switching")
+            print("PASS English and Russian, system fallback, preset translations, search, favorites, persistence and undo")
             for mode in ["metal", "cpu"] {
                 editor.backend = mode
                 try await wait { !editor.busy }
@@ -91,33 +133,36 @@ struct Checks {
             try stage.loadModel(obj)
             try require(stage.loadedURL == obj, "Scene geometry")
             let executableForBatch = root.appendingPathComponent("bin/textureforge")
-            var small = original; small.resolution = 32; small.seed = 100
+            var small = editor.localized(original, in: .en); small.resolution = 32; small.seed = 100
             let progress = ProgressLog()
             let batchFolder = try await Task.detached {
                 try Editor.runVariations(small, executable: executableForBatch, temp: folder, folder: folder,
                                          image: png, inputs: ["height": png], count: 3, ticket: JobTicket()) { progress.record($0) }
             }.value
+            try require(batchFolder.lastPathComponent == small.name + " — variations", "English batch name")
             try require(progress.contains([1, 2, 3]), "Batch progress")
             for index in 0..<3 {
                 let output = batchFolder.appendingPathComponent(String(index))
                 let r = try Recipe.decode(Data(contentsOf: output.appendingPathComponent("recipe.json")))
-                try require(r.seed == 100 + index && FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Batch output")
+                try require(r.name == small.name && r.seed == 100 + index && FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Batch output")
             }
-            let ticket = JobTicket()
-            var heavy = small; heavy.resolution = 2048
-            let cancelled = Task.detached { () -> Bool in
-                do {
-                    _ = try Editor.runVariations(heavy, executable: executableForBatch, temp: folder, folder: folder,
-                                                 image: nil, inputs: [:], count: 100, ticket: ticket) { _ in }
-                    return false
-                } catch { return true }
+            for delay: UInt64 in [5_000_000, 150_000_000, 290_000_000] {
+                let ticket = JobTicket()
+                var heavy = small; heavy.resolution = 2048
+                let cancelled = Task.detached { () -> Bool in
+                    do {
+                        _ = try Editor.runVariations(heavy, executable: executableForBatch, temp: folder, folder: folder,
+                                                     image: nil, inputs: [:], count: 100, ticket: ticket) { _ in }
+                        return false
+                    } catch { return true }
+                }
+                try await Task.sleep(nanoseconds: delay)
+                ticket.cancel()
+                let didCancel = await cancelled.value
+                try require(didCancel, "Batch cancellation")
+                let staging = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".TextureForge-") }
+                try require(staging.isEmpty, "Batch cleanup after \(delay) ns")
             }
-            try await Task.sleep(nanoseconds: 150_000_000)
-            ticket.cancel()
-            let didCancel = await cancelled.value
-            try require(didCancel, "Batch cancellation")
-            let staging = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".TextureForge-") }
-            try require(staging.isEmpty, "Batch cleanup")
             let executable = root.appendingPathComponent("bin/textureforge")
             let presets = root.appendingPathComponent("presets")
             let inherited = try Recipe.decode(Data("{\"extends\":\"ash\",\"name\":\"Inherited\",\"seed\":123}".utf8), presets: presets)

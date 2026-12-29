@@ -10,7 +10,7 @@
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
 ![Presets](https://img.shields.io/badge/presets-52-b57c2c)
 
-[Install with an agent](#agent-install) · [Download](https://github.com/ungurenko/TextureForge/releases/tag/v0.1.0) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Agent guide](#agent-guide)
+[Install with an agent](#agent-install) · [Build the bilingual app](#build-the-cli-and-editor) · [Original release](https://github.com/ungurenko/TextureForge/releases/tag/v0.1.0) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
@@ -24,15 +24,16 @@
 Copy this entire prompt into a coding agent with terminal access on your Mac. It will install the editor and CLI, make a sample material and check the exported maps. Replace “teal dragon scales” with your own idea if you like.
 
 ```text
-Install TextureForge 0.1.0 on my Mac, then use it to create a material for me.
+Install the bilingual version of TextureForge on my Mac and create a material for me.
 My first material is teal dragon scales with a subtle metallic finish.
 
 1. Check for Apple Silicon and macOS 15 or newer. If unsupported, explain the
    limitation and stop. Check Git, Swift and the Xcode Command Line Tools.
    Ask me only when a system dialog or administrator approval is required.
-2. Use https://github.com/ungurenko/TextureForge as the source. Clone it into
-   a new user-owned folder or reuse a verified clean checkout. Read README.md
-   and package.blood. Verify version 0.1.0. Preserve existing installs and projects.
+2. Build from the main branch of https://github.com/ungurenko/TextureForge.
+   Use a new user-owned folder or a verified clean checkout. Read README.md
+   and package.blood. Check for locales/en.json and record the commit ID.
+   Preserve existing installs and projects.
 3. Use anomalyco/blood 0.0.25. If missing, get the macOS ARM64 archive from
    https://github.com/anomalyco/blood/releases/tag/v0.0.25 and verify it against
    SHA256SUMS.txt. Install it locally without replacing other compiler versions.
@@ -43,7 +44,7 @@ My first material is teal dragon scales with a subtle metallic finish.
    ./bin/textureforge list. Resolve build errors before continuing.
 5. Choose the closest preset and create three 512 px variations in a fresh folder.
    For the default request, run this from the repository root with a new OUT path:
-   ./bin/textureforge variations --material dragon_scales --seed 42 --size 512 --count 3 --out "$OUT"
+   ./bin/textureforge variations --material dragon_scales --language en --seed 42 --size 512 --count 3 --out "$OUT"
    Inspect each preview.png and quality.json. If you can view images, tell me
    which variant fits best and why. Otherwise show me the three files to choose.
 6. Render the selected recipe.json at 2048 px to a new folder using
@@ -64,37 +65,42 @@ TextureForge builds the surface in layers and derives maps for physically based 
 
 ![TextureForge on macOS with the material library, a gold engraving on a sphere and the surface inspector](docs/editor.png)
 
-The **macOS editor and preset names are in Russian** in this release. The command line uses English identifiers. Generation runs locally without a model, account or API key.
+The editor supports **English and Russian**. Generation runs locally without a model, account or API key.
+
+### Choose a language
+
+Build from [the current source](#build-the-cli-and-editor) for the bilingual editor. Click the **globe** at the bottom right or open **TextureForge → Language**. Choose **English**, **Русский** or **System Default**. The editor switches immediately and remembers your choice. System Default uses Russian if it is your primary language and English otherwise. macOS controls in system dialogs may follow the system language.
+
+Search the library in either language, even after switching. All 52 presets have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
 
 ## 🚀 Get started
 
-### Download the Mac app
+### Download the original Mac app
+
+The **v0.1.0 ZIP** contains the original Russian interface. For English, [build the editor from source](#build-the-cli-and-editor) or use the [agent prompt](#agent-install).
 
 1. Download [TextureForge 0.1.0 for Apple Silicon](https://github.com/ungurenko/TextureForge/releases/download/v0.1.0/TextureForge-0.1.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications.
 2. Choose a preset in **Библиотека** (Library). Adjust **Шероховатость** (Roughness), rotate the preview and click **Экспорт** (Export) to write the maps to a new folder.
 
 The build targets macOS 15 or later on Apple Silicon. It is locally signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build from source. [SHA-256 checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.1.0/SHA256SUMS) are available for both ZIP files.
 
-### Build the CLI
+### Build the CLI and editor
 
 Install [anomalyco/blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.25`. The first build may fetch the pinned image and noise packages.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/ungurenko/TextureForge.git && cd TextureForge
+git clone --branch main https://github.com/ungurenko/TextureForge.git && cd TextureForge
 ./build.sh && ./bin/textureforge doctor
 ```
 
 Generate your first material, then open the preview.
 
 ```sh
-./bin/textureforge generate --material dragon_scales --seed 42 --size 512 --out work/dragon
+./bin/textureforge generate --material dragon_scales --language en --seed 42 --size 512 --out work/dragon
 open work/dragon/preview.png
 ```
 
-<details>
-<summary>🛠 Build and run the native editor</summary>
-
-Run these commands from the repository root after building the CLI.
+To open the bilingual editor, run these commands from the repository root after building the CLI.
 
 ```sh
 ./desktop/build.sh
@@ -102,8 +108,6 @@ open desktop/.build/TextureForge.app
 ```
 
 The build bundles the engine and preset library. Run the desktop build again after changing either one. These instructions were tested on Apple Silicon. Other platforms are unverified.
-
-</details>
 
 ## ✨ What you can make
 
@@ -154,6 +158,10 @@ A full export writes **16 maps and a preview**, plus the resolved `recipe.json` 
 
 Run commands from the repository root. Each export needs a new or empty destination.
 
+Use `--language en` or `--language ru` for built-in preset names, descriptions and material family text. Set `TEXTUREFORGE_LANGUAGE=en` to make English the CLI default. A command-line flag overrides this setting. With neither set, the CLI keeps the original Russian metadata. IDs, file names, map pixels and text in custom recipes stay the same.
+
+The Game Assets MCP adapter accepts `language` (`en` or `ru`) in `textureforge_schema`, `textureforge_generate`, `textureforge_variations` and `textureforge_family`. For example, call `textureforge_generate` with `{"material":"silver","language":"en","size":512}` to register Polished Silver.
+
 | Goal | Command |
 |---|---|
 | Discover preset IDs | `./bin/textureforge list` |
@@ -162,7 +170,7 @@ Run commands from the repository root. Each export needs a new or empty destinat
 | Export a Unity set | `./bin/textureforge export --recipe recipes/imperial.json --target unity --out work/armor` |
 | Generate a family | `./bin/textureforge family --family order --rarity relic --size 512 --out work/order` |
 | Inspect an image | `./bin/textureforge analyze --input work/dragon/basecolor.png` |
-| Build a local gallery | `./gallery.sh` (requires Node.js and Swift) |
+| Build a local gallery | `./gallery.sh Library en` or `./gallery.sh Library-ru ru` (requires Node.js and Swift) |
 
 <a id="agent-guide"></a>
 ## Metal acceleration in the source build
@@ -213,6 +221,7 @@ flowchart LR
 ```sh
 blood --frozen test
 ./desktop/check.sh
+python3 tests/languages.py
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
 .venv/bin/python tests/check.py --metal
@@ -220,7 +229,7 @@ python3 -m venv .venv
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrations/blender/tests/check.py
 ```
 
-The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
+The language checks compare all 52 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
 
 </details>
 

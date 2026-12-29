@@ -16,6 +16,7 @@ Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Seed = Annotated[int, Field(ge=0, le=1_000_000_000)]
 Scale = Annotated[int, Field(ge=1, le=128)]
+Language = Literal["en", "ru"]
 Backend = Literal["auto", "cpu", "metal"]
 Profile = Literal["Cinematic", "High", "Medium", "Low", "Mobile"]
 Channel = Literal["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
@@ -96,12 +97,18 @@ def presets():
     return data
 
 
-def families():
+def families(language=None):
     folder = (Path(cli()).parent.parent / "families").resolve(strict=True)
     result = {}
     for path in sorted(folder.glob("*.json")):
         path.resolve(strict=True).relative_to(folder)
         result[path.stem] = json.loads(path.read_text())
+    if (language or os.environ.get("TEXTUREFORGE_LANGUAGE")) == "en":
+        translations = json.loads((folder.parent / "locales/en.json").read_text())["families"]
+        for key, spec in result.items():
+            if key in translations:
+                for field in ("name", "motif"):
+                    spec[field] = translations[key][field]
     return result
 
 
@@ -263,6 +270,8 @@ def generate(p):
     cmd = ["variations" if p.get("count") else "generate"]
     if material:
         cmd += ["--material", material]
+        if p.get("language"):
+            cmd += ["--language", p["language"]]
     else:
         # Recipe input is kept outside the output directory, which must be empty.
         import tempfile
@@ -345,12 +354,13 @@ def image_operation(p):
 
 def family(p):
     from registry import HOME
-    specs = families()
+    specs = families(p.get("language"))
     if p["family"] not in specs:
         raise ValueError("Unknown family")
     reserve(p["size"], len(specs[p["family"]]["presets"]))
     out = HOME / "derived" / ("textureforge-family-" + uuid.uuid4().hex)
-    _, elapsed = invoke(["family", "--family", p["family"], "--rarity", p["rarity"],
+    language = ["--language", p["language"]] if p.get("language") else []
+    _, elapsed = invoke(["family", *language, "--family", p["family"], "--rarity", p["rarity"],
                          "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
     meta = {"id": p["family"], "rarity": p["rarity"], "spec": specs[p["family"]]}
     assets = [publish_folder(out / name, [], family=meta, elapsed_ms=elapsed) for name in specs[p["family"]]["presets"]]
@@ -410,34 +420,37 @@ def register(m):
     from transfer import lockfile
 
     @m.tool()
-    def textureforge_schema() -> dict[str, Any]:
+    def textureforge_schema(language: Language | None = None) -> dict[str, Any]:
         """List local presets and return the validated TextureForge recipe schema."""
-        return {**presets(), "engine": invoke(["doctor"])[0], "families": families(), "recipe_schema": Recipe.model_json_schema()}
+        return {**presets(), "engine": invoke(["doctor"])[0], "families": families(language), "recipe_schema": Recipe.model_json_schema()}
 
     @m.tool()
     async def textureforge_generate(material: str | None = None, recipe: Recipe | None = None,
                                     input_asset: str | None = None, size: Size | None = None,
                                     seed: Seed | None = None, filter: Literal["seamless", "stylize"] | None = None,
-                                    use_source_maps: bool = True, background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
-        """Generate and catalog a material from one preset or recipe. Optional base color input is a verified asset ID."""
-        p = dict(action="generate", backend=backend, material=material, recipe=recipe.model_dump() if recipe else None,
+                                    use_source_maps: bool = True, background: bool = False, backend: Backend = "auto",
+                                    language: Language | None = None) -> dict[str, Any]:
+        """Generate and catalog a material from one preset or recipe. Language sets built-in preset metadata. Optional input is a verified asset ID."""
+        p = dict(action="generate", backend=backend, language=language, material=material, recipe=recipe.model_dump() if recipe else None,
                  input_asset=input_asset, size=size, seed=seed, filter=filter, use_source_maps=use_source_maps)
         return await jobs.submit("textureforge", p, background)
 
     @m.tool()
     async def textureforge_variations(material: str | None = None, asset: str | None = None,
                                       count: Annotated[int, Field(ge=2, le=12)] = 4, size: Size | None = None,
-                                      seed: Seed | None = None, background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
-        """Generate and catalog 2–12 consecutive seeds from a preset or a TextureForge asset."""
-        return await jobs.submit("textureforge", dict(action="variations", backend=backend, material=material, asset=asset,
+                                      seed: Seed | None = None, background: bool = False, backend: Backend = "auto",
+                                      language: Language | None = None) -> dict[str, Any]:
+        """Generate and catalog 2–12 consecutive seeds from a preset or a TextureForge asset. Language applies to presets."""
+        return await jobs.submit("textureforge", dict(action="variations", backend=backend, language=language, material=material, asset=asset,
                                                         count=count, size=size, seed=seed), background)
 
     @m.tool()
     async def textureforge_family(family: Literal["order", "celestial", "chimera", "immortal", "depths"],
                                   rarity: Literal["common", "rare", "relic"] = "rare", size: Size = 512,
-                                  background: bool = False, backend: Backend = "auto") -> dict[str, Any]:
+                                  background: bool = False, backend: Backend = "auto",
+                                  language: Language | None = None) -> dict[str, Any]:
         """Generate and catalog a faction's material family with a shared rarity."""
-        return await jobs.submit("textureforge", dict(action="family", backend=backend, family=family, rarity=rarity, size=size), background)
+        return await jobs.submit("textureforge", dict(action="family", backend=backend, language=language, family=family, rarity=rarity, size=size), background)
 
     @m.tool()
     async def textureforge_analyze(asset: str, channel: Channel = "basecolor", background: bool = False) -> dict[str, Any]:

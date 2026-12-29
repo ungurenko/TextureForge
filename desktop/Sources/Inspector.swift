@@ -41,6 +41,7 @@ final class HexDraft: ObservableObject {
 }
 
 struct ColorField: View {
+    @EnvironmentObject var editor: Editor
     @Environment(\.palette) private var p
     @StateObject private var draft = HexDraft()
     var title: String
@@ -57,7 +58,7 @@ struct ColorField: View {
             TextField("HEX", text: $draft.value)
                 .textFieldStyle(.plain).font(.system(size: 11, weight: .medium, design: .monospaced))
                 .frame(width: 65).foregroundStyle(draft.value.isEmpty || normalized(draft.value) != nil ? p.muted : .orange)
-                .help("Введите шесть шестнадцатеричных цифр")
+                .help(editor.ui("Введите шесть шестнадцатеричных цифр"))
                 .onSubmit {
                     if let valid = normalized(draft.value) { hex = valid; draft.value = valid }
                     else { draft.value = hex }
@@ -68,9 +69,9 @@ struct ColorField: View {
             ), supportsOpacity: false).labelsHidden()
         }
         .onAppear { draft.value = hex }
-        .onChange(of: hex) { draft.value = $0 }
+        .onChange(of: hex) { draft.value = hex }
         .onChange(of: draft.value) {
-            if let valid = normalized($0), valid != hex.uppercased() { hex = valid }
+            if let valid = normalized(draft.value), valid != hex.uppercased() { hex = valid }
         }
     }
 }
@@ -81,14 +82,14 @@ struct Inspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Инспектор").font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
+                Text(editor.ui("Инспектор")).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
                 Spacer()
                 Image(systemName: "slider.horizontal.3").font(.system(size: 14)).foregroundStyle(p.muted)
             }.padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 14)
             HStack(spacing: 2) {
                 ForEach(["Материал", "Слои", "Граф"], id: \.self) { section in
                     Button { editor.selectedSection = section } label: {
-                        Text(section).font(.system(size: 11, weight: .semibold))
+                        Text(editor.ui(section)).font(.system(size: 11, weight: .semibold))
                             .frame(maxWidth: .infinity).padding(.vertical, 7)
                             .foregroundStyle(editor.selectedSection == section ? p.accent : p.muted)
                             .background(editor.selectedSection == section ? p.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
@@ -119,44 +120,44 @@ struct MaterialEditor: View {
     @Environment(\.palette) private var p
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "Основные свойства", icon: "circle.lefthalf.filled")
-            TextField("Название материала", text: editor.binding(\.name, "name")).textFieldStyle(.roundedBorder)
+            SectionTitle(title: editor.ui("Основные свойства"), icon: "circle.lefthalf.filled")
+            TextField(editor.ui("Название материала"), text: editor.nameBinding).textFieldStyle(.roundedBorder)
                 .font(.system(size: 12))
-            ColorField(title: "Базовый цвет", hex: editor.binding(\.color, "color"))
-            ColorField(title: "Акцент", hex: editor.binding(\.accent, "accent"))
-            ParameterSlider(title: "Шероховатость", value: editor.binding(\.roughness, "roughness"))
-            ParameterSlider(title: "Металличность", value: editor.binding(\.metallic, "metallic"))
+            ColorField(title: editor.ui("Базовый цвет"), hex: editor.binding(\.color, "color"))
+            ColorField(title: editor.ui("Акцент"), hex: editor.binding(\.accent, "accent"))
+            ParameterSlider(title: editor.ui("Шероховатость"), value: editor.binding(\.roughness, "roughness"))
+            ParameterSlider(title: editor.ui("Металличность"), value: editor.binding(\.metallic, "metallic"))
             Rectangle().fill(p.border).frame(height: 1)
-            SectionTitle(title: "Поверхность", icon: "square.stack.3d.up")
-            ParameterSlider(title: "Глубина рельефа", value: editor.binding(\.depth, "depth"))
-            ParameterSlider(title: editor.recipe.generator == "skin" ? "Веснушки" : "Износ", value: editor.binding(\.wear, "wear"))
-            ParameterSlider(title: "Микродетали", value: editor.binding(\.micro, "micro"))
-            ParameterSlider(title: "Свечение", value: editor.binding(\.glow, "glow"))
+            SectionTitle(title: editor.ui("Поверхность"), icon: "square.stack.3d.up")
+            ParameterSlider(title: editor.ui("Глубина рельефа"), value: editor.binding(\.depth, "depth"))
+            ParameterSlider(title: editor.recipe.generator == "skin" ? editor.ui("Веснушки") : editor.ui("Износ"), value: editor.binding(\.wear, "wear"))
+            ParameterSlider(title: editor.ui("Микродетали"), value: editor.binding(\.micro, "micro"))
+            ParameterSlider(title: editor.ui("Свечение"), value: editor.binding(\.glow, "glow"))
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) {
-                    Picker("Тип", selection: Binding(get: { editor.recipe.generator }, set: editor.setGenerator)) {
+                    Picker(editor.ui("Тип"), selection: Binding(get: { editor.recipe.generator }, set: editor.setGenerator)) {
                         ForEach(editor.patterns.keys.sorted(), id: \.self) { value in
-                            Text(categoryTitle(value)).tag(value)
+                            Text(editor.ui(categoryTitle(value))).tag(value)
                         }
                     }.font(.system(size: 12))
-                    Picker("Узор", selection: editor.binding(\.pattern, "pattern")) {
+                    Picker(editor.ui("Узор"), selection: editor.binding(\.pattern, "pattern")) {
                         let generator = editor.recipe.generator
                         let choices = editor.patterns[generator] ?? []
                         let allowed = generator == "noise" || generator == "pattern" || choices.contains("plain") ? choices : ["plain"] + choices
                         ForEach(Array(Set(allowed + [editor.recipe.pattern])).sorted(), id: \.self) { value in
-                            Text(PatternCatalog.title(value)).tag(value)
+                            Text(editor.ui(PatternCatalog.title(value))).tag(value)
                         }
                     }.font(.system(size: 12))
-                    ParameterSlider(title: editor.recipe.generator == "skin" ? "Складки" : "Форма", value: editor.binding(\.shape, "shape"))
-                    Picker("Поворот", selection: editor.binding(\.rotation, "rotation")) {
+                    ParameterSlider(title: editor.recipe.generator == "skin" ? editor.ui("Складки") : editor.ui("Форма"), value: editor.binding(\.shape, "shape"))
+                    Picker(editor.ui("Поворот"), selection: editor.binding(\.rotation, "rotation")) {
                         ForEach([0, 90, 180, 270], id: \.self) { Text("\($0)°").tag($0) }
                     }.font(.system(size: 12))
                 }.padding(.top, 8)
             } label: {
-                Text("Генератор и узор").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
+                Text(editor.ui("Генератор и узор")).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
             }
             HStack {
-                Text("Масштаб").font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
+                Text(editor.ui("Масштаб")).font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
                 Spacer()
                 Stepper("\(editor.recipe.scale)×", value: editor.binding(\.scale, "scale"), in: 1...128)
                     .font(.system(size: 11, design: .monospaced)).fixedSize()
@@ -168,7 +169,7 @@ struct MaterialEditor: View {
                     editor.edit("seed") { $0.seed = min(1_000_000_000, max(0, value)) }
                 }), format: .number.grouping(.never))
                     .textFieldStyle(.roundedBorder).frame(width: 85).font(.system(size: 11, design: .monospaced))
-                IconButton(icon: "dice", title: "Случайный seed") { editor.edit("random") { $0.seed = Int.random(in: 0...1_000_000_000) } }
+                IconButton(icon: "dice", title: editor.ui("Случайный seed")) { editor.edit("random") { $0.seed = Int.random(in: 0...1_000_000_000) } }
             }
         }
     }
@@ -181,56 +182,63 @@ private func layerTitle(_ type: String) -> String {
      "rust": "Окисление", "emission": "Свечение", "color": "Цвет", "noise": "Шум", "dust": "Пыль", "snow": "Снег", "moss": "Мох", "burn": "Обугливание", "blood": "Кровь", "water": "Вода", "corruption": "Порча", "paint_damage": "Повреждение краски"][type] ?? type
 }
 
+private func operationTitle(_ id: String) -> String {
+    ["normal": "Обычный", "multiply": "Умножение", "screen": "Экран", "overlay": "Перекрытие",
+     "soft_light": "Мягкий свет", "add": "Сложение", "subtract": "Вычитание", "difference": "Разница",
+     "min": "Минимум", "max": "Максимум", "height": "По высоте", "mask": "По маске",
+     "invert": "Инверсия", "constant": "Константа"][id] ?? PatternCatalog.title(id)
+}
+
 struct LayerEditor: View {
     @EnvironmentObject var editor: Editor
     @Environment(\.palette) private var p
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                SectionTitle(title: "Слои", icon: "square.stack.3d.up")
+                SectionTitle(title: editor.ui("Слои"), icon: "square.stack.3d.up")
                 Spacer()
                 Menu {
                     ForEach(layerTypes, id: \.self) { type in
-                        Button(layerTitle(type)) {
+                        Button(editor.ui(layerTitle(type))) {
                             editor.edit("add-layer-" + UUID().uuidString) {
                                 $0.layers.append(Layer(id: UUID().uuidString, type: type, color: $0.accent, opacity: 0.5, enabled: true, blend: "normal", seed: $0.seed, mask: ""))
                             }
                         }
                     }
                 } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }
-                    .menuStyle(.borderlessButton).fixedSize().disabled(editor.recipe.layers.count >= 64)
+                    .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Добавить слой")).disabled(editor.recipe.layers.count >= 64)
             }
             if editor.recipe.layers.isEmpty {
-                Text("Добавьте слой для обработки поверхности.").font(.system(size: 12)).foregroundStyle(p.muted)
+                Text(editor.ui("Добавьте слой для обработки поверхности.")).font(.system(size: 12)).foregroundStyle(p.muted)
             }
             ForEach(Array(editor.recipe.layers.enumerated()), id: \.element.id) { index, layer in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Toggle(isOn: layerBinding(index, \.enabled, layer.enabled, "enabled")) { EmptyView() }.toggleStyle(.checkbox).disabled(layer.locked)
-                        Text(layerTitle(layer.type)).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
+                        Text(editor.ui(layerTitle(layer.type))).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
                         Spacer()
                         Menu {
-                            Button(layer.locked ? "Разблокировать" : "Заблокировать") {
+                            Button(layer.locked ? editor.ui("Разблокировать") : editor.ui("Заблокировать")) {
                                 editor.edit("lock-" + layer.id) { if $0.layers.indices.contains(index) { $0.layers[index].locked.toggle() } }
                             }
-                            Button("Выше") { move(index, -1) }.disabled(index == 0 || layer.locked)
-                            Button("Ниже") { move(index, 1) }.disabled(index == editor.recipe.layers.count - 1 || layer.locked)
-                            Button("Удалить", role: .destructive) {
+                            Button(editor.ui("Выше")) { move(index, -1) }.disabled(index == 0 || layer.locked)
+                            Button(editor.ui("Ниже")) { move(index, 1) }.disabled(index == editor.recipe.layers.count - 1 || layer.locked)
+                            Button(editor.ui("Удалить"), role: .destructive) {
                                 editor.edit("delete-layer-" + layer.id) { if $0.layers.indices.contains(index) { $0.layers.remove(at: index) } }
                             }.disabled(layer.locked)
                         } label: { Image(systemName: "ellipsis").foregroundStyle(p.muted) }.menuStyle(.borderlessButton).fixedSize()
                     }
-                    if layer.locked { Label("Слой заблокирован", systemImage: "lock").font(.system(size: 10)).foregroundStyle(p.muted) }
-                    ParameterSlider(title: "Интенсивность", value: layerBinding(index, \.opacity, layer.opacity, "opacity"))
+                    if layer.locked { Label(editor.ui("Слой заблокирован"), systemImage: "lock").font(.system(size: 10)).foregroundStyle(p.muted) }
+                    ParameterSlider(title: editor.ui("Интенсивность"), value: layerBinding(index, \.opacity, layer.opacity, "opacity"))
                         .disabled(layer.locked)
-                    ColorField(title: "Цвет", hex: layerBinding(index, \.color, layer.color, "color")).disabled(layer.locked)
-                    TextField("Группа", text: layerBinding(index, \.group, layer.group, "group"))
+                    ColorField(title: editor.ui("Цвет"), hex: layerBinding(index, \.color, layer.color, "color")).disabled(layer.locked)
+                    TextField(editor.ui("Группа"), text: layerBinding(index, \.group, layer.group, "group"))
                         .textFieldStyle(.roundedBorder).font(.system(size: 11)).disabled(layer.locked)
-                    Picker("Смешивание", selection: layerBinding(index, \.blend, layer.blend, "blend")) {
-                        ForEach(blendTypes, id: \.self) { Text($0).tag($0) }
+                    Picker(editor.ui("Смешивание"), selection: layerBinding(index, \.blend, layer.blend, "blend")) {
+                        ForEach(blendTypes, id: \.self) { Text(editor.ui(operationTitle($0))).tag($0) }
                     }.font(.system(size: 11)).disabled(layer.locked)
-                    Picker("Маска", selection: layerBinding(index, \.mask, layer.mask, "mask")) {
-                        Text("Без маски").tag("")
+                    Picker(editor.ui("Маска"), selection: layerBinding(index, \.mask, layer.mask, "mask")) {
+                        Text(editor.ui("Без маски")).tag("")
                         ForEach(editor.recipe.graph) { Text($0.id).tag($0.id) }
                     }.font(.system(size: 11)).disabled(layer.locked)
                 }.padding(10).background(p.raised.opacity(0.65), in: RoundedRectangle(cornerRadius: 9))
@@ -260,11 +268,11 @@ struct GraphEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                SectionTitle(title: "Граф масок", icon: "point.3.connected.trianglepath.dotted")
+                SectionTitle(title: editor.ui("Граф масок"), icon: "point.3.connected.trianglepath.dotted")
                 Spacer()
                 Menu {
                     ForEach(operations, id: \.self) { op in
-                        Button(op) {
+                        Button(editor.ui(operationTitle(op))) {
                             editor.edit("add-node-" + UUID().uuidString) {
                                 if ["add", "multiply", "max", "min", "invert"].contains(op), $0.graph.isEmpty {
                                     $0.graph.append(GraphNode(id: "constant", op: "constant"))
@@ -276,14 +284,14 @@ struct GraphEditor: View {
                             }
                         }
                     }
-                } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }.menuStyle(.borderlessButton).fixedSize()
+                } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }.menuStyle(.borderlessButton).fixedSize().help(editor.ui("Добавить узел"))
                     .disabled(editor.recipe.graph.count >= 64)
             }
             ForEach(Array(editor.recipe.graph.enumerated()), id: \.element.id) { index, node in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Image(systemName: "circle.hexagongrid").foregroundStyle(p.accent)
-                        Text(node.op).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
+                        Text(editor.ui(operationTitle(node.op))).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
                         Spacer()
                         Button {
                             editor.edit("remove-node-" + node.id) {
@@ -298,21 +306,21 @@ struct GraphEditor: View {
                         } label: { Image(systemName: "trash").foregroundStyle(p.muted) }.buttonStyle(.plain)
                             .disabled(editor.recipe.layers.contains { $0.mask == node.id } ||
                                       editor.recipe.graph.contains { $0.a == node.id || $0.b == node.id })
-                            .help("Удалить узел после отключения всех ссылок")
+                            .help(editor.ui("Удалить узел после отключения всех ссылок"))
                     }
                     Text(node.id).font(.system(size: 10, design: .monospaced)).foregroundStyle(p.muted)
-                    Picker("Операция", selection: binding(index, \.op, node.op, "op")) {
+                    Picker(editor.ui("Операция"), selection: binding(index, \.op, node.op, "op")) {
                         ForEach(operations, id: \.self) { op in
-                            Text(op).tag(op).disabled(index == 0 && ["add", "multiply", "max", "min", "invert"].contains(op))
+                            Text(editor.ui(operationTitle(op))).tag(op).disabled(index == 0 && ["add", "multiply", "max", "min", "invert"].contains(op))
                         }
                     }.font(.system(size: 11))
                     if ["add", "multiply", "max", "min", "invert"].contains(node.op) {
-                        inputPicker("Вход A", index, binding(index, \.a, node.a, "a"))
-                        if node.op != "invert" { inputPicker("Вход B", index, binding(index, \.b, node.b, "b")) }
+                        inputPicker(editor.ui("Вход A"), index, binding(index, \.a, node.a, "a"))
+                        if node.op != "invert" { inputPicker(editor.ui("Вход B"), index, binding(index, \.b, node.b, "b")) }
                     } else if node.op == "constant" {
-                        ParameterSlider(title: "Значение", value: binding(index, \.value, node.value, "value"))
+                        ParameterSlider(title: editor.ui("Значение"), value: binding(index, \.value, node.value, "value"))
                     } else {
-                        Stepper("Масштаб \(node.scale)", value: binding(index, \.scale, node.scale, "scale"), in: 1...128).font(.system(size: 11))
+                        Stepper(editor.ui("Масштаб") + " \(node.scale)", value: binding(index, \.scale, node.scale, "scale"), in: 1...128).font(.system(size: 11))
                         TextField("Seed", value: Binding(get: { node.seed }, set: { value in
                             binding(index, \.seed, node.seed, "seed").wrappedValue = min(1_000_000_000, max(0, value))
                         }), format: .number.grouping(.never))
@@ -351,12 +359,12 @@ struct StudioControls: View {
     @Environment(\.palette) private var p
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(title: "Студия", icon: "sun.max")
-            Picker("Свет", selection: $editor.rig) {
-                Text("Тёплый").tag(0); Text("Холодный").tag(1); Text("Нейтральный").tag(2)
+            SectionTitle(title: editor.ui("Студия"), icon: "sun.max")
+            Picker(editor.ui("Свет"), selection: $editor.rig) {
+                Text(editor.ui("Тёплый")).tag(0); Text(editor.ui("Холодный")).tag(1); Text(editor.ui("Нейтральный")).tag(2)
             }.font(.system(size: 12))
-            ParameterSlider(title: "Экспозиция", value: $editor.exposure, range: 0.3...2)
-            Picker("Разрешение", selection: editor.binding(\.resolution, "resolution")) {
+            ParameterSlider(title: editor.ui("Экспозиция"), value: $editor.exposure, range: 0.3...2)
+            Picker(editor.ui("Разрешение"), selection: editor.binding(\.resolution, "resolution")) {
                 ForEach([256, 512, 1024, 2048, 4096], id: \.self) { Text("\($0) × \($0)").tag($0) }
             }.font(.system(size: 12))
         }
@@ -369,21 +377,21 @@ struct VariantsEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                SectionTitle(title: "Варианты", icon: "square.on.square")
+                SectionTitle(title: editor.ui("Варианты"), icon: "square.on.square")
                 Spacer()
                 Button { editor.addVariant() } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }.buttonStyle(.plain)
             }
             if editor.variants.isEmpty {
-                Text("Сохраните состояние для сравнения.").font(.system(size: 11)).foregroundStyle(p.muted)
+                Text(editor.ui("Сохраните состояние для сравнения.")).font(.system(size: 11)).foregroundStyle(p.muted)
             }
             ForEach(Array(editor.variants.enumerated()), id: \.offset) { index, variant in
                 HStack {
-                    Text("Вариант \(index + 1)").font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
+                    Text(editor.ui("Вариант") + " \(index + 1)").font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
                     Spacer()
-                    Button("Сравнить") { editor.compareVariant(variant) }.buttonStyle(.plain).foregroundStyle(p.accent).font(.system(size: 11))
+                    Button(editor.ui("Сравнить")) { editor.compareVariant(variant) }.buttonStyle(.plain).foregroundStyle(p.accent).font(.system(size: 11))
                     Menu {
-                        Button("Применить") { editor.applyVariant(variant) }
-                        Button("Удалить", role: .destructive) {
+                        Button(editor.ui("Применить")) { editor.applyVariant(variant) }
+                        Button(editor.ui("Удалить"), role: .destructive) {
                             if editor.variants.indices.contains(index) { editor.variants.remove(at: index); editor.scheduleAutosave() }
                         }
                     } label: { Image(systemName: "ellipsis").foregroundStyle(p.muted) }.menuStyle(.borderlessButton).fixedSize()
