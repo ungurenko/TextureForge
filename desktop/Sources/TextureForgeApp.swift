@@ -9,9 +9,15 @@ struct MainWindow: View {
         VStack(spacing: 0) {
             Header()
             HStack(spacing: 0) {
-                LibraryPane()
-                WorkspacePane()
-                Inspector()
+                if editor.showsHairStudio {
+                    HairShelf()
+                    HairWorkspace(settings: editor.hairPreview)
+                    HairInspector()
+                } else {
+                    LibraryPane()
+                    WorkspacePane()
+                    Inspector()
+                }
             }
             HStack(spacing: 8) {
                 Circle().fill(editor.busy ? Color.orange : palette.accent).frame(width: 7, height: 7)
@@ -36,7 +42,7 @@ struct MainWindow: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize().help(editor.ui("Язык"))
                 Rectangle().fill(palette.border).frame(width: 1, height: 14)
-                Text("Metal / Roughness").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(palette.muted)
+                Text(editor.showsHairStudio ? "RGBA / Hair Cards" : "Metal / Roughness").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(palette.muted)
                 Rectangle().fill(palette.border).frame(width: 1, height: 14)
                 Button { editor.dark.toggle() } label: {
                     Image(systemName: editor.dark ? "sun.max" : "moon")
@@ -134,6 +140,7 @@ struct TextureForgeApp: App {
             CommandGroup(replacing: .saveItem) {
                 Button(editor.ui("Сохранить"), action: editor.save).keyboardShortcut("s")
                 Button(editor.ui("Сохранить как…"), action: editor.saveAs).keyboardShortcut("s", modifiers: [.command, .shift])
+                Button(editor.ui("Сохранить рецепт JSON…"), action: editor.saveRecipe)
                 Button(editor.ui("Экспорт для Unity…"), action: editor.exportUnity)
                 Button(editor.ui("Показать файлы для Unity в Finder"), action: editor.revealUnityKit)
                 Divider()

@@ -58,6 +58,50 @@ struct Capture {
                     editor.dark = dark
                     await shot(dark ? "Desktop-dark" : "Desktop-light")
                 }
+                if env["TF_CAPTURE_HAIR"] == "1" {
+                    editor.dark = true
+                    guard editor.hairPresets.count == Recipe.cardPatterns.count else { exit(4) }
+                    editor.enterHairStudio()
+                    for item in editor.hairPresets {
+                        editor.selectPreset(item)
+                        while editor.busy { try? await Task.sleep(nanoseconds: 80_000_000) }
+                        guard editor.maps.images["flow"] != nil, editor.maps.images["strand"] != nil else {
+                            print(editor.statusText)
+                            exit(4)
+                        }
+                        editor.hairPreview.backdrop = ["brows", "lashes"].contains(item.pattern) ? .skin : .grid
+                        await shot("Hair-" + item.pattern)
+                        if item.pattern == "locks" {
+                            editor.addVariant()
+                            editor.dark = false
+                            editor.hairPreview.backdrop = .light
+                            await shot("Hair-light")
+                            editor.dark = true
+                            editor.hairPreview.backdrop = .dark
+                            editor.hairPreview.selectedMap = .flow
+                            await shot("Hair-flow")
+                            editor.hairPreview.selectedMap = .basecolor
+                            editor.hairPreview.zoom = 2
+                            editor.hairPreview.offset = CGSize(width: 50, height: -30)
+                            editor.hairPreview.backdrop = .light
+                            await shot("Hair-zoom")
+                            editor.hairPreview.zoom = 1
+                            editor.hairPreview.offset = .zero
+                            editor.useGeneralEditor = true
+                            editor.shape = .plane
+                            await shot("Hair-3D")
+                            editor.enterHairStudio()
+                            editor.shape = .sphere
+                        }
+                    }
+                    editor.compareVariant(editor.variants[0])
+                    while editor.compare != nil && editor.compareMaps.images.isEmpty {
+                        try? await Task.sleep(nanoseconds: 80_000_000)
+                    }
+                    guard editor.compare != nil else { exit(4) }
+                    await shot("Hair-compare")
+                    editor.closeComparison()
+                }
                 if env["TF_CAPTURE_MORE"] == "1" {
                     editor.dark = true
                     if let steel = editor.library.first(where: { $0.tags.contains("enchanted_steel") }) {

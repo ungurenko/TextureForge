@@ -21,7 +21,7 @@ Backend = Literal["auto", "cpu", "metal"]
 ShaderId = Annotated[str, Field(pattern=r"^[a-z]{2,32}$")]
 Profile = Literal["Cinematic", "High", "Medium", "Low", "Mobile"]
 Channel = Literal["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
-                  "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy"]
+                  "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy", "flow", "strand"]
 Filter = Literal["seamless", "stylize", "blur", "erode", "dilate", "horizontal", "edges"]
 Size = Annotated[int, Field(ge=32, le=8192)]
 
@@ -77,6 +77,14 @@ class Recipe(StrictModel):
     glow: Unit
     rotation: Literal[0, 90, 180, 270]
     shape: Unit = 0.5
+    thickness: Unit = 0.46
+    clump: Unit = 0.55
+    curl: Unit = 0.18
+    flyaway: Unit = 0.18
+    taper: Unit = 0.70
+    grayness: Unit = 0.0
+    spread: Unit = 0.35
+    mirror: bool = False
     units: Literal["m"] = "m"
     tile_size: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)] = 1.0
     layers: list[Layer] = Field(max_length=64)
@@ -211,13 +219,15 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     recipe_file = out / "recipe.json"
     actual = Recipe.model_validate_json(recipe_file.read_text()).model_dump()
     channels = ("basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity",
-                "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy")
+                "metallic_smoothness", "smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy", "flow", "strand")
     maps = {k: str(out / (k + ".png")) for k in channels if (out / (k + ".png")).is_file()}
     if not all(k in maps for k in ("basecolor", "normal", "roughness", "metallic")) or not (out / "preview.png").is_file():
         raise RuntimeError("TextureForge output is missing required maps or preview")
     quality_file = out / "quality.json"
     quality = json.loads(quality_file.read_text()) if quality_file.is_file() else None
     files = [*maps.values(), str(recipe_file), str(out / "preview.png")]
+    cards = {k: str(out/k) for k in ("card.obj", "card_lod1.obj", "card_lod2.obj", "card.mtl") if (out/k).is_file()}
+    files.extend(cards.values())
     shader_file = out / "shader.json"
     shader = None
     if shader_file.is_file():
@@ -233,7 +243,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     inputs = inputs or {}
     rec = dict(id="local:tf-" + uuid.uuid4().hex, provider="local", kind="material", title=actual["name"],
                tags=actual["tags"], description=actual["description"], maps=maps, preview=str(out / "preview.png"),
-               textureforge_shader=str(shader_file) if shader else None,
+               textureforge_cards=cards, textureforge_shader=str(shader_file) if shader else None,
                textureforge_recipe=actual, textureforge_input=inputs.get("basecolor"), textureforge_inputs=inputs,
                textureforge_input_hashes=input_digests or {},
                textureforge_compute=compute, textureforge_filter=filter_name, textureforge_family=family, quality=quality, elapsed_ms=elapsed_ms,
@@ -245,7 +255,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
     with db() as c:
         a = put(c, rec)
     return {**{k: a[k] for k in ("id", "path", "maps", "preview", "sha256", "dependencies")},
-            "shader": shader, "seed": actual["seed"], "compute": compute, "quality": quality, "elapsed_ms": elapsed_ms,
+            "cards": cards, "shader": shader, "seed": actual["seed"], "compute": compute, "quality": quality, "elapsed_ms": elapsed_ms,
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 

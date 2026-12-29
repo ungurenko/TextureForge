@@ -44,7 +44,18 @@ final class Editor: ObservableObject {
         didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage") }
     }
     private(set) var presetLabels: [String: (source: Recipe, english: PresetCatalog.Entry)] = [:]
-    @Published var recipe = Recipe()
+    let hairPreview = HairPreviewSettings()
+    @Published var useGeneralEditor = false
+    var showsHairStudio: Bool { recipe.isHairCard && !useGeneralEditor }
+    @Published var recipe = Recipe() {
+        didSet {
+            if recipe.isHairCard != oldValue.isHairCard {
+                useGeneralEditor = false
+                maps = TextureMaps(images: [:])
+                closeComparison()
+            }
+        }
+    }
     @Published var variants: [MaterialVariant] = []
     @Published var library: [Recipe] = []
     @Published var selectedPreset: String?
@@ -88,6 +99,10 @@ final class Editor: ObservableObject {
     private var exportTicket: JobTicket?
     private var filterTicket: JobTicket?
     private var importGeneration = UUID()
+    // Coalesce slider events while the low-resolution card is rendering.
+    // Always replace an in-flight refinement immediately on the next edit.
+    private var renderingCardDraft = false
+    private var cardDraftQueued = false
     private var work: Task<Void, Never>?
     private var compareWork: Task<Void, Never>?
     private var exportWork: Task<Void, Never>?
@@ -186,7 +201,10 @@ final class Editor: ObservableObject {
         }
         lastEdit = key; lastDate = now
         recipe = next; redoStack.removeAll()
-        if key != "shader" { schedulePreview() }
+        if key != "shader" {
+            if recipe.isHairCard && renderingCardDraft { cardDraftQueued = true }
+            else { schedulePreview() }
+        }
         scheduleAutosave()
     }
     func binding<T>(_ path: WritableKeyPath<Recipe, T>, _ key: String) -> Binding<T> {
@@ -206,7 +224,17 @@ final class Editor: ObservableObject {
         selectedPreset = library.contains(where: { $0.name == item.name }) ? item.name : nil
         channel = .material
     }
+    var hairPresets: [Recipe] {
+        Recipe.cardPatterns.compactMap { pattern in
+            library.first { $0.generator == "hair" && $0.pattern == pattern }
+        }
+    }
+    func enterHairStudio() {
+        if !recipe.isHairCard, let first = hairPresets.first { selectPreset(first) }
+        useGeneralEditor = false
+    }
     func selectPreset(_ item: Recipe) {
+        useGeneralEditor = false
         importGeneration = UUID()
         if item == recipe && sourceImage == nil && inputMaps.isEmpty { selectedPreset = item.name; return }
         undoStack.append(HistoryState(recipe: recipe, sourceImage: sourceImage, selectedPreset: selectedPreset, inputMaps: inputMaps))
@@ -225,31 +253,51 @@ final class Editor: ObservableObject {
     func schedulePreview() {
         work?.cancel(); ticket?.cancel()
         let current = recipe, executable = cli, temp = tmp, image = sourceImage, inputs = inputMaps, mode = backend
+        renderingCardDraft = false; cardDraftQueued = false
         guard hasCLI else { busy = false; status = "Генератор не найден"; return }
+        renderingCardDraft = current.isHairCard
         let job = JobTicket()
         ticket = job
         busy = true; status = "Обновление превью"
         work = Task {
-            try? await Task.sleep(nanoseconds: 220_000_000)
+            try? await Task.sleep(nanoseconds: current.isHairCard ? 40_000_000 : 220_000_000)
             guard !Task.isCancelled else { return }
             let quick = await Task.detached(priority: .userInitiated) { () -> Result<TextureMaps, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: 256, ticket: job, inputs: inputs, backend: mode)
+                    // Fast preview omits the hair data maps, so use a small full render.
+                    let size = current.isHairCard ? min(256, current.previewSize) : 256
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image,
+                                                 size: size, full: current.isHairCard, ticket: job, inputs: inputs, backend: mode)
                     let maps = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return .success(maps)
                 } catch { return .failure(error) }
             }.value
             guard !Task.isCancelled else { return }
-            switch quick {
-            case .success(let result): maps = result; status = "Уточнение карт"
-            case .failure(let e): busy = false; status = "Ошибка превью · \(e.localizedDescription)"; return
+            renderingCardDraft = false
+            if cardDraftQueued {
+                if case .success(let draft) = quick { maps = draft }
+                schedulePreview()
+                return
             }
-            try? await Task.sleep(nanoseconds: 500_000_000)
+            switch quick {
+            case .success(let result):
+                maps = result
+                if current.isHairCard && current.previewSize <= 256 {
+                    busy = false; status = "Превью обновлено · " + result.backend
+                    return
+                }
+                status = "Уточнение карт"
+            case .failure(let e):
+                if current.isHairCard { maps = TextureMaps(images: [:]) }
+                busy = false; status = "Ошибка превью · \(e.localizedDescription)"
+                return
+            }
+            try? await Task.sleep(nanoseconds: current.isHairCard ? 280_000_000 : 500_000_000)
             guard !Task.isCancelled else { return }
             let full = await Task.detached(priority: .userInitiated) { () -> Result<TextureMaps, Error> in
                 do {
-                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: max(256, min(current.resolution, current.resolution >= 2048 ? 1024 : 512)), full: true, ticket: job, inputs: inputs, backend: mode)
+                    let output = try Self.runCLI(current, executable: executable, temp: temp, image: image, size: current.previewSize, full: true, ticket: job, inputs: inputs, backend: mode)
                     let maps = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return .success(maps)
@@ -300,6 +348,7 @@ final class Editor: ObservableObject {
         return output
     }
     func cancelPreview() {
+        renderingCardDraft = false; cardDraftQueued = false
         work?.cancel(); ticket?.cancel(); busy = false; status = "Обновление отменено"
     }
     func shutdown() {
@@ -348,9 +397,24 @@ final class Editor: ObservableObject {
                 importedURL = nil; shape = .sphere
             }
             selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
+            useGeneralEditor = false
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
             status = "Проект открыт"
         } catch { self.error = error.localizedDescription }
+    }
+    func writeRecipe(to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(recipe).write(to: url, options: .atomic)
+    }
+    func saveRecipe() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = displayName.replacingOccurrences(of: "/", with: "-") + ".json"
+        panel.allowedContentTypes = [.json]
+        panel.message = ui("В JSON сохранятся настройки материала. Для вариантов и исходных карт сохраните проект.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try writeRecipe(to: url); status = "Рецепт сохранён" }
+        catch { self.error = error.localizedDescription }
     }
     func saveAs() {
         let panel = NSSavePanel()
@@ -501,6 +565,7 @@ final class Editor: ObservableObject {
         do {
             _ = try SCNScene(url: url, options: [.checkConsistency: true])
             importedURL = url; shape = .model; resetCamera(); scheduleAutosave()
+            if recipe.isHairCard { useGeneralEditor = true }
         } catch { self.error = error.localizedDescription }
     }
     func addVariant() {
@@ -524,7 +589,7 @@ final class Editor: ObservableObject {
         compareTicket = job
         compareWork = Task {
             let result = await Task.detached(priority: .userInitiated) { () -> TextureMaps in
-                if let output = try? Self.runCLI(item.recipe, executable: executable, temp: temp, image: image, size: 512, full: true, ticket: job, inputs: inputs, backend: mode) {
+                if let output = try? Self.runCLI(item.recipe, executable: executable, temp: temp, image: image, size: item.recipe.isHairCard ? item.recipe.previewSize : 512, full: true, ticket: job, inputs: inputs, backend: mode) {
                     let result = SurfaceRenderer.load(directory: output)
                     try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
                     return result

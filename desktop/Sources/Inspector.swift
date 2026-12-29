@@ -394,14 +394,36 @@ struct VariantsEditor: View {
             HStack {
                 SectionTitle(title: editor.ui("Варианты"), icon: "square.on.square")
                 Spacer()
-                Button { editor.addVariant() } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }.buttonStyle(.plain)
+                Button { editor.addVariant() } label: { Image(systemName: "plus.circle.fill").foregroundStyle(p.accent) }
+                    .buttonStyle(.plain).help(editor.ui("Сохранить вариант")).accessibilityLabel(editor.ui("Сохранить вариант"))
             }
             if editor.variants.isEmpty {
                 Text(editor.ui("Сохраните состояние для сравнения.")).font(.system(size: 11)).foregroundStyle(p.muted)
             }
             ForEach(Array(editor.variants.enumerated()), id: \.offset) { index, variant in
                 HStack {
-                    Text(editor.ui("Вариант") + " \(index + 1)").font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
+                    if editor.showsHairStudio && variant.recipe.isHairCard {
+                        let same = variant.recipe == editor.recipe && variant.sourceImage == editor.sourceImage && variant.inputMaps == editor.inputMaps
+                        let name = editor.localized(variant.recipe).name
+                        Button {
+                            editor.closeComparison()
+                            editor.applyVariant(variant)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("\(index + 1)").monospacedDigit()
+                                Text(editor.ui(PatternCatalog.title(variant.recipe.pattern)))
+                                    .multilineTextAlignment(.leading).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                if variant.recipe.mirror == true {
+                                    Image(systemName: "arrow.left.and.right")
+                                }
+                            }.foregroundStyle(same ? p.accent : p.text)
+                        }
+                        .buttonStyle(.plain)
+                        .help(editor.ui("Применить") + " · " + name)
+                        .accessibilityLabel(editor.ui("Применить") + " " + name)
+                    } else {
+                        Text(editor.ui("Вариант") + " \(index + 1)").font(.system(size: 12, weight: .medium)).foregroundStyle(p.text)
+                    }
                     Spacer()
                     Button(editor.ui("Сравнить")) { editor.compareVariant(variant) }.buttonStyle(.plain).foregroundStyle(p.accent).font(.system(size: 11))
                     Menu {

@@ -102,7 +102,20 @@ pub fn surface(r: Recipe,u0: f32,v0: f32,base: RGB,accent: RGB,paints: Vec<RGB>,
             p.col = tint(mul(p.col,0.76+0.31*sat(m)),accent,sat(sq(m)+r.wear*0.22*b))
             p.rough += 0.1-0.21*m
         },
-        "skin" | "eye" | "hair" => portrait(r,u,v,a,b,base,accent,mut p,cache.anatomy,pixel),
+        "hair" => {
+            if cache.fibres.is_empty() { portrait(r,u,v,a,b,base,accent,mut p,cache.anatomy,pixel) }
+            else {
+                let strand = cache.fibres[pixel]
+                let silver = sat((strand.tone-1.5)/2.2)
+                let dye = tint(base,accent,smooth(0.06,1.0,strand.root))
+                p.col = mul(tint(dye,gray(0.51),silver),std.f32.clamp(strand.tone-3.0*silver,0.42,1.75))
+                p.h = 0.5+(strand.ridge-0.5)*strand.alpha
+                p.alpha = strand.alpha
+                p.mask = strand.root
+                p.rough = r.roughness+0.07*(p.h-0.5)
+            }
+        },
+        "skin" | "eye" => portrait(r,u,v,a,b,base,accent,mut p,cache.anatomy,pixel),
         _ => {
             let m = pattern(t,u,v,k,s,r.shape)
             p.col = tint(base,accent,m)

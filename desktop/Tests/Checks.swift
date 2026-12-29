@@ -27,6 +27,74 @@ struct Checks {
         }
         throw CheckFailure(description: "Timeout")
     }
+    @MainActor static func checkHairStudio(_ editor: Editor, folder: URL) async throws {
+        let previous = editor.recipe
+        let legacy = try Recipe.decode(Data(#"{"version":1,"name":"Old hair","generator":"hair","pattern":"hair"}"#.utf8))
+        let oldData = try JSONEncoder().encode(ProjectFile(recipe: legacy, variants: [], sourceImage: nil))
+        let oldProject = try JSONDecoder().decode(ProjectFile.self, from: oldData)
+        try require(!oldProject.recipe.isHairCard && oldProject.recipe.thickness == nil, "Legacy project")
+        try require(editor.hairPresets.map(\.pattern) == Recipe.cardPatterns, "All five card presets")
+        editor.enterHairStudio()
+        try require(editor.showsHairStudio && editor.recipe.pattern == "locks", "Open Hair Studio")
+        editor.undo()
+        try require(!editor.showsHairStudio && editor.recipe == previous, "Return to previous material")
+        editor.redo()
+        try await wait { !editor.busy }
+        try require(editor.showsHairStudio && HairMap.allCases.allSatisfy { editor.maps.images[$0.rawValue] != nil },
+                    "Hair channels: " + editor.statusText)
+        let initial = editor.recipe
+        editor.useGeneralEditor = true
+        editor.enterHairStudio()
+        try require(editor.recipe == initial && editor.showsHairStudio, "3D round trip")
+        editor.addVariant()
+        editor.edit("color") { $0.color = "#002233"; $0.accent = "#EE7929" }
+        editor.edit("card") {
+            $0.thickness = 0.63; $0.clump = 0.12; $0.curl = 0.91; $0.taper = 0.37
+            $0.flyaway = 0.63; $0.grayness = 0.38; $0.spread = 0.43; $0.seed = 270; $0.mirror = true
+            $0.resolution = 256
+        }
+        for i in 1...23 { editor.edit("density") { $0.scale = i } }
+        try await wait { !editor.busy }
+        let card = editor.recipe
+        let liveMaps = editor.maps
+        try require(card.scale == 23 && editor.maps.images["flow"]?.width == 256, "Refine latest draft")
+        editor.compareVariant(editor.variants.last!)
+        try await wait { editor.compareMaps.images["strand"] != nil || editor.compare == nil }
+        try require(editor.compare == initial && editor.compareMaps.images["strand"] != nil, "Compare cards")
+        editor.closeComparison()
+        let projectFile = folder.appendingPathComponent("card.textureforge")
+        let recipeFile = folder.appendingPathComponent("card.json")
+        try editor.writeProject(to: projectFile)
+        try editor.writeRecipe(to: recipeFile)
+        editor.selectPreset(legacy)
+        editor.openURL(projectFile)
+        try require(editor.showsHairStudio && editor.recipe == card && editor.variants.last?.recipe == initial, "Card project round trip")
+        editor.useGeneralEditor = true
+        editor.receiveDrop([recipeFile])
+        try await wait { !editor.busy }
+        try require(editor.showsHairStudio && editor.recipe == card && editor.variants.isEmpty, "Card JSON round trip")
+        var output: URL?
+        editor.exportMaps(to: folder, unity: false) { output = $0 }
+        try await wait { !editor.exporting }
+        guard let output else { throw CheckFailure(description: "Hair export: " + (editor.error ?? "")) }
+        let result = SurfaceRenderer.load(directory: output)
+        let exported = try Recipe.decode(Data(contentsOf: output.appendingPathComponent("recipe.json")))
+        try require(exported.scale == card.scale && exported.curl == card.curl && exported.grayness == card.grayness && exported.mirror == true, "Export settings")
+        for file in ["card.obj", "card_lod1.obj", "card_lod2.obj", "card.mtl"] {
+            try require(FileManager.default.fileExists(atPath: output.appendingPathComponent(file).path), "Missing " + file)
+        }
+        for map in HairMap.allCases {
+            let key = map.rawValue
+            guard let actual = result.images[key], let expected = editor.maps.images[key],
+                  let a = actual.dataProvider?.data, let b = expected.dataProvider?.data,
+                  let live = liveMaps.images[key]?.dataProvider?.data else {
+                throw CheckFailure(description: "Missing preview/export: " + key)
+            }
+            try require(actual.width == 256 && (a as Data) == (b as Data), "Preview/export mismatch: " + key)
+            try require((live as Data) == (a as Data), "Stale draft after rapid edits: " + key)
+        }
+        print("PASS Hair Studio: entry, undo/redo, editing, rapid changes, comparison, v1, project, JSON, seven preview/export matches")
+    }
     @MainActor static func main() async {
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"]!)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeChecks-" + UUID().uuidString)
@@ -201,6 +269,7 @@ struct Checks {
                 try require(FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Preview: " + file.lastPathComponent)
                 try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
             }
+            try await checkHairStudio(editor, folder: folder)
             print("PASS: \(files.count) presets, full maps, editing, undo/redo, map/scene drop, image filter, save/open, comparison, batch export/cancellation")
         } catch {
             print("FAIL: \(error)")

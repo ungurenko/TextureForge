@@ -46,6 +46,21 @@ struct Recipe: Codable, Equatable {
     var micro = 0.4
     var glow = 0.0
     var shape = 0.5
+    // Optional for v1 projects and variants saved before Hair Studio.
+    var thickness: Double?
+    var clump: Double?
+    var curl: Double?
+    var flyaway: Double?
+    var taper: Double?
+    var grayness: Double?
+    var spread: Double?
+    var mirror: Bool?
+    static let cardPatterns = ["locks", "wisps", "brows", "lashes", "fur"]
+    var isHairCard: Bool { generator == "hair" && Self.cardPatterns.contains(pattern) }
+    var previewSize: Int {
+        if isHairCard { return max(32, min(resolution, 1024)) }
+        return max(256, min(resolution, resolution >= 2048 ? 1024 : 512))
+    }
     var units = "m"
     var tile_size = 1.0
     var origin = "TextureForge"

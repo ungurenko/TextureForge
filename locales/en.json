@@ -207,6 +207,26 @@
     "walnut": {
       "name": "Walnut",
       "description": "Dense hardwood with a polished finish."
+    },
+    "studio_locks": {
+      "name": "Chestnut locks",
+      "description": "Dense, gently waved locks with sunlit ends."
+    },
+    "studio_wisps": {
+      "name": "Silk wisps",
+      "description": "Fine flyaways for the hairline and silhouette."
+    },
+    "studio_brows": {
+      "name": "Sable brow",
+      "description": "Soft inner hairs, a lifted arch and a fine outer tail."
+    },
+    "studio_lashes": {
+      "name": "Lash fan",
+      "description": "Curved lashes with a longer outer corner."
+    },
+    "studio_fur": {
+      "name": "Lynx fur",
+      "description": "Soft undercoat with longer guard hairs."
     }
   },
   "families": {

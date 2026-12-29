@@ -231,7 +231,7 @@ inline void surfacePortrait(constant Params &r, float u, float v, float a, float
 
 inline Surface makeSurface(constant Params &r, constant Layer *layers, constant Node *nodes,
                            float u0, float v0, float3 base, float control,
-                           device const float *geo, device const float *anatomy, device const float *cached, uint pixel) {
+                           device const float *geo, device const float *anatomy, device const float *cached, uint pixel, float4 fibre) {
     float u = u0, v = v0;
     switch (r.rotation) {
         case 90:  u = v0; v = 1.f-u0; break;
@@ -341,7 +341,15 @@ inline Surface makeSurface(constant Params &r, constant Layer *layers, constant 
             break;
         }
         case TFSkin: case TFEye: case TFHair:
-            surfacePortrait(r,u,v,a,b,base,anatomy,pixel,p);
+            if (r.flags&32) {
+                float silver = sat((fibre.y-1.5f)/2.2f);
+                float3 dye = surfaceTint(base,r.accent,smoothstep(.06f,1.f,fibre.x));
+                p.col = surfaceTint(dye,float3(.51f),silver)*clamp(fibre.y-3.f*silver,.42f,1.75f);
+                p.h = fibre.z;
+                p.alpha = fibre.w;
+                p.mask = fibre.x;
+                p.rough = r.roughness+.07f*(fibre.z-.5f);
+            } else surfacePortrait(r,u,v,a,b,base,anatomy,pixel,p);
             break;
         case TFNoise: case TFPattern: {
             float m = pattern(r.generator,t,u,v,k,s,r.shape);

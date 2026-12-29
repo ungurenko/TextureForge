@@ -57,6 +57,7 @@ namespace TextureForgeIntegration
             "thickness" => "_ThicknessMap",
             "subsurface" => "_SubsurfaceMap",
             "anisotropy" => "_AnisotropyMap",
+            "flow" => "_FlowMap",
             "cavity" => "_CavityMap",
             _ => throw new InvalidDataException("Unsupported TextureForge channel: " + channel)
         };
@@ -80,8 +81,9 @@ namespace TextureForgeIntegration
                 || binding.rotation < 0 || binding.rotation > 270 || binding.rotation % 90 != 0)
                 throw new InvalidDataException("Invalid or incompatible TextureForge shader.json.");
             Profile spec = catalog.profiles?.FirstOrDefault(p => p.id == binding.id);
+            bool flow = binding.id == "hair" && binding.maps?.LastOrDefault() == "flow";
             if (spec?.extra == null || !shader.keywordSpace.FindKeyword(binding.Keyword).isValid
-                || binding.maps == null || !catalog.common.Concat(spec.extra).SequenceEqual(binding.maps))
+                || binding.maps == null || !catalog.common.Concat(spec.extra).Concat(flow ? new[] { "flow" } : Array.Empty<string>()).SequenceEqual(binding.maps))
                 throw new InvalidDataException("Unknown TextureForge shader profile or mismatched maps: " + binding.id);
             foreach (string channel in binding.maps)
             {
@@ -114,7 +116,9 @@ namespace TextureForgeIntegration
             var material = new Material(binding.shader) { name = "TextureForge" };
             material.EnableKeyword(binding.Keyword);
             if (Tier(profile) != "") material.EnableKeyword(Tier(profile));
-            material.SetFloat("_Direction", binding.rotation);
+            bool flow = binding.maps.Contains("flow");
+            material.SetFloat("_UseFlow", flow ? 1 : 0);
+            material.SetFloat("_Direction", flow ? 0 : binding.rotation);
             if (binding.id == "crystal") material.SetFloat("_Depth", .085f);
             foreach (string channel in binding.maps)
             {
@@ -183,7 +187,7 @@ namespace TextureForgeIntegration
                 if (Path.GetFullPath(src) != Path.GetFullPath(dest)) File.Copy(src, dest, true);
                 string path = assetFolder + "/" + channel + ".png";
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-                Configure(path, channel, profile, binding?.normal == "dx");
+                Configure(path, channel, profile, binding?.normal == "dx", binding?.surface == "cutout");
             }
 
             if (binding != null)
@@ -299,7 +303,7 @@ namespace TextureForgeIntegration
             return existing;
         }
 
-        static void Configure(string path, string channel, TextureProfile profile, bool flipGreen = false)
+        static void Configure(string path, string channel, TextureProfile profile, bool flipGreen = false, bool card = false)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new InvalidOperationException("No texture importer for " + path);
@@ -312,7 +316,10 @@ namespace TextureForgeIntegration
             // URP Lit samples the green channel for parallax; TextureForge height is grayscale.
             if (channel == "height") importer.swizzleG = TextureImporterSwizzle.R;
             importer.mipmapEnabled = true; importer.isReadable = false;
-            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.wrapMode = card ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            importer.alphaIsTransparency = card && channel == "basecolor";
+            importer.mipMapsPreserveCoverage = card && channel == "basecolor";
+            if (importer.mipMapsPreserveCoverage) importer.alphaTestReferenceValue = .35f;
             importer.maxTextureSize = maxSize;
             importer.textureCompression = channel == "height" && profile == TextureProfile.Cinematic
                 ? TextureImporterCompression.Uncompressed : profile == TextureProfile.Cinematic

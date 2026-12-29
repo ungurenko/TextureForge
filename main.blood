@@ -181,10 +181,12 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let destination = arg(args,"--target","all")
     let use_shader = op != "preview" && destination != "blender"
     let profile = if use_shader { export_plan(destination,binding) } else { destination.clone() }
-    let batch = std.num.min(32u64,67108864u64/(n*n))
+    let studio = is_groom(r)
+    let batch = if studio { 1u64 } else { std.num.min(32u64,67108864u64/(n*n)) }
     for i in 0..count {
         let target = if count == 1 { out.clone() } else { "$out/$i" }
         r.seed = (seed+i).to_u32()
+        if studio { cache.fibres = groom(r) }
         if gpu && i%batch == 0 {
             if !gpu_batch(out,r,data,height,rough,mask,cache,dx,fast,profile,arg(args,"--pack",""),op,i,std.num.min(batch,count-i),count)? {
                 let reason = gpu_error(out)
@@ -210,6 +212,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
             for value in cache.buffers[id] { bytes.push(byte(value)); bytes.push(0); bytes.push(0); bytes.push(255) }
             std.sys.Fs.write_atomic("$target/node.png",encode_channels(bytes,n,1))?
         }
+        if studio && !fast { write_fibres(target,cache.fibres,n,data,r,destination != "unity")? }
         if use_shader { write_binding(target,binding)? }
         record_inputs(target,args,filter)?
         std.sys.Fs.write_atomic("$target/recipe.json",std.json.encode(r))?

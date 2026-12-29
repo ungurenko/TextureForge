@@ -9,7 +9,7 @@ enum PatternCatalog {
         "stone": ["blocks", "basalt", "granite", "marble", "strata"],
         "wood": ["grain", "planks", "bark", "rings"],
         "nature": ["sand", "moss", "soil", "ice", "lava", "gravel", "snow"],
-        "fantasy": ["scales", "runes", "crystal", "bone"], "hair": ["hair"],
+        "fantasy": ["scales", "runes", "crystal", "bone"], "hair": ["hair"] + Recipe.cardPatterns,
         "source": ["mineral"],
         "noise": ["value", "perlin", "simplex", "opensimplex", "volume3", "worley", "voronoi", "cellular", "fbm", "ridged", "turbulence", "warp", "curl", "white", "blue", "wave", "gabor"],
         "pattern": ["tile", "brick", "plate", "planks", "chain", "mesh", "stitches", "weave", "cracks", "honeycomb", "radial", "ornament", "parquet", "scales", "stone", "pavers", "mosaic", "chips", "crystal", "organic", "fibres", "strata", "seam", "embroidery", "scratches", "runes"]
@@ -39,6 +39,7 @@ enum PatternCatalog {
             "strata": "Пласты", "gravel": "Гравий", "grain": "Волокна", "planks": "Доски",
             "bark": "Кора", "rings": "Кольца", "sand": "Песок", "moss": "Мох", "soil": "Почва",
             "ice": "Лёд", "lava": "Лава", "snow": "Снег", "scales": "Чешуя", "crystal": "Кристалл",
+            "locks": "Пряди", "wisps": "Тонкие пряди", "brows": "Бровь", "lashes": "Ресницы", "fur": "Мех",
             "bone": "Кость", "hair": "Волосы", "mineral": "Минерал", "tile": "Плитка",
             "brick": "Кирпич", "chain": "Кольчуга", "mesh": "Сетка", "stitches": "Стежки",
             "cracks": "Трещины", "honeycomb": "Соты", "radial": "Радиальный",

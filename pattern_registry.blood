@@ -11,7 +11,7 @@ pub fn choices(generator: str) -> Vec<str> {
         "wood" => "grain planks bark rings plain",
         "nature" => "sand moss soil ice lava gravel snow plain",
         "fantasy" => "scales runes crystal bone plain",
-        "hair" => "hair plain",
+        "hair" => "hair plain locks wisps brows lashes fur",
         "source" => "mineral plain",
         "noise" => "value perlin simplex opensimplex volume3 worley voronoi cellular fbm ridged turbulence warp curl white blue wave gabor",
         "pattern" => "tile brick plate planks chain mesh stitches weave cracks honeycomb radial ornament parquet scales stone pavers mosaic chips crystal organic fibres strata seam embroidery scratches runes",

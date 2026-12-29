@@ -29,7 +29,7 @@ With a profile ID alone, TextureForge chooses its sample preset. To keep your ow
 | --- | --- | --- | --- |
 | `skin` | `skin_rose` | Soft diffuse wrap and warm transmitted light | thickness, subsurface |
 | `eye` | `eye_blue` | Refracted iris depth and a smooth corneal highlight | mask, height |
-| `hair` | `raven` | Two directional highlights on cutout cards | anisotropy, mask |
+| `hair` | `raven` | Two directional highlights on cutout cards | anisotropy, mask, optional flow from [Hair Studio](../../docs/HairStudio.md) |
 | `fur` | `raven` | Soft backlighting and a view-dependent density layer | height, mask |
 | `silk` | `brocade` | Directional thread sheen and cross-thread embroidery | anisotropy, mask |
 | `velvet` | `scarlet_cloth` | Dark pile and soft grazing sheen | height |
@@ -60,7 +60,7 @@ Import one material per desired quality level. For distance changes, import into
 The importer sets mipmaps, linear data textures and ASTC overrides for iPhone and Android. The figures count TextureForge maps bound to the material. URP supplies lighting, shadow and camera textures separately. Mobile caps are at most 2048, or 1024 on Low and Mobile.
 
 - **Effect strength** blends the response with its base. **Effect tint** colors the additional light. The original emission map still contributes at zero strength.
-- **Fibre angle** rotates the directional highlight on hair, metal and silk. **Optical depth** controls the eye, crystal and internal layers. **Motion speed** animates lava, magic, holographic and ethereal profiles. Set it to zero for repeatable comparisons.
+- **Fibre angle** rotates the directional highlight on hair, metal and silk. The Hair Studio flow map already encodes the rotation of the strands, so the importer starts that angle at zero. **Optical depth** controls the eye, crystal and internal layers. **Motion speed** animates lava, magic, holographic and ethereal profiles. Set it to zero for repeatable comparisons.
 - **Alpha cutoff** controls the silhouette on both sides of hair and fur cards. MSAA can smooth cutout edges. Crystal, holographic and ethereal surfaces use transparency and skip shadow and depth passes.
 - For crystal refraction, enable **Opaque Texture** on the active URP asset or camera. The shader can sample only visible opaque background pixels. Low quality and cameras without this texture use tinted blending. The kit never changes your pipeline settings.
 - These are real-time approximations for a forward URP pass. Skin uses local scattering, Eye uses an optical UV offset, and the gemstone and ice layers approximate interior depth. The secondary directional effects use the main light. URP handles the base PBR lighting. The library targets URP and does not install shaders into Blender, HDRP or the Built-in pipeline.

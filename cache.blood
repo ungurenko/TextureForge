@@ -1,6 +1,7 @@
 namespace forge
 
 pub struct Cache {
+    fibres: Vec<Fibre> = []
     anatomy: Vec<Vec<f32>> = []
     geo: Vec<Vec<f32>> = []
     buffers: Vec<Vec<f32>> = []

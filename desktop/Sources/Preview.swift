@@ -15,7 +15,7 @@ enum SurfaceRenderer {
     }
     static func load(directory: URL) -> TextureMaps {
         var images: [String: CGImage] = [:]
-        for name in ["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity", "smoothness", "metallic_smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy"] {
+        for name in ["basecolor", "normal", "roughness", "metallic", "height", "ao", "emission", "opacity", "smoothness", "metallic_smoothness", "cavity", "curvature", "mask", "thickness", "subsurface", "anisotropy", "flow", "strand"] {
             let url = directory.appendingPathComponent(name + ".png")
             if let data = try? Data(contentsOf: url), let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
                 images[name] = image

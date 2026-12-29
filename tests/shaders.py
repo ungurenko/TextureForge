@@ -93,6 +93,7 @@ def fixtures(folder, catalog):
         key, sample = profile["id"], profile["sample"]
         source = folder / key
         inputs = ["--material", sample]
+        if key == "hair": inputs = ["--material", "studio_locks"]
         if key == "fur":
             # Use a denser, warmer card for the fur pair. Both sides share the same recipe.
             recipe = folder / "tawny.json"
@@ -100,7 +101,7 @@ def fixtures(folder, catalog):
                                           "accent": "#daa376", "roughness": .78, "depth": .44}))
             inputs = ["--recipe", recipe]
         export(source, *inputs, "--shader", key, "--normal", "dx" if key == "eye" else "gl", size=512)
-        export(folder / (key + "-lit"), *inputs, size=512)
+        export(folder / (key + "-lit"), *inputs, "--shader", "lit", size=512)
 
 
 if __name__ == "__main__":

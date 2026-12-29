@@ -61,6 +61,7 @@ pub fn shader_binding(root: str,r: Recipe,normal: str) -> ShaderBinding needs { 
         if p.id == id {
             let channels = catalog.common.clone()
             for extra in p.extra { channels.push(extra.clone()) }
+            if id == "hair" && is_groom(r) { channels.push("flow") }
             return ShaderBinding { id:id.clone(),normal:normal.clone(),rotation:r.rotation,maps:move channels }
         }
     }

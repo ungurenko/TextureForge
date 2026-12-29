@@ -116,6 +116,13 @@ half4 TFFragment(TFVaryings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_
     half relief = TF_SAMPLE(_ParallaxMap, uv).r;
     half anisotropy = TF_SAMPLE(_AnisotropyMap, uv).r;
     float angle = radians(_Direction);
+#if defined(_TF_HAIR)
+    if (_UseFlow > .5)
+    {
+        float2 flow = TF_SAMPLE(_FlowMap, uv).rg * 2 - 1;
+        if (dot(flow,flow) > .01) angle += atan2(flow.x,flow.y);
+    }
+#endif
     float3 warp = cos(angle) * frame[0] - sin(angle) * frame[1];
     float3 weft = sin(angle) * frame[0] + cos(angle) * frame[1];
 

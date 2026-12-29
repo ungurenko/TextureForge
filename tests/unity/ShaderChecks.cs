@@ -201,6 +201,12 @@ public static class ShaderChecks
         {
             var mat = TextureForgeImporter.Import(source,folder,quality);
             TextureForgeImporter.Verify(folder,source,quality,mat);
+            if (id == "hair")
+            {
+                Require(mat.GetFloat("_UseFlow") == 1 && mat.GetTexture("_FlowMap") != null, "Missing strand flow");
+                var tex = (TextureImporter)AssetImporter.GetAtPath(folder+"/basecolor.png");
+                Require(tex.mipMapsPreserveCoverage && tex.wrapMode == TextureWrapMode.Clamp, "Invalid hair mipmaps");
+            }
             string current = AssetDatabase.AssetPathToGUID(folder+"/TextureForge.mat");
             Require(current.Length != 0 && (guid == null || current == guid), "Lost material GUID.");
             guid = current;

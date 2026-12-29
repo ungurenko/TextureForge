@@ -4,6 +4,8 @@ Shader "TextureForge/Surface"
     {
         [Header(Profile controls)]
         _Strength ("Effect strength", Range(0,1)) = 1
+        [HideInInspector] _UseFlow ("Hair Studio", Float) = 0
+        [NoScaleOffset] _FlowMap ("Strand tangent", 2D) = "gray" {}
         _Direction ("Fibre angle", Range(0,360)) = 0
         _Depth ("Optical depth", Range(0,0.12)) = 0.045
         [HDR] _EffectColor ("Effect tint", Color) = (1,1,1,1)

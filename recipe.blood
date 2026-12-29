@@ -49,6 +49,14 @@ pub struct Recipe {
     glow: f32 = 0.0
     shape: f32 = 0.5
     units: str = "m"
+    thickness: f32 = 0.46
+    clump: f32 = 0.55
+    curl: f32 = 0.18
+    flyaway: f32 = 0.18
+    taper: f32 = 0.70
+    grayness: f32 = 0.0
+    spread: f32 = 0.35
+    mirror: bool = false
     tile_size: f32 = 1.0
     layers: Vec<Layer> = []
     graph: Vec<Node> = []
@@ -72,6 +80,7 @@ pub fn validate(r: Recipe) -> str {
     if !choices(r.generator).contains(r.pattern) { return "Unknown pattern for this generator. See textureforge patterns" }
     if r.resolution < 32 || r.resolution > 8192 || r.scale < 1 || r.scale > 128 || r.rotation % 90 != 0 || r.rotation > 270 || r.seed > 1000000000 { return "Invalid resolution, scale, rotation or seed" }
     if !valid_color(r.color) || !valid_color(r.accent) || !unit(r.roughness) || !unit(r.metallic) || !unit(r.depth) || !unit(r.wear) || !unit(r.micro) || !unit(r.glow) || !unit(r.shape) || r.tile_size < 0.001 || r.tile_size > 10000.0 || r.units != "m" { return "Invalid color, physical scale or surface parameter" }
+    if !unit(r.thickness) || !unit(r.clump) || !unit(r.curl) || !unit(r.flyaway) || !unit(r.taper) || !unit(r.grayness) || !unit(r.spread) { return "Hair Studio parameters must be in [0,1]" }
     if r.graph.len() > 64 || r.layers.len() > 64 { return "At most 64 layers and 64 nodes" }
     let ids: Vec<str> = []
     for n in r.graph {

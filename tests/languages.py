@@ -21,6 +21,7 @@ def check(tmp):
     assert presets == set(LABELS["presets"])
     assert {p.stem for p in (ROOT / "families").glob("*.json")} == set(LABELS["families"])
     assert not re.search("[А-Яа-яЁё]", json.dumps(LABELS, ensure_ascii=False))
+    pairs = 0
     for key in sorted(presets):
         preset = json.loads((ROOT / f"presets/{key}.json").read_text())
         en, ru = tmp / (key+"-en"), tmp / (key+"-ru")
@@ -28,7 +29,9 @@ def check(tmp):
         b = export(ru, "generate", "--material", key, "--language", "ru")
         assert b["name"] == preset["name"] and b["description"] == preset["description"]
         assert a == {**b, **LABELS["presets"][key]}
-        assert len(list(en.glob("*.png"))) == len(list(ru.glob("*.png"))) == 17
+        expected = 19 if key.startswith("studio_") else 17
+        pairs += expected
+        assert len(list(en.glob("*.png"))) == len(list(ru.glob("*.png"))) == expected
         for image in en.glob("*.png"):
             assert image.read_bytes() == (ru / image.name).read_bytes(), (key, image.name)
     for key, labels in LABELS["families"].items():
@@ -44,7 +47,7 @@ def check(tmp):
     assert custom["name"] == "Свой материал" and custom["description"] == "My description"
     bad = subprocess.run([CLI, "generate", "--language", "invalid", "--out", tmp/"invalid"], capture_output=True)
     assert bad.returncode != 0 and not (tmp/"invalid").exists()
-    print(f"PASS {len(presets)} bilingual presets, {17*len(presets)} identical PNG pairs, families, user text and invalid language")
+    print(f"PASS {len(presets)} bilingual presets, {pairs} identical PNG pairs, families, user text and invalid language")
 
 
 if __name__ == "__main__":

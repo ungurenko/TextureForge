@@ -8,7 +8,7 @@
 CBUFFER_START(UnityPerMaterial)
     float4 _BaseMap_ST;
     half4 _BaseColor, _EffectColor;
-    float _Strength, _Direction, _Depth, _Speed, _Cutoff;
+    float _UseFlow, _Strength, _Direction, _Depth, _Speed, _Cutoff;
     float _SrcBlend, _DstBlend, _ZWrite, _Cull, _AlphaToMask;
 CBUFFER_END
 
@@ -23,6 +23,7 @@ TEXTURE2D(_ThicknessMap);
 TEXTURE2D(_SubsurfaceMap);
 TEXTURE2D(_AnisotropyMap);
 TEXTURE2D(_CavityMap);
+TEXTURE2D(_FlowMap);
 #define TF_SAMPLE(map, uv) SAMPLE_TEXTURE2D(map, sampler_BaseMap, uv)
 
 struct TFInput

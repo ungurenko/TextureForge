@@ -72,10 +72,21 @@ pub fn gpu_batch(out: str,r: Recipe,data: Vec<u8>,height: [f32],rough: Vec<u8>,m
     let face: u32 = 0
     let bit: u32 = 1
     defer {
-        for name in ["params","rgba","height","rough","mask"] { std.sys.Fs.remove("$dir/$name") ?? () }
+        for name in ["params","rgba","height","rough","mask","fibres"] { std.sys.Fs.remove("$dir/$name") ?? () }
         for j in 0..cache.buffers.len() { std.sys.Fs.remove("$dir/node$j") ?? () }
         for j in 0..cache.geo.len() { std.sys.Fs.remove("$dir/geo$j") ?? () }
         for j in 0..cache.anatomy.len() { std.sys.Fs.remove("$dir/face$j") ?? () }
+    }
+    if !cache.fibres.is_empty() {
+        let bytes = std.bytes.Bytes.with_capacity(cache.fibres.len()*16)
+        for f in cache.fibres {
+            bytes.push_u32_le(f.root.to_bits())
+            bytes.push_u32_le(f.tone.to_bits())
+            bytes.push_u32_le((0.5+(f.ridge-0.5)*f.alpha).to_bits())
+            bytes.push_u32_le(f.alpha.to_bits())
+        }
+        std.sys.Fs.write("$dir/fibres",std.bytes.Bytes.into_vec(move bytes))?
+        flags += 32
     }
     if !cache.buffers.is_empty() {
         flags += 16

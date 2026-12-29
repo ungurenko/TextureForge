@@ -73,7 +73,7 @@ struct Header: View {
             Text("TextureForge").font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(p.text)
             Rectangle().fill(p.border).frame(width: 1, height: 25).padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(editor.ui("МАТЕРИАЛЫ")).font(.system(size: 9, weight: .semibold)).tracking(1.7).foregroundStyle(p.muted)
+                Text(editor.showsHairStudio ? "HAIR STUDIO" : editor.ui("МАТЕРИАЛЫ")).font(.system(size: 9, weight: .semibold)).tracking(1.7).foregroundStyle(p.muted)
                 Text(editor.projectURL?.deletingPathExtension().lastPathComponent ?? editor.displayName)
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(p.text).lineLimit(1)
             }
@@ -93,6 +93,7 @@ struct Header: View {
                 Button(editor.ui("Новый проект"), action: editor.newProject).keyboardShortcut("n")
                 Button(editor.ui("Открыть…"), action: editor.open).keyboardShortcut("o")
                 Button(editor.ui("Сохранить как…"), action: editor.saveAs)
+                Button(editor.ui("Сохранить рецепт JSON…"), action: editor.saveRecipe)
                 Button(editor.ui("Импортировать изображение…"), action: editor.importImage)
                 Button(editor.ui("Импортировать модель…"), action: editor.importModel)
             } label: {
@@ -155,6 +156,20 @@ struct LibraryPane: View {
                 Text("\(editor.filtered.count)").font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(p.muted).padding(.horizontal, 7).padding(.vertical, 3).background(p.raised, in: Capsule())
             }.padding(.horizontal, 16).padding(.top, 20)
+            if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
+                Button(action: editor.enterHairStudio) {
+                    HStack {
+                        Image(systemName: "comb")
+                        Text("Hair Studio").fontWeight(.semibold)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .foregroundStyle(p.accent).padding(10)
+                    .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
+                .help(editor.ui("Редактор волос, меха, бровей и ресниц"))
+            }
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.muted)
                 TextField(editor.ui("Поиск материалов"), text: $editor.query).textFieldStyle(.plain).font(.system(size: 12))

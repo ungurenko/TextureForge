@@ -1,0 +1,203 @@
+namespace forge
+
+// Curves are laid out in image space, +Y down. A strand owns a stable seed,
+// an independent diameter and a guide shared by its neighbours.
+pub fn is_groom(r: Recipe) -> bool {
+    r.generator == "hair" && one(r.pattern,"|locks|wisps|brows|lashes|fur|")
+}
+@derive(Copy)
+pub struct Fibre {
+    root: f32 = 0.0
+    tone: f32 = 1.0
+    ridge: f32 = 0.5
+    alpha: f32 = 0.0
+    tx: f32 = 0.0
+    ty: f32 = 1.0
+    id: f32 = 0.0
+    last: u32 = 0
+    cover: f32 = 0.0
+}
+
+@overflow(wrap)
+pub fn strand_random(seed: u32,i: u32) -> f32 {
+    let a = seed+i*0x9e3779b9
+    a = (a ^ (a >> 16))*0x7feb352d
+    a = (a ^ (a >> 15))*0x846ca68b
+    ((a ^ (a >> 16)) >> 8).to_f32()/16777216.0
+}
+
+@derive(Copy)
+pub struct Guide {
+    index: u32
+    u: f32
+    phase: f32
+    group: f32
+    width: f32
+    stray: f32
+    span: f32
+    bend: f32
+    bias: f32
+    tone: f32
+    id: f32
+    depth: f32
+    tuft: f32
+}
+
+pub fn path_sample(r: Recipe,g: Guide,t: f32) -> UV {
+    let u = g.u
+    let rise = t*(1.0-t)*4.0
+    let x = 0.0
+    let y = 0.0
+    let fuzz = (0.001+0.006*g.stray)*wave(2.4*t+g.phase)*rise
+    if r.pattern == "brows" {
+        // Inner hairs stand up. Outer hairs lie flat along a descending tail.
+        let l = smooth(0.0,0.64,u)
+        let w = 0.042+0.102*smooth(0.0,0.17,u)*(1.0-smooth(0.51,1.0,u))
+        let pos = u+t*(0.045+0.128*l+0.03*g.bias)*g.span+(g.group-u)*r.clump*rise*0.52
+        x = 0.047+pos*0.778+g.bend*0.006*rise
+        let arch = 0.58-(0.09+0.20*r.shape)*wave(0.35*pos)+0.11*sq(sat((pos-0.72)*2.1))
+        let root = (0.6+0.56*g.bias)*(1.0-0.65*l)
+        y = arch+w*(root-(0.64+0.52*(1.0-l))*t*g.span*(0.6+r.spread))
+        x += 0.028*g.bend*(1.0-l)*(t-0.5)
+        y += g.bend*0.015+fuzz-(0.008+0.046*r.curl)*rise
+    } else if r.pattern == "lashes" {
+        let q = u-0.5
+        let fan = (q*1.35+0.24+g.bend*0.27)*(0.055+0.118*r.spread)
+        x = 0.175+u*0.61+fan*t*t+(g.group-u)*r.clump*rise+fuzz
+        y = 0.88+0.20*q*q-(0.34+0.31*u+0.105*wave(u*0.54))*g.span*t
+        x += r.curl*rise*(0.069+0.021*g.bias)
+    } else if r.pattern == "fur" {
+        let len = (0.16+0.21*g.tuft+0.08*g.stray)*g.span
+        let lean = wave(u*1.4+g.tuft)*0.46+g.bend*r.spread
+        x = 0.118+0.74*mix(u,g.group,t*r.clump)+lean*len*0.32*t+r.curl*0.035*rise+fuzz
+        y = 0.056+0.445*g.tuft+len*t+g.bias*0.021
+    } else {
+        let wide = if r.pattern == "wisps" { 0.54 } else { 0.71-0.1*r.curl-0.13*sat(2.0*r.spread-1.0) }
+        let root = mix(u,g.group,r.clump*0.42)
+        let end = mix(u,g.group,r.clump*0.98)
+        y = 0.018+t*g.span*0.953+g.bias*0.007
+        let swing = 0.075*wave(y*0.91+0.1)+0.037*wave(1.7*y+g.group*0.7)
+        let arc = (0.016+0.061*g.stray+0.019*(1.0-r.clump))*g.bend
+        x = 0.5+wide*(mix(root,end,t)-0.5)*(1.0+(r.spread-0.43)*t*0.61)
+        x += r.curl*swing+arc*rise+g.stray*g.bias*r.spread*0.08*t+fuzz
+    }
+    // Roll extreme bends inward before they reach the padding of the card.
+    if r.pattern == "fur" || r.pattern == "wisps" || r.pattern == "locks" {
+        if x < 0.06 { x = 0.06-0.045*(0.06-x)/(0.105-x) }
+        if x > 0.94 { x = 0.94+0.045*(x-0.94)/(x-0.895) }
+    }
+    if r.mirror { x = 1.0-x }
+    let a = match r.rotation { 90 => 1.0-y, 180 => 1.0-x, 270 => y, _ => x }
+    let b = match r.rotation { 90 => x, 180 => 1.0-y, 270 => 1.0-x, _ => y }
+    let n = r.resolution.to_f32()
+    UV { x:a*n,y:b*n }
+}
+
+// Rasterize in the major axis to keep work proportional to curve length.
+// Integrate the footprint of sub-pixel fibres and merge adjacent segments
+// of one strand only once, including at a change of slope.
+pub fn sweep(mut pixels: [Fibre],n: u64,g: Guide,a: UV,b: UV,t0: f32,t1: f32,taper: f32) {
+    let dx = b.x-a.x
+    let dy = b.y-a.y
+    let len = length(dx,dy)
+    if len < 0.00001 { return }
+    let vertical = abs(dy) > abs(dx)
+    let m = if vertical { a.y } else { a.x }
+    let k = if vertical { a.x } else { a.y }
+    let dm = if vertical { dy } else { dx }
+    let dk = if vertical { dx } else { dy }
+    let side = n.to_f32()
+    let pad = g.width+0.86
+    let start = std.f32.clamp(m+(if dm < 0.0 { dm } else { 0.0 })-pad,0.0,side).to_u64()
+    let end = std.f32.clamp(m+(if dm > 0.0 { dm } else { 0.0 })+pad+1.0,0.0,side).to_u64()
+    for j in start..end {
+        let centre = k+dk*sat((j.to_f32()+0.5-m)/dm)
+        let lo = std.f32.clamp(centre-1.5*pad,0.0,side).to_u64()
+        let hi = std.f32.clamp(centre+1.5*pad+1.0,0.0,side).to_u64()
+        for i in lo..hi {
+            let px = (if vertical { i } else { j }).to_f32()+0.5-a.x
+            let py = (if vertical { j } else { i }).to_f32()+0.5-a.y
+            let f = sat((px*dx+py*dy)/(len*len))
+            let dist = length(px-f*dx,py-f*dy)
+            let t = mix(t0,t1,f)
+            let rad = g.width*(1.0-taper*smooth(0.37,1.0,t))*(0.65+0.35*smooth(0.0,0.08,t))
+            let coverage = sat(rad+0.5-dist)-sat(0.5-rad-dist)
+            if coverage <= 0.0 { continue }
+            let at = if vertical { j*n+i } else { i*n+j }
+            let p = pixels[at]
+            let prev = if p.last == g.index { p.cover } else { 0.0 }
+            if prev >= coverage { continue }
+            let opacity = (coverage-prev)/(1.0-prev)
+            let alpha = p.alpha+(1.0-p.alpha)*opacity
+            let w = opacity/alpha
+            p.root = mix(p.root,t,w)
+            p.tone = mix(p.tone,g.tone,w)
+            p.ridge = mix(p.ridge,0.41+0.27*g.depth+0.18*sat(1.0-dist/(rad+0.1)),w)
+            p.tx = mix(p.tx,dx/len,w)
+            p.ty = mix(p.ty,dy/len,w)
+            if w > 0.32 || p.last == 0 { p.id = g.id }
+            p.alpha = alpha
+            p.last = g.index
+            p.cover = coverage
+            pixels[at] = p
+        }
+    }
+}
+
+pub fn groom(r: Recipe) -> Vec<Fibre> {
+    let n = r.resolution
+    let pixels = Vec.filled<Fibre>(n*n,Fibre {})
+    let density = r.scale.to_u64()
+    let mul = match r.pattern { "lashes" => 1u64, "brows" => 5u64, "wisps" => 2u64, "fur" => 25u64, _ => 8u64 }
+    let count = mul*density
+    let groups = (4+density/5).to_f32()
+    let radius = match r.pattern { "lashes" => 0.0039, "brows" => 0.00145, "fur" => 0.00195, _ => 0.00158 }
+    for i in 0..count {
+        let key = (i*16).to_u32()
+        let s = r.seed
+        let u = if r.pattern == "fur" { strand_random(s,key) } else { (i.to_f32()+strand_random(s,key))/count.to_f32() }
+        let group = std.f32.floor(u*groups)
+        let guide = strand_random(s,80000+group.to_u32())
+        let bias = strand_random(s,key+1)*2.0-1.0
+        let stray = if strand_random(s,key+2) < r.flyaway { 1.0 } else { 0.0 }
+        let gray = if strand_random(s,key+3) < r.grayness { 1.0 } else { 0.0 }
+        let extent = if r.pattern == "brows" { 0.32 } else { 0.16+0.31*r.taper }
+        let span = 1.0-extent*sq(strand_random(s,key+4))*(1.0-0.46*stray)
+        let width = n.to_f32()*radius*(0.23+1.66*r.thickness)*(0.65+0.67*strand_random(s,key+5))
+        let id = strand_random(s,key+6)
+        let g = Guide { index:i.to_u32()+1,u,phase:strand_random(s,key+7),group:(group+0.24+0.52*guide)/groups,
+            width:width*(1.0-0.34*stray),stray,span,bend:strand_random(s,key+8)*2.0-1.0,bias,
+            tone:0.56+0.62*id+0.34*guide+gray*3.0,id,depth:strand_random(s,key+9),tuft:strand_random(s,key+10) }
+        let a = path_sample(r,g,0.0)
+        let steps = if r.pattern == "fur" || r.pattern == "brows" { 20u64 } else { 48u64 }
+        for j in 0..steps {
+            let t = (j+1).to_f32()/steps.to_f32()
+            let b = path_sample(r,g,t)
+            sweep(mut pixels,n,g,a,b,j.to_f32()/steps.to_f32(),t,r.taper)
+            a = b
+        }
+    }
+    pixels
+}
+
+// RG is the directed unit tangent in UV space (+Y up), B is arc progress.
+// Keep coverage linear and separate from strand identity for portable cards.
+pub fn write_fibres(out: str,pixels: [Fibre],n: u64,input: [u8],r: Recipe,linked: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let flow = Vec.filled<u8>(n*n*4,0)
+    let strand = Vec.filled<u8>(n*n*4,0)
+    for i in 0..pixels.len() {
+        let f = pixels[i]
+        let norm = length(f.tx,f.ty)
+        let alpha = if input.is_empty() { f.alpha } else { f.alpha*input[i*4+3].to_f32()/255.0 }
+        let axis = if norm > 0.0001 { rgb(0.5+0.5*f.tx/norm,0.5-0.5*f.ty/norm,f.root) } else { rgb(0.5,0.0,f.root) }
+        put(mut flow,i*4,axis,alpha)
+        put(mut strand,i*4,rgb(f.id,f.ridge,f.root),alpha)
+    }
+    let horizontal = (r.pattern == "brows") != (r.rotation%180 != 0)
+    if linked { std.sys.write_text("$out/card.mtl","newmtl Fibres\nKd 1 1 1\nmap_Kd basecolor.png\nmap_d opacity.png\n")? }
+    std.sys.write_text("$out/card.obj",fit_card(flow,n,16,horizontal,linked))?
+    std.sys.write_text("$out/card_lod1.obj",fit_card(flow,n,4,horizontal,linked))?
+    std.sys.write_text("$out/card_lod2.obj",fit_card(flow,n,1,horizontal,linked))?
+    std.sys.Fs.write_atomic("$out/flow.png",encode_channels(flow,n,4))?
+    std.sys.Fs.write_atomic("$out/strand.png",encode_channels(strand,n,4))?
+}

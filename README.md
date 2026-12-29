@@ -8,13 +8,13 @@
 ![Version](https://img.shields.io/badge/version-0.2.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
-![Presets](https://img.shields.io/badge/presets-52-b57c2c)
+![Presets](https://img.shields.io/badge/presets-57-b57c2c)
 
 **[Download TextureForge 0.2.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/TextureForge-0.2.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.2.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/SHA256SUMS)
 
 Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
-[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
+[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [Hair Studio](docs/HairStudio.md) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
@@ -95,7 +95,7 @@ TextureForge builds the surface in layers and derives maps for physically based 
 
 Click the **globe** at the bottom right or open **TextureForge → Language**. Choose **English**, **Русский** or **System Default**. The editor switches immediately and remembers your choice. System Default uses Russian if it is your primary language and English otherwise. macOS controls in system dialogs may follow the system language.
 
-Search the library in either language, even after switching. All 52 presets have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
+Search the library in either language, even after switching. All 57 presets in the source build have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
 
 ### Build the CLI and editor
 
@@ -126,12 +126,20 @@ The build bundles the engine and preset library. Run the desktop build again aft
 
 | Feature | What you get |
 |---|---|
-| 🎨 [52 presets](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
+| 🎨 [57 presets](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
 | 🧩 [Layers and masks](graph.blood) | Confine patina to pits, add scratches or place a glow inside a motif. |
 | 🎲 [Material families](families) | Generate related surfaces together, or make variations using consecutive seeds. |
 | 🗺️ [Map export](render.blood) | Export 16-bit height, OpenGL or DirectX normals, packed metallic and smoothness, and more. |
 | 🪡 [Image processing](processing.blood) | Adjust a source image, blend opposite edges, inspect seams or build a padded atlas. |
 | 🔍 [Quality reports](quality.blood) | Check for clipping, invalid values and suspicious repetition before reviewing a real render. |
+
+## Hair Studio
+
+The [source build](#build-the-cli-and-editor) includes a dedicated editor for locks, wisps, brows, lashes and fur. The 0.2.0 download predates this workspace.
+
+Choose **Hair Studio** above the Library search field. Adjust the shape, color gradient and density, then check the silhouette on different backgrounds. Save a variant before changing the seed. Export gives you editable recipes, texture maps, strand directions and three mesh resolutions for fitting in a 3D editor.
+
+[Open the Hair Studio guide](docs/HairStudio.md) · [Inspect the locks recipe](presets/studio_locks.json)
 
 <a id="first-recipe"></a>
 ## 🧪 Your first recipe
@@ -265,10 +273,11 @@ python3 -m venv .venv
 .venv/bin/python tests/check.py --metal
 .venv/bin/python tests/shaders.py --metal
 .venv/bin/python tests/metal.py
+.venv/bin/python tests/hair.py
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrations/blender/tests/check.py
 ```
 
-The language checks compare all 52 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
+The language checks compare all 57 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
 
 With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 17 profiles in a disposable URP project. See the [Unity test instructions](integrations/unity/README.md#verify-the-integration) for optional platform compiler checks.
 

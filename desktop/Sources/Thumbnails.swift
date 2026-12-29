@@ -37,7 +37,7 @@ struct MaterialSwatch: View {
     @StateObject private var loader = ThumbnailLoader()
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: NSColor(hex: recipe.color)))
+            RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: NSColor(hex: recipe.isHairCard ? "#BCC9CC" : recipe.color)))
             if let image = loader.image {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
             }

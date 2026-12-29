@@ -83,7 +83,7 @@ func render(_ out: URL) throws {
     func word(_ i:Int) -> Int { data.withUnsafeBytes { Int($0.loadUnaligned(fromByteOffset:i*4,as:UInt32.self)) } }
     let n = word(0), seed = word(1), layers = word(14), nodes = word(15)
     let geo = word(16), face = word(17), flags = word(18)
-    guard (32...8192).contains(n), layers <= 64, nodes <= 64, geo <= 1, face <= 511, flags <= 31,
+    guard (32...8192).contains(n), layers <= 64, nodes <= 64, geo <= 1, face <= 511, flags <= 63,
           data.count == 112 + 48*layers + 24*nodes, seed+count <= Int(UInt32.max) else { throw Failure.config }
     let dummy = try buffer(64)
     func config(_ offset:Int, _ length:Int) throws -> MTLBuffer {
@@ -114,6 +114,12 @@ func render(_ out: URL) throws {
         let cached = try buffer(bytes*nodes)
         for k in 0..<nodes { try copyPlane(tmp.appendingPathComponent("node"+String(k)),bytes,cached,k*bytes) }
         inputs.append(cached)
+    } else { inputs.append(dummy) }
+    if flags & 32 != 0 {
+        guard count == 1 else { throw Failure.config }
+        let fibres = try buffer(bytes*4)
+        try copyPlane(tmp.appendingPathComponent("fibres"),bytes*4,fibres)
+        inputs.append(fibres)
     } else { inputs.append(dummy) }
     _ = try pipeline("tfMaps")
     _ = try pipeline("tfRaster")

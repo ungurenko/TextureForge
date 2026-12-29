@@ -1,0 +1,48 @@
+namespace forge
+
+// Fit a UV-preserving strip to occupied pixels. A section includes the
+// envelope of BOTH adjoining bands, so linear edges cannot cut the hair.
+// Flat local XY and a consistent pivot across LODs for rigging in a DCC.
+pub fn fit_card(alpha: [u8],n: u64,bands: u64,horizontal: bool,linked: bool) -> str {
+    let count = bands+1
+    let low = Vec.filled<u64>(count,n)
+    let high = Vec.filled<u64>(count,0)
+    for y in 0..n {
+        for x in 0..n {
+            if alpha[4*(y*n+x)+3] == 0 { continue }
+            let axis = if horizontal { x } else { y }
+            let cross = if horizontal { y } else { x }
+            let section = axis*bands/n
+            for j in section..section+2 {
+                low[j] = std.num.min(low[j],cross)
+                high[j] = std.num.max(high[j],cross+1)
+            }
+        }
+    }
+    let obj = "# TextureForge Hair Studio. Unit square, front +Z, UV origin bottom left.\n"
+    if linked { obj.push("mtllib card.mtl\n") }
+    obj.push("o HairCard\n")
+    for j in 0..count {
+        let v = j.to_f32()/bands.to_f32()
+        let lo = if high[j] == 0 { 0.48 } else { sat(low[j].to_f32()/n.to_f32()-0.012) }
+        let hi = if high[j] == 0 { 0.52 } else { sat(high[j].to_f32()/n.to_f32()+0.012) }
+        for u in [lo,hi] {
+            let tx = if horizontal { v } else { u }
+            let ty = 1.0-(if horizontal { u } else { v })
+            obj.push("v ${tx-0.5} ${ty-0.5} 0\nvt $tx $ty\n")
+        }
+    }
+    if linked { obj.push("usemtl Fibres\n") }
+    for j in 0..bands {
+        let a = 1+2*j
+        let b = a+1
+        let c = a+2
+        let d = a+3
+        if horizontal {
+            obj.push("f $a/$a $b/$b $c/$c\nf $b/$b $d/$d $c/$c\n")
+        } else {
+            obj.push("f $a/$a $c/$c $b/$b\nf $b/$b $c/$c $d/$d\n")
+        }
+    }
+    obj
+}
