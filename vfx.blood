@@ -1,0 +1,112 @@
+namespace forge
+
+pub struct VfxError { message: str }
+priv const VFX_RECIPE_BYTES: u64 = 65536
+
+// A compact numeric literal in the source can expand on normalization.
+// An exported recipe must always fit through the same bounded reader.
+priv fn vfx_json(r: VfxRecipe) -> str fails { VfxError } {
+    let source = std.json.encode(r)
+    if source.len() > VFX_RECIPE_BYTES { fail VfxError { message:"Normalized VFX recipe exceeds 64 KiB" } }
+    source
+}
+
+priv fn vfx_options(args: Vec<str>) -> str {
+    if args.len() < 2 || !one(args[1],"|list|validate|export|") { return "Use vfx list, vfx validate or vfx export" }
+    if args[1] == "list" {
+        if args.len() != 2 { return "vfx list does not accept options" }
+        return ""
+    }
+    let i: u64 = 2
+    let flags: Vec<str> = []
+    while i < args.len() {
+        let name = args[i]
+        if flags.contains(name) { return "Duplicate flag $name" }
+        if !one(name,"|--recipe|--preset|") && !(args[1] == "export" && one(name,"|--quality|--out|")) {
+            return "Unexpected VFX option $name"
+        }
+        if i+1 == args.len() || args[i+1].starts_with("--") || args[i+1].trim().is_empty() { return "Missing value for $name" }
+        flags.push(name.clone())
+        i += 2
+    }
+    if flags.contains("--recipe") == flags.contains("--preset") { return "Specify exactly one VFX recipe or preset" }
+    if flags.contains("--preset") && !vfx_id(arg(args,"--preset","")) { return "Invalid VFX preset id" }
+    if args[1] == "export" && !flags.contains("--out") { return "Specify a new or empty output directory with --out" }
+    if flags.contains("--quality") && !vfx_quality(arg(args,"--quality","")) { return "Unknown VFX quality" }
+    ""
+}
+
+priv fn read_vfx(path: str,preset: str) -> VfxRecipe needs { std.sys.Fs } fails { VfxError } {
+    let source = std.sys.Fs.read_regular_bounded(path,VFX_RECIPE_BYTES) catch {
+        std.sys.IoError { .. } => { fail VfxError { message:"Cannot read VFX recipe $path (maximum 64 KiB)" } }
+    }
+    let recipe = std.json.decode_bytes<VfxRecipe>(source.view_of()) catch {
+        bad => { fail VfxError { message:"Invalid VFX recipe $path, ${bad.format()}" } }
+    }
+    let issue = validate_vfx(recipe)
+    if !issue.is_empty() { fail VfxError { message:"$path — $issue" } }
+    if !preset.is_empty() && preset != recipe.id { fail VfxError { message:"Preset id does not match $path" } }
+    let _ = vfx_json(recipe)?
+    recipe
+}
+
+priv fn list_vfx(root: str) -> u8 needs { std.sys.Fs,std.sys.Stdio } fails { std.sys.IoError,VfxError } {
+    let items: Vec<VfxRecipe> = []
+    for id in preset_ids("$root/vfx")? {
+        if !vfx_id(id) { return error("Invalid VFX preset filename $id") }
+        items.push(read_vfx("$root/vfx/presets/$id.json",id)?)
+    }
+    std.sys.Stdio.write_out("{\"version\":1,\"count\":${items.len()},\"items\":${std.json.encode(items)}}\n")?
+    0
+}
+
+@derive(std.Json)
+priv struct VfxReport {
+    valid: bool
+    id: str
+    generator: str
+    quality: str
+    size: u64
+    particles: u64
+    shards: u64
+    duration: f64
+    frames: u64
+    @std.Json(omit_empty)
+    out: str
+}
+
+priv fn write_vfx(r: VfxRecipe,b: VfxBudget,timeline: VfxTimeline,out: str) needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
+    let effect = vfx_json(r)?
+    if std.sys.Fs.exists(out)? && !std.sys.Fs.list(out)?.is_empty() { fail VfxError { message:"Output directory must be empty" } }
+    std.sys.Fs.make_dir_all(out)?
+    std.sys.Fs.create_dir("$out/.writing")?
+    defer { std.sys.Fs.remove("$out/.writing") ?? () }
+    if std.sys.Fs.list(out)?.len() != 1 { fail VfxError { message:"Output changed while preparing export" } }
+    let pixels = vfx_field(r,b.size)
+    std.sys.Fs.write_atomic("$out/field.png",encode_channels(pixels,b.size,4))?
+    std.sys.Fs.write_atomic("$out/particles.json",std.json.encode(vfx_seeds(r.seed,b)))?
+    std.sys.Fs.write_atomic("$out/timeline.json",std.json.encode(timeline))?
+    // Write the Unity entry point last. Incomplete exports cannot be selected.
+    std.sys.Fs.write_atomic("$out/effect.json",effect)?
+}
+
+pub fn run_vfx(args: Vec<str>,root: str) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError,VfxError } {
+    let issue = vfx_options(args)
+    if !issue.is_empty() { return error(issue) }
+    if args[1] == "list" { return list_vfx(root)? }
+    let preset = arg(args,"--preset","")
+    let path = arg(args,"--recipe","$root/vfx/presets/$preset.json")
+    let r = read_vfx(path,preset)?
+    // Check the source quality before overriding it. Invalid recipes must fail
+    // identically in validate and export, even with a valid CLI override.
+    r.quality = arg(args,"--quality",r.quality)
+    let out = arg(args,"--out","")
+    let b = vfx_budget(r)
+    let timeline = vfx_timeline(r.timeline)
+    if args[1] == "export" { write_vfx(r,b,timeline,out)? }
+    let duration = vfx_duration(r.timeline)
+    let report = VfxReport { valid:true,id:r.id.clone(),generator:r.generator.clone(),quality:r.quality.clone(),
+        size:b.size,particles:b.particles,shards:b.shards,duration,frames:timeline.frames.len(),out:move out }
+    std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+    0
+}

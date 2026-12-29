@@ -2,19 +2,20 @@
 
 # TextureForge
 
-**Choose from 150 editable materials, paint directly on a 3D model and compare finishes under the same light. Export the result to Blender or Unity.**
+**Create materials and animated effects on your Mac. Paint directly on 3D models for Blender or Unity. Design spells for Unity URP with a live Metal preview.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
-![Version](https://img.shields.io/badge/release-0.5.0-146b62)
+![Version](https://img.shields.io/badge/release-0.6.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
-![Presets](https://img.shields.io/badge/presets-150-b57c2c)
+![Materials](https://img.shields.io/badge/materials-150-b57c2c)
+![Effects](https://img.shields.io/badge/effects-50-3977ae)
 
-**[Download TextureForge 0.5.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.5.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/SHA256SUMS)
+**[Download TextureForge 0.6.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.6.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/SHA256SUMS)
 
 Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
-**[Material Library](#material-library)** · **[Material Studio](#material-studio)** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-Unity-URP.zip)
+**[VFX Studio](#vfx-studio)** · **[Material Library](#material-library)** · **[Material Studio](#material-studio)** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-Unity-URP.zip)
 
 [Install with an agent](#agent-install) · [Browse all 150 materials](docs/MaterialLibrary.md) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
@@ -23,6 +24,18 @@ Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 *Dragon scales, enchanted steel, marble and walnut. Rendered in Blender under the same studio light.*
 
 </div>
+
+## VFX Studio
+
+**New in 0.6.0** · [Open the guide](docs/VFXStudio.md) · [See all 50 effects in Unity](docs/vfx-catalog.png) · [Unity URP kit](integrations/unity/VFX/README.md)
+
+Press **⇧⌘V**, choose **Glacier Heart** and press **Space**. Watch the ice orb form, fly and shatter. Loop the impact, adjust the shard count and compare your edit with the original in the live Metal preview.
+
+The library includes **50 editable effects** across ten families. Choose from orbs, fire, frost, lightning, vortices, smoke, auras, shields, portals and impacts. Each recipe stores the seed, motion and timing for eight phases. Export at Mobile, Low, Medium, High or Cinematic quality.
+
+For Unity 6 URP, install the [Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-Unity-URP.zip) once. Copy the exported folder under `Assets`, select `effect.json` and choose **Tools → TextureForge → Create VFX Prefab**. Drag the prefab into a scene and press Play.
+
+![TextureForge VFX Studio with an ice orb, layer controls and the playback timeline](docs/vfx-studio.png)
 
 ## Material Library
 
@@ -55,7 +68,7 @@ In the main editor’s sidebar, click **Material Studio**, then choose **Open Ex
 
 ## 🚀 Get started on Mac
 
-1. [Download the Mac app](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications. The app includes Material Studio, the full library, Hair Studio, the command-line tools and the Unity URP kit.
+1. [Download the Mac app](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications. The app includes VFX Studio, Material Studio, Hair Studio, 150 materials, 50 effects, the command-line tools and the Unity URP kit.
 2. Open **TextureForge**. Use the globe at the bottom right to choose **English** or **Русский**. Leave the toolbar on **Auto** to let TextureForge choose between CPU and Metal.
 3. Press **⌘L**, search for **Polished Silver** and double-click its swatch. Drag to rotate the sphere and adjust **Roughness** to see how the highlights change. Click **Export** and choose a folder for the maps and recipe.
 
@@ -71,6 +84,10 @@ TF="/Applications/TextureForge.app/Contents/Resources/Engine/bin/textureforge"
 "$TF" doctor
 "$TF" generate --material silver --language en --seed 42 --size 2048 --backend auto --out "$HOME/TextureForge-Silver"
 open "$HOME/TextureForge-Silver/preview.png"
+
+"$TF" vfx export --preset ice_orb --quality high --out "$HOME/Glacier-High"
+"$TF" vfx preview --input "$HOME/Glacier-High" --time 1.54 --size 768 --no-grid --out "$HOME/Glacier.png"
+open "$HOME/Glacier.png"
 ```
 
 The `doctor` command reports the engine version and whether Metal is available. The generation result reports which backend actually ran.
@@ -83,20 +100,21 @@ The `doctor` command reports the engine version and whether Metal is available. 
 Copy this prompt into a coding agent with terminal access on your Mac. Replace the first material with your own idea if you like.
 
 ```text
-Install TextureForge 0.5.0 on my Mac and use it to create a material for me.
+Install TextureForge 0.6.0 on my Mac and use it to create a material for me.
 My first material is teal dragon scales with a subtle metallic finish.
 
 1. Check for Apple Silicon and macOS 15 or newer. Preserve existing installs,
    projects and exports. If the Mac is unsupported, explain why and stop.
-2. Get TextureForge-0.5.0-macOS-arm64.zip and SHA256SUMS from
-   https://github.com/ungurenko/TextureForge/releases/tag/v0.5.0
+2. Get TextureForge-0.6.0-macOS-arm64.zip and SHA256SUMS from
+   https://github.com/ungurenko/TextureForge/releases/tag/v0.6.0
    Verify the Mac ZIP against its SHA-256 entry before extracting it.
    Stop on a mismatch. The app is ad hoc signed and has no Apple notarization.
    Respect macOS protections. Ask me if a system dialog requires my input.
-3. Install TextureForge.app in ~/Applications or reuse a verified 0.5.0 copy.
+3. Install TextureForge.app in ~/Applications or reuse a verified 0.6.0 copy.
    Set TF to the absolute path of Contents/Resources/Engine/bin/textureforge
-   inside that app. Run "$TF" doctor and "$TF" list. Confirm version 0.5.0
-   and 150 presets. Report Metal availability. Search by name, pattern or tag.
+   inside that app. Run "$TF" doctor, "$TF" list and "$TF" vfx list. Confirm
+   version 0.6.0, 150 materials and 50 effects. Report Metal availability.
+   Search by name, pattern or tag.
    "$TF" library --query "scales" --language en
    Adapt the query to my request and use a result ID as the material.
 4. Choose the closest preset and create three variations in a fresh OUT folder.
@@ -113,7 +131,7 @@ My first material is teal dragon scales with a subtle metallic finish.
    Ask before changing an existing scene, game project or editor installation.
    For Unity URP, run "$TF" shaders and confirm 17 profiles. The kit is in
    Contents/Resources/Engine/integrations/unity inside the app. Follow
-   https://github.com/ungurenko/TextureForge/blob/v0.5.0/integrations/unity/README.md
+   https://github.com/ungurenko/TextureForge/blob/v0.6.0/integrations/unity/README.md
 7. For a model, open Material Studio. Use Open Example for a practice run
    on the six-part shield. Start with a copy of my project. Select a surface,
    press Command-L and apply a preset. Keep other linked surfaces unchanged
@@ -122,6 +140,12 @@ My first material is teal dragon scales with a subtle metallic finish.
 8. For hair, use studio_locks, studio_wisps, studio_brows, studio_lashes or
    studio_fur. Check flow.png, strand.png and all three OBJ files in the
    full export. Show the silhouette and explain how to fit a card to a mesh.
+9. For effects, choose a preset from "$TF" vfx list. Set ID to its ID and
+   OUT to a fresh folder. Export and inspect a frame before importing.
+   "$TF" vfx export --preset "$ID" --quality high --out "$OUT"
+   "$TF" vfx preview --input "$OUT" --time 1.54 --size 768 --out "$OUT.png"
+   Keep effect.json, field.png, particles.json and timeline.json together.
+   https://github.com/ungurenko/TextureForge/blob/v0.6.0/docs/VFXStudio.md
 ```
 
 ## 🎯 What is TextureForge?
@@ -143,7 +167,7 @@ Search the library in either language, even after switching. All 150 presets hav
 Install [anomalyco/blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.25`. The first build may fetch the pinned image and noise packages.
 
 ```sh
-# Run these commands in the 0.5.0 source directory.
+# Run these commands in the 0.6.0 source directory.
 blood version
 ./build.sh && ./bin/textureforge doctor
 ```
@@ -168,7 +192,8 @@ The build bundles the engine and preset library. Run the desktop build again aft
 
 | Feature | What you get |
 |---|---|
-| 🎨 [150 presets](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
+| ✨ [50 effects](vfx/presets) | Edit the timing, light and motion, then build a reusable Unity URP prefab. |
+| 🎨 [150 materials](presets) | Start with metal, leather, fabric, stone, wood, terrain, scales, skin, eyes or hair. |
 | 🧩 [Layers and masks](graph.blood) | Confine patina to pits, add scratches or place a glow inside a motif. |
 | 🎲 [Material families](families) | Generate related surfaces together, or make variations using consecutive seeds. |
 | 🗺️ [Map export](render.blood) | Export 16-bit height, OpenGL or DirectX normals, packed metallic and smoothness, and more. |
@@ -218,7 +243,7 @@ For a more involved example, [imperial.json](recipes/imperial.json) multiplies t
 
 A standard full export writes **16 maps and a preview**, plus the resolved `recipe.json` and `quality.json`. Treat color and emission as sRGB. Treat normals, height, roughness and other data maps as linear. Thickness, cavity and occlusion derived from a height field are approximations. Inspect the material on your own geometry.
 
-- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-Blender-1.1.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
+- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-Blender-1.1.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
 - **Unity URP 17.x** · Install the [Unity kit](integrations/unity/README.md) once. For a multi-surface export, select **Tools → TextureForge → Import material kit…** and choose the exported `kit.json`. For a single material, choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
 
 <a id="unity-shaders"></a>
@@ -230,7 +255,7 @@ Choose from **17 profiles** for skin, eyes, hair, fur, silk, velvet, leather, me
 
 *Unity renders under the same lighting. Each pair shows URP Lit on the left and TextureForge High on the right.*
 
-The Mac app includes the kit. You can also [download the Unity URP ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.5.0/TextureForge-0.5.0-Unity-URP.zip) and place its `TextureForge` folder under `Assets`. Install one copy per project.
+The Mac app includes the kit. You can also [download the Unity URP ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.6.0/TextureForge-0.6.0-Unity-URP.zip) and place its `TextureForge` folder under `Assets`. Install one copy per project.
 
 1. If you are installing from the Mac app, choose **Export ▾ → Show Unity Files in Finder**. Copy the `Editor` and `Shaders` folders into `Assets/TextureForge/` in a URP project.
 2. Set **Material → Unity shader** to **Auto** or a specific profile, then choose **Export ▾ → Export for Unity…**. The editor previews the texture maps. Unity renders the specialized effect.
@@ -294,6 +319,9 @@ For GPU timings, see `metal.json` or `filter-metal.json` in the output folder. T
 ```mermaid
 flowchart LR
   A[SwiftUI editor] --> B[Blood CLI]
+  B --> V[VFX field, particles and timeline]
+  V --> P[Metal effect preview]
+  V --> U[Unity URP effect player]
   B --> J[Material Library]
   J --> D
   B --> K[Material Studio mesh and paint]
@@ -310,6 +338,7 @@ flowchart LR
 
 | Entry point | Responsibility |
 |---|---|
+| [vfx.blood](vfx.blood) · [VFX format](docs/VFX-Format.md) | Procedural effects, phase timing, seeds, quality and package export |
 | [main.blood](main.blood) · [recipe.blood](recipe.blood) | CLI, validation, batch control and recipe schema |
 | [library.blood](library.blood) · [Swatches](desktop/Resources/Swatches) | Search by preset ID, words, generator or category across English and Russian. |
 | [surface.blood](surface.blood) · [graph.blood](graph.blood) · [cache.blood](cache.blood) | Surface generation, ordered mask dependencies and cached node results |
@@ -323,7 +352,7 @@ flowchart LR
 
 **Automation contract**
 
-- Run `doctor`, `list` and `shaders`. Use the wrapper in `bin/textureforge` so the engine can locate its resources.
+- Run `doctor`, `list`, `vfx list` and `shaders`. Use the wrapper in `bin/textureforge` so the engine can locate its resources.
 - Pass arguments as an array. Read JSON from stdout and progress from stderr. Check the exit code before reading results. Treat interrupted exports as incomplete.
 - Start at 256 or 512 pixels. Individual materials support square sizes from 32 to 8192. Studio kits support 32 to 4096 per surface on the Blood CPU backend. Large jobs can require several gigabytes of memory.
 - Keep the recipe, seed, source files, command flags, backend and version together. Input paths can appear in `sources.json`. Review that file before sharing an export.
@@ -337,6 +366,7 @@ blood --frozen test
 python3 tests/languages.py
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
+.venv/bin/python tests/vfx.py
 .venv/bin/python tests/library.py --export work/catalog-audit --size 512 --metal
 .venv/bin/python tests/check.py --metal
 .venv/bin/python tests/shaders.py --metal
@@ -348,7 +378,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P integrat
 
 The language checks compare all 150 presets in English and Russian, including every exported PNG. The Python checks read the exported files independently. They verify map dimensions, normal conventions, 16-bit height, packed channels, recipe replay and CPU/Metal agreement. Omit `--metal` for CPU-only checks.
 
-With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 17 profiles in a disposable URP project. See the [Unity test instructions](integrations/unity/README.md#verify-the-integration) for optional platform compiler checks.
+With a licensed Unity Editor, run `tests/unity/run.sh` to import and render all 17 profiles in a disposable URP project. Run `tests/unity-vfx/run.sh` to check the effects in Unity. See the [Unity test instructions](integrations/unity/README.md#verify-the-integration) for optional platform compiler checks.
 
 </details>
 

@@ -73,6 +73,7 @@ enum LibraryScope: String, CaseIterable {
 
 extension Editor {
     func toggleLibrary() {
+        if inVFX { inVFX = false }
         if !inLibrary {
             let item = inStudio ? studio.material?.recipe.name : nil
             if libraryFocus.isEmpty {

@@ -7,7 +7,9 @@ struct MainWindow: View {
     var body: some View {
         let palette = Palette(dark: editor.dark)
         Group {
-            if editor.inLibrary {
+            if editor.inVFX, let effects = editor.effects {
+                VFXWorkspace().environmentObject(effects)
+            } else if editor.inLibrary {
                 LibraryWorkspace(studio: editor.studio)
             } else if editor.inStudio {
                 StudioWorkspace().environmentObject(editor.studio)
@@ -28,7 +30,7 @@ struct MainWindow: View {
             if editor.dropTargeted {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14).stroke(palette.accent, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
-                    Label(editor.ui("Отпустите карту, модель или проект"), systemImage: "arrow.down.doc")
+                    Label(editor.ui(editor.inVFX ? "Отпустите проект или рецепт" : "Отпустите карту, модель или проект"), systemImage: "arrow.down.doc")
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
                         .padding(16).background(palette.panel, in: RoundedRectangle(cornerRadius: 12))
                 }.padding(5).allowsHitTesting(false)
@@ -158,10 +160,14 @@ struct EditorCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Material Library") { editor.toggleLibrary() }.keyboardShortcut("l")
             Divider()
-            Button(editor.ui("Новый проект")) {
-                editor.inLibrary = false
-                if editor.inStudio { studio.newProject() } else { editor.newProject() }
-            }.keyboardShortcut("n")
+            if editor.inVFX, let effects = editor.effects {
+                Button(editor.ui("Создать копию эффекта"), action: effects.duplicate).keyboardShortcut("n")
+            } else {
+                Button(editor.ui("Новый проект")) {
+                    editor.inLibrary = false
+                    if editor.inStudio { studio.newProject() } else { editor.newProject() }
+                }.keyboardShortcut("n")
+            }
             Button(editor.ui("Открыть…")) {
                 editor.inLibrary = false
                 if editor.inStudio { studio.chooseFile() } else { editor.open() }
@@ -171,9 +177,14 @@ struct EditorCommands: Commands {
                 editor.inLibrary = false
                 if editor.inStudio { editor.inStudio = false } else { editor.enterMaterialStudio() }
             }.keyboardShortcut("m", modifiers: [.command, .shift])
+            Button(editor.inVFX ? editor.ui("К материалам") : "VFX Studio") {
+                if editor.inVFX { editor.inVFX = false } else { editor.enterVFX() }
+            }.keyboardShortcut("v", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
-            if editor.inStudio {
+            if editor.inVFX, let effects = editor.effects {
+                VFXSaveCommands(studio: effects)
+            } else if editor.inStudio {
                 Button(editor.ui("Сохранить")) { studio.save() }.keyboardShortcut("s")
                     .disabled(studio.project == nil || studio.loading)
                 Button(editor.ui("Сохранить как…")) { studio.save(as: true) }
@@ -192,7 +203,9 @@ struct EditorCommands: Commands {
             }
         }
         CommandGroup(replacing: .undoRedo) {
-            if editor.inStudio {
+            if editor.inVFX, let effects = editor.effects {
+                VFXUndoCommands(studio: effects)
+            } else if editor.inStudio {
                 Button(editor.ui("Отменить"), action: studio.undo).keyboardShortcut("z").disabled(studio.undoStack.isEmpty)
                 Button(editor.ui("Повторить"), action: studio.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(studio.redoStack.isEmpty)
             } else {

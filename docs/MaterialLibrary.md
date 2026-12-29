@@ -1,6 +1,6 @@
 # Material Library
 
-Browse all 150 materials included in [TextureForge 0.5.0](../README.md). Select a swatch to open its JSON recipe. In the Mac app, press **⌘L** and search for the name or ID. A recipe keeps its original name in Russian. Use `--language en` for the English name and description.
+Browse all 150 materials included in [TextureForge 0.6.0](../README.md). Select a swatch to open its JSON recipe. In the Mac app, press **⌘L** and search for the name or ID. A recipe keeps its original name in Russian. Use `--language en` for the English name and description.
 
 These previews use the exported maps under studio lights in Blender Cycles. The preview geometry depends on the material. Some samples, including eyes, skin and hair, use a dedicated UV layout.
 

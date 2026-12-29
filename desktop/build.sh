@@ -5,8 +5,18 @@ ROOT="$(cd "$HERE/.." && pwd)"
 BUILD="$HERE/.build"
 APP="$BUILD/TextureForge.app"
 mkdir -p "$BUILD" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD/TextureForge.iconset"
-swiftc -j 4 -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit
-mkdir -p "$APP/Contents/Resources/Engine/bin"
+swiftc -j 4 -target "$(uname -m)-apple-macosx15.0" -swift-version 5 -O -parse-as-library "$HERE"/Sources/*.swift -o "$APP/Contents/MacOS/TextureForge" -framework SwiftUI -framework AppKit -framework SceneKit -framework MetalKit
+ENGINE="$APP/Contents/Resources/Engine"
+mkdir -p "$ENGINE/bin"
+"$HERE/preview.sh" >/dev/null
+cp "$BUILD/tf-vfx-preview" "$HERE/Resources/VFX.metal" "$ENGINE/bin/"
+# Render catalogue previews from the same recipe bundles and Metal shader.
+# All paths below are local build products, never user export directories.
+rm -rf "$BUILD/VFXSwatches" "$ENGINE/VFXSwatches" "$ENGINE/vfx/presets"
+"$BUILD/tf-vfx-preview" --catalog "$ROOT" --out "$BUILD/VFXSwatches"
+cp -R "$BUILD/VFXSwatches" "$ENGINE/"
+mkdir -p "$ENGINE/vfx/presets"
+cp "$ROOT"/vfx/presets/*.json "$ENGINE/vfx/presets/"
 cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
 cp -R "$HERE"/Resources/*.lproj "$APP/Contents/Resources/"
 cp -R "$ROOT/locales" "$APP/Contents/Resources/Engine/"
@@ -25,6 +35,9 @@ if [ -f "$ROOT/integrations/unity/TextureForgeKits.cs" ]; then
   cp "$ROOT/integrations/unity/TextureForgeKits.cs" "$KIT/Editor/"
 fi
 cp "$ROOT/LICENSE" "$KIT/Shaders/TextureForgeLicense.txt"
+rm -rf "$KIT/VFX"
+cp -R "$ROOT/integrations/unity/VFX" "$KIT/"
+cp "$ROOT/LICENSE" "$KIT/VFX/TextureForgeLicense.txt"
 cp "$ROOT"/integrations/unity/Shaders/*.{json,shader,hlsl} "$KIT/Shaders/"
 for file in forge textureforge tf-metal; do
   cp "$ROOT/bin/$file" "$APP/Contents/Resources/Engine/bin/$file"
@@ -48,8 +61,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>TextureForge</string>
 <key>CFBundleDisplayName</key><string>TextureForge</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.5.0</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>0.6.0</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>CFBundleIconFile</key><string>TextureForge</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>

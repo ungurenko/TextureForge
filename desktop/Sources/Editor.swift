@@ -41,10 +41,17 @@ struct HistoryState: Equatable {
 final class Editor: ObservableObject {
     let preferences: UserDefaults
     @Published var language: AppLanguage {
-        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage"); studio.language = language }
+        didSet { preferences.set(language.rawValue, forKey: "interfaceLanguage"); studio.language = language; effects?.language = language }
     }
     private(set) var presetLabels: [String: (source: Recipe, english: PresetCatalog.Entry)] = [:]
     let studio: MaterialStudio
+    let effects: VFXStudio?
+    @Published var inVFX = false {
+        didSet {
+            guard inVFX != oldValue else { return }
+            if inVFX { effects?.start() } else { effects?.suspend() }
+        }
+    }
     @Published var inStudio = false
     let hairPreview = HairPreviewSettings()
     @Published var useGeneralEditor = false
@@ -124,7 +131,8 @@ final class Editor: ObservableObject {
 
     init(supportDirectory: URL? = nil, preferences: UserDefaults = .standard) {
         self.preferences = preferences
-        language = AppLanguage(rawValue: preferences.string(forKey: "interfaceLanguage") ?? "") ?? .system
+        let initialLanguage = AppLanguage(rawValue: preferences.string(forKey: "interfaceLanguage") ?? "") ?? .system
+        language = initialLanguage
         #if CAPTURE
         let path = ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"] ?? FileManager.default.currentDirectoryPath
         root = URL(fileURLWithPath: path, isDirectory: true)
@@ -138,6 +146,7 @@ final class Editor: ObservableObject {
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForge-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         studio = MaterialStudio(engine: root, temporary: tmp, support: support)
+        effects = VFXStudio(root: root, temporary: tmp, support: support, preferences: preferences, language: initialLanguage)
         studio.language = language
         favorites = Set(preferences.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
         patterns = PatternCatalog.load(executable: root.appendingPathComponent("bin/textureforge"))
@@ -241,7 +250,14 @@ final class Editor: ObservableObject {
             library.first { $0.generator == "hair" && $0.pattern == pattern }
         }
     }
+    func enterVFX() {
+        guard effects != nil else { error = ui("Не найдена библиотека эффектов."); return }
+        inLibrary = false
+        inStudio = false
+        inVFX = true
+    }
     func enterMaterialStudio() {
+        inVFX = false
         inStudio = true
         studio.start()
     }
@@ -369,6 +385,7 @@ final class Editor: ObservableObject {
         work?.cancel(); ticket?.cancel(); busy = false; status = "Обновление отменено"
     }
     func shutdown() {
+        effects?.shutdown()
         studio.shutdown()
         work?.cancel(); ticket?.cancel(); compareWork?.cancel(); compareTicket?.cancel()
         exportWork?.cancel(); exportTicket?.cancel(); filterTicket?.cancel(); autosaveWork?.cancel()
@@ -403,20 +420,32 @@ final class Editor: ObservableObject {
     }
     func openURL(_ url: URL) {
         inLibrary = false
-        if inStudio && url.pathExtension.lowercased() != "textureforge" {
-            if ["png", "svg"].contains(url.pathExtension.lowercased()) { studio.importImage(url, asDecal: true) }
+        let ext = url.pathExtension.lowercased()
+        if inStudio && !["json","textureforge"].contains(ext) {
+            if ["png", "svg"].contains(ext) { studio.importImage(url, asDecal: true) }
             else { studio.open(url) }
             return
         }
         importGeneration = UUID()
         do {
             let data = try Data(contentsOf: url)
-            if let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               document["studio_bundle"] != nil || (document["parts"] != nil && document["materials"] != nil) {
-                inStudio = true
-                studio.open(url)
-                return
+            if let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if document["vfx_project"] != nil || (document["timeline"] != nil && document["generator"] != nil) {
+                    guard let effects else { error = ui("Не найдена библиотека эффектов."); return }
+                    do {
+                        try effects.open(url, data: data)
+                        enterVFX()
+                    } catch { self.error = effects.message(error) }
+                    return
+                }
+                if document["studio_bundle"] != nil || (document["parts"] != nil && document["materials"] != nil) {
+                    inVFX = false
+                    inStudio = true
+                    studio.open(url)
+                    return
+                }
             }
+            if inStudio && ext == "json" { studio.open(url); return }
             if let file = try? JSONDecoder().decode(ProjectFile.self, from: data) {
                 guard file.format == 1, file.recipe.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
                 recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
@@ -427,7 +456,7 @@ final class Editor: ObservableObject {
                 importedURL = nil; shape = .sphere
             }
             selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
-            inStudio = false; useGeneralEditor = false
+            inVFX = false; inStudio = false; useGeneralEditor = false
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
             status = "Проект открыт"
         } catch { self.error = error.localizedDescription }
@@ -521,6 +550,11 @@ final class Editor: ObservableObject {
     func receiveDrop(_ urls: [URL]) {
         guard let url = urls.first, url.isFileURL else { return }
         let ext = url.pathExtension.lowercased()
+        if inVFX {
+            if ["textureforge", "json"].contains(ext) { openURL(url) }
+            else { error = ui("Откройте проект .textureforge или рецепт .json.") }
+            return
+        }
         if inStudio {
             if ["obj", "json", "fbx", "glb", "gltf", "blend", "textureforge", "svg", "png"].contains(ext) { openURL(url) }
             else { error = ui("Формат файла не поддерживается") }

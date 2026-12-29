@@ -6,8 +6,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import signal
-import subprocess
 import tempfile
 import time
 from typing import Annotated, Any, Literal
@@ -72,34 +70,7 @@ def schema():
 
 
 def engine(args, cancelled=None):
-    """Use a separate process group so cancellation also stops a Blender child."""
-    with subprocess.Popen([tf.cli(), *map(str, args)], start_new_session=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True) as proc:
-        try:
-            until = time.monotonic() + 1800
-            while True:
-                if cancelled and cancelled(True):
-                    raise InterruptedError()
-                if time.monotonic() >= until:
-                    raise TimeoutError("Studio job timed out")
-                try:
-                    output, err = proc.communicate(timeout=0.35)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-        except BaseException:
-            if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                    proc.wait(3)
-                except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-            raise
-        if proc.returncode:
-            raise ValueError("Material Studio failed: " + (err or output)[-1600:])
-        return json.loads(output)
+    return tf.run_engine(args, cancelled, "Material Studio")
 
 
 def item(seq, key):

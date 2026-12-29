@@ -1,0 +1,96 @@
+namespace forge
+
+test "VFX identifiers and budgets are portable" {
+    assert vfx_id("ice_orb")
+    assert !vfx_id("../ice_orb") && !vfx_id("Ice")
+    assert !vfx_quality("high|low") && vfx_quality("mobile")
+}
+
+test "VFX timing skips zero phases and retains the exact endpoint" {
+    let t = VfxTiming { appear:0.1,charge:0.2,hold:1.0,release:0.0,flight:0.0,impact:0.0,residue:0.0,fade:0.1 }
+    let keys = vfx_timeline(t)
+    assert keys.frames.len() == 85
+    assert keys.frames[18].stage == 2 && keys.frames[78].stage == 7
+    assert keys.frames[84].progress == 1.0 && keys.frames[84].energy == 0.0
+    for f in keys.frames { assert f.travel == 0.0 && f.scatter == 0.0 }
+}
+
+test "VFX timing keeps contact and fragment motion independent from flight" {
+    let t = VfxTiming { appear:0.21,charge:0.48,hold:1.6,release:0.15,flight:0.56,impact:0.22,residue:0.34,fade:0.35 }
+    let frames = vfx_timeline(t).frames
+    assert frames.len() == 243
+    assert frames[184].time == 3.0 && frames[184].stage == 5 && frames[184].travel == 1.0
+    assert frames[242].time == 3.91 && frames[242].size == 0.0 && frames[242].energy == 0.0
+    for i in 0..frames.len() {
+        let f = frames[i]
+        assert unit(f.progress) && unit(f.travel) && unit(f.scatter)
+        assert f.size >= 0.0 && f.size <= 1.5 && f.energy >= 0.0 && f.energy <= 1.8
+        if f.stage < 4 { assert f.travel == 0.0 }
+        if f.stage < 5 { assert f.scatter == 0.0 }
+        if i > 0 {
+            let prev = frames[i-1]
+            assert prev.time < f.time && prev.stage <= f.stage
+            assert prev.travel <= f.travel && prev.scatter <= f.scatter
+        }
+    }
+}
+
+test "VFX quality preserves a prefix and independent shard orbits" {
+    let full = vfx_seeds(2147483647,VfxBudget { size:1024,particles:512,shards:64 })
+    let small = vfx_seeds(2147483647,VfxBudget { size:64,particles:18,shards:8 })
+    for i in 0..small.particles.len() {
+        assert std.json.encode(small.particles[i]) == std.json.encode(full.particles[i])
+    }
+    for i in 0..small.shards.len() {
+        assert std.json.encode(small.shards[i]) == std.json.encode(full.shards[i])
+    }
+}
+
+test "VFX sampling preserves positive sub-frame phases and the impact apex" {
+    let t = VfxTiming { appear:0.0007,charge:0.002,hold:0.003,release:0.001,flight:0.001,impact:0.002,residue:0.0003,fade:0.0005 }
+    let frames = vfx_timeline(t).frames
+    assert frames.len() == 17
+    for stage in 0..8 {
+        assert frames[stage*2].stage == stage && frames[stage*2].progress == 0.0
+        assert frames[stage*2+1].stage == stage && frames[stage*2+1].progress > 0.0
+    }
+    assert frames[8].travel == 0.0 && frames[9].travel > 0.0 && frames[10].travel == 1.0
+    assert frames[11].energy == 1.7 && frames[16].energy == 0.0
+}
+
+test "VFX times remain distinct on conversion to game floats" {
+    let t = VfxTiming { appear:29.99999997,charge:0.00000001,hold:0.0000001,release:0.000001,flight:0.00002,impact:0.00005,residue:0.0,fade:0.03 }
+    let frames = vfx_timeline(t).frames
+    for i in 1..frames.len() {
+        assert frames[i].time.to_f32() > frames[i-1].time.to_f32()
+    }
+    assert frames[frames.len()-1].time == vfx_duration(t)
+}
+
+test "VFX all subsets of visible phases produce ordered samples" {
+    for active in 1u32..256u32 {
+        let t = VfxTiming {
+            appear:if (active & 1) != 0 { 0.016 } else { 0.0 },
+            charge:if (active & 2) != 0 { 0.003 } else { 0.0 },
+            hold:if (active & 4) != 0 { 0.127 } else { 0.0 },
+            release:if (active & 8) != 0 { 0.012 } else { 0.0 },
+            flight:if (active & 16) != 0 { 0.035 } else { 0.0 },
+            impact:if (active & 32) != 0 { 0.013 } else { 0.0 },
+            residue:if (active & 64) != 0 { 0.113 } else { 0.0 },
+            fade:if (active & 128) != 0 { 0.004 } else { 0.0 }
+        }
+        let frames = vfx_timeline(t).frames
+        let visited: u32 = 0
+        let previous: f32 = -1.0
+        for f in frames {
+            assert f.time.to_f32() > previous
+            previous = f.time.to_f32()
+            visited = visited | (1u32 << f.stage.to_u32())
+            if t.flight == 0.0 { assert f.travel == 0.0 }
+            if t.impact == 0.0 { assert f.scatter == 0.0 }
+        }
+        assert visited == active
+        let last = frames[frames.len()-1]
+        assert last.time == vfx_duration(t) && last.size == 0.0 && last.energy == 0.0
+    }
+}

@@ -1,0 +1,143 @@
+namespace forge
+
+@derive(Copy, std.Json)
+pub struct VfxSeed {
+    phase: f32, radius: f32, height: f32
+    size: f32, rate: f32, tilt: f32
+}
+
+@derive(std.Json)
+pub struct VfxSeeds {
+    particles: Vec<VfxSeed>
+    shards: Vec<VfxSeed>
+}
+
+// Progressive angular coverage keeps a sparse mobile orbit balanced and
+// guarantees that a quality change retains the positions of existing motes.
+// Shards orbit on a separate, steadier outer shell, independent of mote count.
+priv fn vfx_stream(seed: u32,count: u64,shards: bool) -> Vec<VfxSeed> {
+    let seeds = Vec.with_capacity<VfxSeed>(count)
+    let stream: u32 = if shards { 5000 } else { 0 }
+    let azimuth = noise.cell_hash01(seed,stream)
+    let altitude = noise.cell_hash01(seed,stream+1)
+    for i in 0..count {
+        let c = stream+2+i.to_u32()*6
+        let jitter = noise.cell_hash01(seed,c)-0.5
+        let phase = frac(azimuth+0.61803399*i.to_f32()+jitter*(if shards { 0.038 } else { 0.13 }))
+        let h = frac(altitude+0.41421356*i.to_f32()+0.16*(noise.cell_hash01(seed,c+1)-0.5))
+        let r = noise.cell_hash01(seed,c+2)
+        let size = noise.cell_hash01(seed,c+3)
+        let rate = noise.cell_hash01(seed,c+4)
+        seeds.push(VfxSeed {
+            phase,
+            radius:if shards { 0.54+0.46*r } else { std.f32.sqrt(r) },
+            height:h*2.0-1.0,
+            size:if shards { 0.68+0.92*size } else { 0.4+1.2*sq(size) },
+            rate:if shards { 0.75+0.5*rate } else { 0.4+1.2*rate },
+            tilt:noise.cell_hash01(seed,c+5)*2.0-1.0
+        })
+    }
+    seeds
+}
+
+pub fn vfx_seeds(seed: u32,b: VfxBudget) -> VfxSeeds {
+    VfxSeeds { particles:vfx_stream(seed,b.particles,false), shards:vfx_stream(seed,b.shards,true) }
+}
+
+@derive(Copy, std.Json)
+pub struct VfxFrame {
+    time: f64, stage: u64, progress: f32
+    size: f32, energy: f32, travel: f32, scatter: f32
+}
+
+@derive(std.Json)
+pub struct VfxTimeline { frames: Vec<VfxFrame> }
+
+// A stage can be removed entirely. Start each tail from the last active
+// stage's endpoint, so a stationary effect can dissolve directly from hold.
+priv fn vfx_frame(t: VfxTiming,time: f64,stage: u64,p: f32) -> VfxFrame {
+    let q = smooth(0.0,1.0,p)
+    let size: f32 = 1.0
+    let energy: f32 = 1.0
+    let travel: f32 = 0.0
+    let scatter: f32 = 0.0
+    if stage == 0 {
+        size = q*(if t.charge > 0.0 { 0.52 } else { 1.0 })
+        energy = smoother(p)*(if t.charge > 0.0 { 0.48 } else { 1.0 })
+    } else if stage == 1 {
+        let swell = smooth(0.30,0.74,p)*smooth(1.0,0.74,p)
+        size = mix(0.52,1.0,q)+0.06*swell
+        energy = mix(0.48,1.0,q)+0.18*swell
+    } else if stage >= 3 {
+        if t.release > 0.0 {
+            let draw = if stage == 3 { q } else { 1.0 }
+            size = mix(1.0,0.85,draw)
+            energy = mix(1.0,1.30,draw)
+        }
+        if stage >= 4 && t.flight > 0.0 {
+            // Recover from compression on launch. Maintain speed at contact.
+            let recover = if stage == 4 { smooth(0.0,0.55,p) } else { 1.0 }
+            size = mix(size,1.0,recover)
+            energy = mix(energy,1.0,recover)
+            travel = if stage == 4 { p*(0.62+0.38*p) } else { 1.0 }
+        }
+        if stage >= 5 && t.impact > 0.0 {
+            // The light leads the expanding shell. Fragment velocity falls
+            // rapidly after impact, leaving room for a slow residual drift.
+            let hit = if stage == 5 { p } else { 1.0 }
+            size = mix(mix(size,1.42,smooth(0.0,0.30,hit)),0.50,smooth(0.30,1.0,hit))
+            energy = mix(mix(energy,1.70,smooth(0.0,0.16,hit)),0.45,smooth(0.16,1.0,hit))
+            scatter = 0.8*(1.0-sq(1.0-hit)*(1.0-hit))
+        }
+        if stage >= 6 && t.residue > 0.0 {
+            let tail = if stage == 6 { q } else { 1.0 }
+            size = mix(size,0.30,tail)
+            energy = mix(energy,0.25,tail)
+            if t.impact > 0.0 { scatter = mix(scatter,1.0,tail) }
+        }
+        if stage == 7 {
+            size *= 1.0-sq(p)
+            energy *= 1.0-q
+        }
+    }
+    VfxFrame { time,stage,progress:p,size,energy,travel,scatter }
+}
+
+// Keep the regular 60 Hz track, plus exact phase boundaries and fast
+// transients that would otherwise fall between samples. Store seconds in
+// double precision but merge coincident marks at Unity's float precision.
+pub fn vfx_timeline(t: VfxTiming) -> VfxTimeline {
+    let phases = vfx_phases(t)
+    let frames = Vec.with_capacity<VfxFrame>(std.f64.ceil(vfx_duration(t)*60.0).to_u64()+16)
+    let tick: u64 = 1
+    let start: f64 = 0.0
+    let last: u64 = 0
+    for stage in 0..phases.len() {
+        let span = phases[stage]
+        if span == 0.0 { continue }
+        last = stage
+        let end = start+span
+        if end.to_f32() > start.to_f32() {
+            frames.push(vfx_frame(t,if frames.is_empty() { 0.0 } else { start },stage,0.0))
+            let peak: f64 = if stage == 5 { 0.16 } else if span <= 1.0/60.0 { 0.5 } else { 1.0 }
+            for mark in [start+span*peak,end] {
+                while (tick.to_f64()/60.0).to_f32() < mark.to_f32() {
+                    let time = tick.to_f64()/60.0
+                    if time.to_f32() > frames[frames.len()-1].time.to_f32() {
+                        frames.push(vfx_frame(t,time,stage,sat(((time-start)/span).to_f32())))
+                    }
+                    tick += 1
+                }
+                if mark.to_f32() < end.to_f32() && mark.to_f32() > frames[frames.len()-1].time.to_f32() {
+                    frames.push(vfx_frame(t,mark,stage,peak.to_f32()))
+                }
+            }
+        }
+        start = end
+    }
+    let final = vfx_frame(t,start,last,1.0)
+    final.size = 0.0
+    final.energy = 0.0
+    frames.push(final)
+    VfxTimeline { frames:move frames }
+}

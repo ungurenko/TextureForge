@@ -169,6 +169,18 @@ struct LibraryPane: View {
             }
             .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
             .help(editor.ui("Материалы, маски и декали на 3D-модели"))
+            Button(action: editor.enterVFX) {
+                HStack {
+                    Image(systemName: "sparkles")
+                    Text("VFX Studio").fontWeight(.semibold)
+                    Spacer()
+                    Text("⇧⌘V").font(.caption.monospaced())
+                }
+                .foregroundStyle(p.accent).padding(10)
+                .background(p.selected, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 12)
+            .help(editor.ui("Открыть редактор визуальных эффектов"))
             if editor.recipe.isHairCard || !editor.hairPresets.isEmpty {
                 Button(action: editor.enterHairStudio) {
                     HStack {

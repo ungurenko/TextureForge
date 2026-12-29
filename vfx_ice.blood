@@ -1,0 +1,91 @@
+namespace forge
+
+// Draw individual fracture segments in a continuous coordinate system.
+// Wrap only the addressed texel. A ray can cross either tile boundary
+// without changing direction, thickness or the distance to its tip.
+priv fn vfx_fracture(mut pixels: [u8],n: u64,a: UV,b: UV,width: f32,brightness: f32) {
+    let scale = n.to_f32()
+    let x = (1.0+a.x)*scale
+    let y = (1.0+a.y)*scale
+    let dx = (b.x-a.x)*scale
+    let dy = (b.y-a.y)*scale
+    let r = width*scale
+    let pad = r+1.5
+    let x0 = (std.f32.min(x,x+dx)-pad).to_u64()
+    let x1 = (std.f32.max(x,x+dx)+pad).to_u64()
+    let y0 = (std.f32.min(y,y+dy)-pad).to_u64()
+    let y1 = (std.f32.max(y,y+dy)+pad).to_u64()
+    let inv = 1.0/std.f32.max(0.00001,sq(dx)+sq(dy))
+    for j in y0..=y1 {
+        let v = j.to_f32()+0.5-y
+        for i in x0..=x1 {
+            let u = i.to_f32()+0.5-x
+            let t = sat((u*dx+v*dy)*inv)
+            let d = length(u-dx*t,v-dy*t)
+            let w = r*(1.0-0.20*t)
+            let coverage = smooth(w+0.69,std.f32.max(0.0,w-0.69),d)*sat(w*1.78)
+            let index = 4*((j%n)*n+i%n)+1
+            pixels[index] = std.num.max(pixels[index],byte(brightness*coverage))
+        }
+    }
+}
+
+priv fn vfx_advance(a: UV,turns: f32,distance: f32) -> UV {
+    UV { x:a.x+distance*wave(turns+0.25),y:a.y+distance*wave(turns) }
+}
+
+// Sparse stress centres break the symmetry of the larger frozen planes.
+// Changing resolution keeps the full crack skeleton in the same UV positions.
+pub fn vfx_ice(mut pixels: [u8],n: u64,seed: u32,turbulence: f32) {
+    let first = noise.cell_hash01(seed,9101)
+    let second = noise.cell_hash01(seed,9102)
+    for i in 0u32..4u32 {
+        let key = 9200+i*512
+        let hit = UV {
+            x:frac(first+0.52*(i%2).to_f32()+0.18*(i/2).to_f32()+0.16*noise.cell_hash01(seed,key)),
+            y:frac(second-0.10*(i%2).to_f32()+0.52*(i/2).to_f32()+0.16*noise.cell_hash01(seed,key+1))
+        }
+        let count = 5u32+(4.0*noise.cell_hash01(seed,key+2)).to_u32()
+        let start = noise.cell_hash01(seed,key+3)
+        for j in 0u32..count {
+            let id = key+4+j*60
+            let angle = start+(j.to_f32()+0.55*noise.cell_hash01(seed,id))/count.to_f32()
+            let step = 0.007+0.018*noise.cell_hash01(seed,id+1)
+            let width = 0.0019+0.0018*noise.cell_hash01(seed,id+2)
+            let p = hit
+            for k in 0u32..8u32 {
+                let keypoint = id+3+6*k
+                let turn = angle+(0.10+0.036*turbulence)*(noise.cell_hash01(seed,keypoint)-0.5)
+                let q = vfx_advance(p,turn,step*(0.66+0.68*noise.cell_hash01(seed,keypoint+1)))
+                let weight = 1.0-0.109*k.to_f32()
+                vfx_fracture(mut pixels,n,p,q,width*weight,0.89+0.11*weight)
+                if (k == 2 || k == 4) && noise.cell_hash01(seed,keypoint+2) > 0.36 {
+                    let side: f32 = if k == 2 { -1.0 } else { 1.0 }
+                    let split = turn+side*(0.043+0.083*noise.cell_hash01(seed,keypoint+3))
+                    let fork = vfx_advance(p,split,step*1.41)
+                    let tip = vfx_advance(fork,split+side*0.042,step*1.14)
+                    vfx_fracture(mut pixels,n,p,fork,width*0.59,0.96)
+                    vfx_fracture(mut pixels,n,fork,tip,width*0.38,0.88)
+                }
+                p = q
+            }
+        }
+    }
+}
+
+test "VFX crack stroke wraps without changing adjacent channels" {
+    let n: u64 = 128
+    let a = Vec.filled<u8>(n*n*4,0)
+    let b = Vec.filled<u8>(n*n*4,0)
+    vfx_fracture(mut a,n,UV { x:0.9375,y:0.9375 },UV { x:1.0625,y:1.0625 },0.009,1.0)
+    vfx_fracture(mut b,n,UV { x:0.4375,y:0.4375 },UV { x:0.5625,y:0.5625 },0.009,1.0)
+    assert a[1] > 0 && a[n*n*4-3] > 0
+    for y in 0..n {
+        for x in 0..n {
+            let from = (y*n+x)*4
+            let to = (((y+n/2)%n)*n+(x+n/2)%n)*4
+            assert a[from+1] == b[to+1]
+            assert a[from] == 0 && a[from+2] == 0 && a[from+3] == 0
+        }
+    }
+}

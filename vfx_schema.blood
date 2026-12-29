@@ -1,0 +1,124 @@
+namespace forge
+
+// The wire format is shared with the desktop editor and the Unity importer.
+// No fallback values here. A missing phase or misspelled field changes motion.
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct VfxTiming {
+    appear: f64
+    charge: f64
+    hold: f64
+    release: f64
+    flight: f64
+    impact: f64
+    residue: f64
+    fade: f64
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields: true)
+pub struct VfxRecipe {
+    version: u64
+    id: str
+    name: str
+    name_ru: str
+    generator: str
+    seed: u32
+    quality: str
+    binding: str
+    color: str
+    core: str
+    accent: str
+    diameter: f64
+    lift: f64
+    opacity: f64
+    intensity: f64
+    spin: f64
+    pulse: f64
+    particles: u64
+    shards: u64
+    mist: f64
+    light_radius: f64
+    speed: f64
+    spread: f64
+    turbulence: f64
+    timeline: VfxTiming
+}
+
+pub fn vfx_phases(t: VfxTiming) -> Vec<f64> {
+    [t.appear,t.charge,t.hold,t.release,t.flight,t.impact,t.residue,t.fade]
+}
+
+pub fn vfx_duration(t: VfxTiming) -> f64 {
+    let seconds: f64 = 0.0
+    for phase in vfx_phases(t) { seconds += phase }
+    seconds
+}
+
+pub fn vfx_id(id: str) -> bool {
+    if id.is_empty() || id.len() > 64 { return false }
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        if c != 95 && !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) { return false }
+    }
+    true
+}
+
+priv fn vfx_label(text: str) -> bool {
+    let visible = false
+    for c in text.chars() {
+        if c < 32 || (c >= 127 && c <= 159) { return false }
+        if !std.text.is_whitespace(c) { visible = true }
+    }
+    visible
+}
+
+pub fn vfx_quality(q: str) -> bool { one(q,"|cinematic|high|medium|low|mobile|") }
+
+pub fn validate_vfx(r: VfxRecipe) -> str {
+    if r.version != 1 { return "Expected VFX recipe version 1" }
+    if !vfx_id(r.id) { return "Use 1..64 lowercase ASCII letters, digits or underscores for id" }
+    if !vfx_label(r.name) || !vfx_label(r.name_ru) { return "Both name and nameRu must contain text without control characters" }
+    if !one(r.generator,"|orb|fire|frost|lightning|vortex|smoke|aura|shield|portal|impact|") { return "Unknown VFX generator" }
+    if !one(r.binding,"|palm|weapon|body|world|") { return "Use palm, weapon, body or world for binding" }
+    if !vfx_quality(r.quality) { return "Use cinematic, high, medium, low or mobile for quality" }
+    if r.seed > 2147483647 { return "Seed must be in 0..2147483647" }
+    if !valid_color(r.color) || !valid_color(r.core) || !valid_color(r.accent) { return "Use #RRGGBB for color, core and accent" }
+    if !(r.diameter >= 0.02 && r.diameter <= 8.0) { return "Diameter must be in 0.02..8 m" }
+    if !(r.lift >= -2.0 && r.lift <= 4.0) { return "Lift must be in -2..4 m" }
+    if !(r.opacity >= 0.0 && r.opacity <= 1.0) { return "Opacity must be in 0..1" }
+    if !(r.intensity >= 0.0 && r.intensity <= 6.0) { return "Intensity must be in 0..6" }
+    if !(r.spin >= -720.0 && r.spin <= 720.0) { return "Spin must be in -720..720 degrees per second" }
+    if !(r.pulse >= 0.0 && r.pulse <= 10.0) { return "Pulse must be in 0..10 Hz" }
+    if r.particles > 512 || r.shards > 64 { return "At most 512 particles and 64 shards" }
+    if !(r.mist >= 0.0 && r.mist <= 1.0) { return "Mist must be in 0..1" }
+    if !(r.light_radius >= 0.0 && r.light_radius <= 10.0) { return "lightRadius must be in 0..10 m" }
+    if !(r.speed >= 0.01 && r.speed <= 8.0) { return "Speed must be in 0.01..8" }
+    if !(r.spread >= 0.01 && r.spread <= 5.0) { return "Spread must be in 0.01..5" }
+    if !(r.turbulence >= 0.0 && r.turbulence <= 2.0) { return "Turbulence must be in 0..2" }
+    for phase in vfx_phases(r.timeline) {
+        if !(phase >= 0.0 && phase <= 30.0) { return "Each timeline phase must be in 0..30 s" }
+    }
+    if !(vfx_duration(r.timeline).to_f32() > 0.0) { return "Timeline must have a positive duration" }
+    ""
+}
+
+// Quality changes the sampling budget, never the editable counts or timing.
+@derive(Copy)
+pub struct VfxBudget { size: u64, particles: u64, shards: u64 }
+
+priv fn vfx_count(requested: u64,percent: u64,limit: u64) -> u64 {
+    if requested == 0 { return 0 }
+    std.num.clamp((requested*percent+50)/100,1,limit)
+}
+
+pub fn vfx_budget(r: VfxRecipe) -> VfxBudget {
+    let (size,percent) = match r.quality {
+        "cinematic" => (1024u64,125u64),
+        "high" => (512u64,100u64),
+        "medium" => (256u64,70u64),
+        "low" => (128u64,45u64),
+        _ => (64u64,25u64),
+    }
+    VfxBudget { size, particles:vfx_count(r.particles,percent,512), shards:vfx_count(r.shards,percent,64) }
+}

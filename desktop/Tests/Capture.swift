@@ -16,7 +16,8 @@ struct Capture {
         let env = ProcessInfo.processInfo.environment
         if let lang = env["TF_CAPTURE_LANGUAGE"].flatMap(AppLanguage.init(rawValue:)) { editor.language = lang }
         let compact = env["TF_CAPTURE_COMPACT"] == "1"
-        let size = compact ? NSSize(width: 1050, height: 680) : NSSize(width: 1320, height: 820)
+        let size = compact ? NSSize(width: 1050, height: 680)
+            : env["TF_CAPTURE_LAPTOP"] == "1" ? NSSize(width: 1280, height: 800) : NSSize(width: 1320, height: 820)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: MainWindow().environmentObject(editor))
@@ -24,7 +25,8 @@ struct Capture {
         window.setContentSize(size)
         let materialStudio = env["TF_CAPTURE_STUDIO"] == "1"
         let materialLibrary = env["TF_CAPTURE_LIBRARY"] == "1"
-        if materialStudio || materialLibrary {
+        let effects = env["TF_CAPTURE_VFX"] == "1"
+        if materialStudio || materialLibrary || effects {
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             window.orderBack(nil)
         } else { window.orderFrontRegardless() }
@@ -58,6 +60,43 @@ struct Capture {
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     let data = bitmap.representation(using: .png, properties: [:])!
                     try! data.write(to: folder.appendingPathComponent(name + ".png"))
+                }
+                if effects {
+                    guard let studio = editor.effects else { print("Missing effects"); exit(6) }
+                    if env["TF_CAPTURE_FAST"] == nil { await shot("VFX-entry") }
+                    editor.enterVFX()
+                    @MainActor func ready() async {
+                        let deadline = Date().addingTimeInterval(30)
+                        while (studio.renderer == nil || studio.generating) && studio.renderError == nil && Date() < deadline {
+                            try? await Task.sleep(nanoseconds: 50_000_000)
+                        }
+                        guard studio.package != nil, studio.renderer != nil, studio.renderError == nil else {
+                            print(studio.renderError ?? "No effect"); exit(6)
+                        }
+                        studio.transport.pause()
+                    }
+                    await ready()
+                    await shot("VFX-dark")
+                    if env["TF_CAPTURE_FAST"] == nil {
+                        editor.dark = false
+                        studio.camera.light = true
+                        studio.selectedTab = 1
+                        studio.transport.seek(1.8)
+                        await shot("VFX-light")
+                        editor.dark = true
+                        studio.camera.light = false
+                        studio.camera.path = true
+                        studio.transport.seek(2.84)
+                        await shot("VFX-flight")
+                        studio.camera.path = false
+                        studio.selectedTab = 0
+                        studio.select("fire_comet")
+                        await ready()
+                        await shot("VFX-fire")
+                        studio.select("portal_gate")
+                        await ready()
+                        await shot("VFX-portal")
+                    }
                 }
                 if materialStudio {
                     let studio = editor.studio
@@ -114,7 +153,7 @@ struct Capture {
                     }
                     editor.toggleLibrary()
                 }
-                for dark in [true, false] where !materialStudio {
+                for dark in [true, false] where !materialStudio && !effects {
                     editor.dark = dark
                     await shot(dark ? "Desktop-dark" : "Desktop-light")
                 }

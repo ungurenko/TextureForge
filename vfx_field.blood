@@ -1,0 +1,200 @@
+namespace forge
+
+// Every coordinate transformation is periodic or an integer shear of the
+// input torus. The channels are independent scalar data, not premultiplied RGBA.
+@derive(Copy)
+priv enum VfxShape { Orb, Fire, Frost, Lightning, Vortex, Smoke, Aura, Shield, Portal, Impact }
+
+@derive(Copy)
+priv struct VfxField {
+    shape: VfxShape
+    seed: u32
+    nx: i32, ny: i32
+    bend: f32, pixel: f32
+}
+
+@derive(Copy)
+priv struct VfxTap { wisp: f32, seam: f32, facet: f32, fleck: f32 }
+
+priv fn vfx_pattern(generator: str,seed: u32,turbulence: f32,pixel: f32) -> VfxField {
+    let (shape,nx,ny,bend) = match generator {
+        "fire" => (VfxShape.Fire,11i32,4i32,0.12f32),
+        "frost" => (VfxShape.Frost,11i32,6i32,0.013f32),
+        "lightning" => (VfxShape.Lightning,7i32,11i32,0.052f32),
+        "vortex" => (VfxShape.Vortex,5i32,10i32,0.11f32),
+        "smoke" => (VfxShape.Smoke,5i32,5i32,0.18f32),
+        "aura" => (VfxShape.Aura,6i32,4i32,0.071f32),
+        "shield" => (VfxShape.Shield,6i32,7i32,0.0f32),
+        "portal" => (VfxShape.Portal,13i32,6i32,0.038f32),
+        "impact" => (VfxShape.Impact,5i32,6i32,0.026f32),
+        _ => (VfxShape.Orb,7i32,6i32,0.022f32),
+    }
+    VfxField { shape,seed,nx,ny,bend:bend*(0.48+turbulence),pixel }
+}
+
+priv fn vfx_line(d: f32,width: f32,pixel: f32) -> f32 {
+    let blur = std.f32.max(0.35*width,0.56*pixel)
+    smooth(width+blur,std.f32.max(0.0,width-blur),abs(d))*sat(2.0*width/(width+blur))
+}
+
+priv fn vfx_grain(u: f32,v: f32,nx: i32,ny: i32,s: u32) -> f32 {
+    noise.periodic_perlin2(u*nx.to_f32(),v*ny.to_f32(),nx,ny,s)
+}
+
+// Nearest of two staggered rectangular sublattices. A pair of rows fits
+// exactly in a repeat, even if the image has an odd number of rows of cells.
+priv fn vfx_shield(u: f32,v: f32,pixel: f32,s: u32) -> (f32,f32) {
+    // Offset long plate edges away from the packed texture boundary.
+    let x = u*7.0+0.1875
+    let y = v*4.0+0.21875
+    let ax = frac(x)-0.5
+    let ay = (frac(y)-0.5)*1.7320508
+    let bx = frac(x+0.5)-0.5
+    let by = (frac(y+0.5)-0.5)*1.7320508
+    let first = sq(ax)+sq(ay) < sq(bx)+sq(by)
+    let dx = if first { ax } else { bx }
+    let dy = if first { ay } else { by }
+    let edge = 0.5-std.f32.max(abs(dx),0.5*abs(dx)+0.8660254*abs(dy))
+    let cx = frac((x-dx)/7.0)
+    let cy = frac((y-dy/1.7320508)/4.0)
+    let face = vfx_grain(cx+0.17,cy+0.32,5,6,s+1)
+    let rim = vfx_line(edge,0.017,7.0*pixel)+0.32*vfx_line(edge-0.063,0.006,7.0*pixel)
+    (rim,sat(0.52+0.54*face+0.19*(dx-dy)))
+}
+
+// Taper the coarse fractures into clean ice. A finer network is visible
+// mostly near the parent fractures, where it reads as branches, not a grille.
+priv fn vfx_cracks(d: f32,detail: f32,cloud: f32,grain: f32,pixel: f32) -> f32 {
+    let pressure = smooth(-0.31,0.29,cloud+0.38*grain)
+    let width = 0.008+0.017*pressure
+    let vein = vfx_line(d,width,pixel*1.6)
+    let frost = smooth(0.110,0.0,d)
+    let branch = vfx_line(detail,0.014,pixel*3.1)
+    let zone = smooth(0.42,0.03,d)*smooth(-0.36,0.24,grain-0.45*cloud)
+    sat((0.20+0.72*pressure)*vein+0.19*frost+0.68*branch*zone)
+}
+
+priv fn vfx_tap(f: VfxField,u: f32,v: f32) -> VfxTap {
+    let s = f.seed
+    let a = field(u+0.083,v,3,s+11)
+    let b = field(u,v+0.127,4,s+13)
+    let ripple = fb(u,v,13,s+17)
+    let x = u+f.bend*(a+0.25*ripple)
+    let y = v+f.bend*(b-0.21*ripple)
+    let cloud = fb(u+0.14*b,v-0.10*a,4,s+23)
+    let feather = vfx_grain(x,y,f.nx*2,f.ny*2,s+31)
+    let grain = field(x,y,38,s+37)
+    let c = noise.periodic_worley2(x*f.nx.to_f32(),y*f.ny.to_f32(),f.nx,f.ny,0.95,s+41)
+    let slope = (c.dx-0.62*c.dy)*(noise.cell_hash01(c.cell_id,s+43)-0.5)
+    let facet = sat(0.10+0.80*noise.cell_hash01(c.cell_id,s+47)+0.48*slope)
+    let body = 0.90*cloud+0.24*feather+0.14*ripple
+    let seam: f32 = 0.0
+    let px = f.pixel*std.f32.max(f.nx.to_f32(),f.ny.to_f32())
+    match f.shape {
+        .Orb | .Frost | .Impact => {
+            let secondary = cell(x+0.009*grain,y+0.008*ripple,19,s+53)
+            seam = vfx_cracks(c.edge,secondary.edge,cloud+0.35*a,grain,px)
+            if f.shape is .Orb {
+                seam *= 0.42+0.58*smooth(-0.25,0.08,cloud+0.30*b)
+            } else if f.shape is .Frost {
+                // Three crossing habits, all centred on the same crystal.
+                let axis = std.f32.min(abs(c.dx),abs(0.50*abs(c.dx)-0.8660254*abs(c.dy)))
+                let needle = vfx_line(axis,0.011,px)*smooth(0.52,0.18,c.f1)
+                seam = sat(seam*0.75+0.85*needle)
+                body += 0.11*wave((c.dx+c.dy)*5.0)*smooth(0.0,0.3,c.edge)
+            } else if f.shape is .Impact {
+                let debris = vfx_line(secondary.edge,0.025,px*3.5)*smooth(0.13,0.0,c.edge)
+                seam = sat(1.16*seam+0.4*debris)
+                body += 0.24*(0.45-c.f1)
+            }
+        },
+        .Fire => {
+            let tongue = vfx_grain(x+0.032*cloud,v,7,2,s+59)
+            let heat = 0.75*tongue+0.46*cloud+0.17*feather
+            body = heat+0.12*ripple
+            seam = vfx_line(heat-0.10,0.026,px*1.8)*smooth(-0.30,0.25,b)
+        },
+        .Lightning => {
+            let lane = 3.0*u+0.51*b+0.37*ripple+0.052*grain
+            let d = frac(lane)-0.5
+            let fork = frac(lane+0.48*cloud+0.14*feather)-0.5
+            seam = sat(vfx_line(d,0.010,px*1.4)+0.56*vfx_line(fork,0.006,px*1.8)*smooth(-0.14,0.30,a)+0.2*smooth(0.080,0.0,abs(d)))
+        },
+        .Vortex => {
+            let ribbon = 3.0*(x+y)+0.34*cloud+0.08*feather
+            body = 0.20*wave(ribbon)+0.67*body
+            seam = vfx_line(frac(ribbon)-0.5,0.021,px*1.5)*(0.55+0.45*smooth(-0.2,0.3,b))
+        },
+        .Smoke => {
+            let billow = fb(x+0.15*cloud,y-0.11*cloud,5,s+61)
+            body = 0.61*body+0.60*billow
+            seam = vfx_line(body-0.12,0.025,px*3.0)*smooth(-0.33,0.29,a)
+        },
+        .Aura => {
+            let band = 4.0*y+0.45*a+0.16*ripple
+            body = 0.65*body+0.20*wave(band)
+            seam = vfx_line(frac(band)-0.35,0.028,px)*smooth(-0.23,0.19,cloud)
+        },
+        .Shield => {
+            let (rim,plate) = vfx_shield(u,v,f.pixel,s+67)
+            seam = sat(rim*(0.77+0.27*a))
+            facet = plate
+        },
+        .Portal => {
+            let band = 4.0*v+0.31*a+0.18*b
+            let tick = vfx_line(frac(35.0*u)-0.5,0.11,35.0*f.pixel)
+            let arch = frac(band)-0.5
+            seam = sat(vfx_line(arch,0.016,px)+0.5*vfx_line(arch-0.10,0.009,px)+0.72*tick*smooth(0.11,0.04,abs(arch+0.10)))
+            body += 0.18*wave(band)
+        },
+    }
+    let dust = cell(u+0.012*b,v+0.011*cloud,43,s+71)
+    let spark = noise.cell_hash01(dust.cell_id,s+73)
+    let radius = 0.032+0.093*sq(spark)
+    let fleck = vfx_line(dust.f1,radius,f.pixel*43.0)*(0.17+0.83*spark)
+    return VfxTap { wisp:smooth(-0.46,0.46,body),seam:sat(seam),facet,fleck:sat(fleck) }
+}
+
+pub fn vfx_field(r: VfxRecipe,n: u64) -> Vec<u8> needs { std.tasks.Tasks } {
+    let data = Vec.filled<u8>(n*n*4,0)
+    let samples = std.num.max(1u64,256u64/n)
+    let step = 1.0f32/(n*samples).to_f32()
+    let weight = 1.0f32/(samples*samples).to_f32()
+    let f = vfx_pattern(r.generator,r.seed,r.turbulence.to_f32(),step)
+    std.tasks.par_for_chunks_mut(mut data,n*4) { y,mut row =>
+        for x in 0..n {
+            let col = gray(0.0)
+            let alpha: f32 = 0.0
+            for j in 0..samples {
+                for i in 0..samples {
+                    let u = ((x*samples+i).to_f32()+0.5)*step
+                    let v = ((y*samples+j).to_f32()+0.5)*step
+                    let p = vfx_tap(f,u,v)
+                    col.r += p.wisp
+                    col.g += p.seam
+                    col.b += p.facet
+                    alpha += p.fleck
+                }
+            }
+            put(mut row,4*x,mul(col,weight),alpha*weight)
+        }
+    }
+    if r.generator == "orb" { vfx_ice(mut data,n,r.seed,r.turbulence.to_f32()) }
+    data
+}
+
+priv fn vfx_close(a: VfxTap,b: VfxTap) -> bool {
+    abs(a.wisp-b.wisp) < 0.001 && abs(a.seam-b.seam) < 0.001 &&
+    abs(a.facet-b.facet) < 0.001 && abs(a.fleck-b.fleck) < 0.001
+}
+
+test "VFX field repeats as scalar data across both axes" {
+    for name in ["orb","fire","frost","lightning","vortex","smoke","aura","shield","portal","impact"] {
+        let f = vfx_pattern(name,7462,0.42,1.0/512.0)
+        for i in 0..128 {
+            let u = i.to_f32()/128.0
+            assert vfx_close(vfx_tap(f,u,0.0),vfx_tap(f,u,1.0))
+            assert vfx_close(vfx_tap(f,0.0,u),vfx_tap(f,1.0,u))
+        }
+    }
+}

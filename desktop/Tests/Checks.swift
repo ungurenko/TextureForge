@@ -103,6 +103,10 @@ struct Checks {
         let editor = Editor(supportDirectory: folder, preferences: preferences)
         defer { preferences.removePersistentDomain(forName: suite); editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
         do {
+            if ProcessInfo.processInfo.environment["TF_CHECK_VFX_ONLY"] == "1" {
+                try await checkVFX(folder)
+                return
+            }
             try require(editor.library.count == 150, "Library")
             try require(editor.materialIndex.images.count == editor.library.count, "All swatches available")
             for url in editor.materialIndex.images.values {
@@ -291,6 +295,7 @@ struct Checks {
             }
             try await checkHairStudio(editor, folder: folder)
             try await checkStudio(editor, folder: folder)
+            try await checkVFX(folder)
             print("PASS: \(files.count) presets, full maps, editing, undo/redo, map/scene drop, image filter, save/open, comparison, batch export/cancellation")
         } catch {
             print("FAIL: \(error)")

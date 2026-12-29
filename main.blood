@@ -13,8 +13,14 @@ pub fn error(msg: str) -> u8 needs { std.sys.Stdio } {
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks } fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
     let dir = std.sys.Env.var("TEXTUREFORGE_ROOT") ?? "."
     if args.is_empty() || args[0] == "--help" {
-        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge studio --kit FILE --inspect | --out DIR [--probe RAYS_JSON --variant ID|all --part ID[,ID...] --size N --draft --masks --render --light game --blend]\ntextureforge studio --kit FILE --bundle --out PROJECT.textureforge | --unpack --out DIR\ntextureforge prepare --input MODEL --out DIR\ntextureforge library [--query TEXT --generator ID --category ID --material ID --language en|ru]\ntextureforge benchmark | list | patterns | shaders | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --shader lit|auto|ID (see shaders), --backend auto|cpu|metal, --language en|ru (built-in preset and family metadata), --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
+        std.sys.Stdio.write_out("textureforge generate|render|preview|export|variations --material silver | --recipe file.json [--out DIR --size N --seed N --input FILE --normal dx --count N --serial]\ntextureforge atlas --input DIR --size N --padding N\ntextureforge analyze|process|reference|seamless --input FILE [--filter NAME --flatten K --format png|jpg|webp|tga]\ntextureforge family --family order [--rarity relic]\ntextureforge studio --kit FILE --inspect | --out DIR [--probe RAYS_JSON --variant ID|all --part ID[,ID...] --size N --draft --masks --render --light game --blend]\ntextureforge studio --kit FILE --bundle --out PROJECT.textureforge | --unpack --out DIR\ntextureforge prepare --input MODEL --out DIR\ntextureforge library [--query TEXT --generator ID --category ID --material ID --language en|ru]\ntextureforge vfx list | vfx validate (--recipe FILE | --preset ID)\ntextureforge vfx export (--recipe FILE | --preset ID) --out DIR [--quality cinematic|high|medium|low|mobile]\ntextureforge vfx preview --input DIR --out FRAME.png [--size N --time SECONDS --no-grid] (macOS Metal)\ntextureforge benchmark | list | patterns | shaders | doctor\nRender options: --mesh sphere --light studio --tiles N (preview), --cache DIR --node ID, --target unity|blender|all, --shader lit|auto|ID (see shaders), --backend auto|cpu|metal, --language en|ru (built-in preset and family metadata), --pack R,G,B,A, --height-input FILE --roughness-input FILE --mask-input FILE --geometry DIR --anatomy DIR\n")?
         return 0
+    }
+    if args[0] == "vfx" {
+        return run_vfx(args,dir) catch {
+            VfxError { message } => error(message),
+            _ => ?,
+        }
     }
     if args[0] == "studio" { return run_studio(args,dir)? }
     if args[0] == "prepare" { return prepare_studio(args,dir)? }
@@ -38,7 +44,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let installed = std.sys.Fs.exists("$dir/bin/tf-metal")?
     if op == "doctor" {
         let ready = installed && (invoke_gpu(["check"]) ?? false)
-        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.5.0\",\"blood\":\"0.0.25\",\"metal\":$ready,\"workers\":${std.tasks.Tasks.width()},\"presets\":${preset_ids(dir)?.len()}}\n")?
+        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.6.0\",\"blood\":\"0.0.25\",\"metal\":$ready,\"workers\":${std.tasks.Tasks.width()},\"presets\":${preset_ids(dir)?.len()},\"vfx_presets\":${(preset_ids("$dir/vfx") ?? []).len()}}\n")?
         return 0
     }
     if backend == "metal" && !installed { return error("Metal helper missing. Run build.sh on macOS") }

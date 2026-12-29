@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import time
 import uuid
@@ -128,6 +129,37 @@ def invoke(args):
     if proc.returncode:
         raise RuntimeError("TextureForge failed: " + (proc.stderr or proc.stdout)[-1500:])
     return json.loads(proc.stdout), round((time.monotonic() - start) * 1000)
+
+
+def run_engine(args, cancelled=None, label="TextureForge"):
+    """Use a separate process group so cancellation also stops a Blender child."""
+    with subprocess.Popen([cli(), *map(str, args)], start_new_session=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True) as proc:
+        try:
+            until = time.monotonic() + 1800
+            while True:
+                if cancelled and cancelled(True):
+                    raise InterruptedError()
+                if time.monotonic() >= until:
+                    raise TimeoutError(label + " job timed out")
+                try:
+                    output, err = proc.communicate(timeout=0.35)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        except BaseException:
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    proc.wait(3)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            raise
+        if proc.returncode:
+            raise ValueError(label + " failed: " + (err or output)[-1600:])
+        return json.loads(output)
 
 
 def verified(asset):
@@ -392,6 +424,9 @@ def family(p):
 
 def execute(p, cancelled=None):
     action = p["action"]
+    if action == "vfx":
+        import textureforge_vfx
+        return textureforge_vfx.execute(p, cancelled)
     if action == "studio":
         import textureforge_studio
         return textureforge_studio.execute(p, cancelled)
@@ -451,7 +486,9 @@ def execute(p, cancelled=None):
 def register(m):
     import jobs
     import textureforge_studio
+    import textureforge_vfx
     textureforge_studio.register(m)
+    textureforge_vfx.register(m)
     from db import register as register_asset
     from transfer import lockfile
 
@@ -548,7 +585,7 @@ def register(m):
     def textureforge_register(asset: str, game_object: str) -> dict[str, Any]:
         """Record actual usage in the current project after verifying rights and all source hashes."""
         a = verified(asset)
-        if "textureforge_recipe" not in a and a.get("textureforge_kit") != 1:
-            raise ValueError("Expected a TextureForge material or kit")
+        if "textureforge_recipe" not in a and a.get("textureforge_kit") != 1 and a.get("textureforge_vfx") != 1:
+            raise ValueError("Expected a TextureForge material, kit or effect")
         with lockfile("receipts"):
             return register_asset(asset, game_object)
