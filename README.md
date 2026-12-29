@@ -5,12 +5,16 @@
 **Design a surface once. Export a matching set of game textures from one editable recipe.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0-146b62)
+![Version](https://img.shields.io/badge/version-0.2.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
 ![Presets](https://img.shields.io/badge/presets-52-b57c2c)
 
-[Install with an agent](#agent-install) · [Build the bilingual app](#build-the-cli-and-editor) · [Original release](https://github.com/ungurenko/TextureForge/releases/tag/v0.1.0) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Agent guide](#agent-guide)
+**[Download TextureForge 0.2.0 for Mac](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/TextureForge-0.2.0-macOS-arm64.zip)** · [Release notes](https://github.com/ungurenko/TextureForge/releases/tag/v0.2.0) · [Checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/SHA256SUMS)
+
+Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
+
+[Install with an agent](#agent-install) · [Material gallery](docs/catalog.png) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
 <img src="docs/scales.png" width="24%" alt="Overlapping teal dragon scales"><img src="docs/enchanted_steel.png" width="24%" alt="Blue engraving on polished steel"><img src="docs/marble.png" width="24%" alt="White marble with gray veins"><img src="docs/walnut.png" width="24%" alt="Warm walnut grain">
 
@@ -18,42 +22,61 @@
 
 </div>
 
+## 🚀 Get started on Mac
+
+1. [Download the Mac app](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/TextureForge-0.2.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications. The app includes the engine, command-line tools and all 52 presets.
+2. Open **TextureForge**. Use the globe at the bottom right to choose **English** or **Русский**. Leave the toolbar on **Auto** to let TextureForge choose between CPU and Metal.
+3. Pick **Polished Silver** in the Library. Drag to rotate the sphere and adjust **Roughness** to see how the highlights change. Click **Export** and choose a folder for the maps and recipe.
+
+The app targets Apple Silicon Macs running macOS 15 or later. It is ad hoc signed and has not been notarized by Apple. macOS may block the first launch. You can also [build from source](#build-the-cli-and-editor). The prebuilt app needs no compiler, cloud account or API key.
+
+<details>
+<summary>Use the command line included in the Mac app</summary>
+
+After installing in Applications, run these commands in Terminal. Choose a new output folder for each export.
+
+```sh
+TF="/Applications/TextureForge.app/Contents/Resources/Engine/bin/textureforge"
+"$TF" doctor
+"$TF" generate --material silver --language en --seed 42 --size 2048 --backend auto --out "$HOME/TextureForge-Silver"
+open "$HOME/TextureForge-Silver/preview.png"
+```
+
+The `doctor` command reports the engine version and whether Metal is available. The generation result reports which backend actually ran.
+
+</details>
+
 <a id="agent-install"></a>
 ## 🤖 Install with your AI agent
 
-Copy this entire prompt into a coding agent with terminal access on your Mac. It will install the editor and CLI, make a sample material and check the exported maps. Replace “teal dragon scales” with your own idea if you like.
+Copy this prompt into a coding agent with terminal access on your Mac. Replace the first material with your own idea if you like.
 
 ```text
-Install the bilingual version of TextureForge on my Mac and create a material for me.
+Install TextureForge 0.2.0 on my Mac and use it to create a material for me.
 My first material is teal dragon scales with a subtle metallic finish.
 
-1. Check for Apple Silicon and macOS 15 or newer. If unsupported, explain the
-   limitation and stop. Check Git, Swift and the Xcode Command Line Tools.
-   Ask me only when a system dialog or administrator approval is required.
-2. Build from the main branch of https://github.com/ungurenko/TextureForge.
-   Use a new user-owned folder or a verified clean checkout. Read README.md
-   and package.blood. Check for locales/en.json and record the commit ID.
-   Preserve existing installs and projects.
-3. Use anomalyco/blood 0.0.25. If missing, get the macOS ARM64 archive from
-   https://github.com/anomalyco/blood/releases/tag/v0.0.25 and verify it against
-   SHA256SUMS.txt. Install it locally without replacing other compiler versions.
-4. From the repository root, run ./build.sh, blood --frozen test and
-   ./desktop/build.sh. Install the built app from desktop/.build/TextureForge.app
-   in ~/Applications. Link the absolute path of bin/textureforge into ~/.local/bin
-   if available. Keep the checkout in place. Run ./bin/textureforge doctor and
-   ./bin/textureforge list. Resolve build errors before continuing.
-5. Choose the closest preset and create three 512 px variations in a fresh folder.
-   For the default request, run this from the repository root with a new OUT path:
-   ./bin/textureforge variations --material dragon_scales --language en --seed 42 --size 512 --count 3 --out "$OUT"
+1. Check for Apple Silicon and macOS 15 or newer. Preserve existing installs,
+   projects and exports. If the Mac is unsupported, explain why and stop.
+2. Get TextureForge-0.2.0-macOS-arm64.zip and SHA256SUMS from
+   https://github.com/ungurenko/TextureForge/releases/tag/v0.2.0
+   Verify the Mac ZIP against its SHA-256 entry before extracting it.
+   Stop on a mismatch. The app is ad hoc signed and has no Apple notarization.
+   Respect macOS protections. Ask me if a system dialog requires my input.
+3. Install TextureForge.app in ~/Applications or reuse a verified 0.2.0 copy.
+   Set TF to the absolute path of Contents/Resources/Engine/bin/textureforge
+   inside that app. Run "$TF" doctor and "$TF" list. Confirm version 0.2.0
+   and report Metal availability. The app includes the CLI and presets.
+4. Choose the closest preset and create three variations in a fresh OUT folder.
+   For the default request, run
+   "$TF" variations --material dragon_scales --language en --seed 42 --size 512 --count 3 --out "$OUT"
    Inspect each preview.png and quality.json. If you can view images, tell me
    which variant fits best and why. Otherwise show me the three files to choose.
-6. Render the selected recipe.json at 2048 px to a new folder using
-   ./bin/textureforge render --recipe "$RECIPE" --size 2048 --out "$FINAL"
-   Verify the base color, normal, roughness, metallic and height PNGs. Show me
-   the final preview and give me the app, CLI, recipe and export paths, plus
-   one exact command to reproduce the result. Use this local CLI for future
-   material requests in this project. Keep the files local.
-7. If Blender or Unity is present, explain which integration is available.
+5. Set RECIPE to the selected recipe.json and FINAL to a fresh output folder.
+   "$TF" render --recipe "$RECIPE" --size 2048 --backend auto --out "$FINAL"
+   Verify the base color, normal, roughness, metallic and height maps. Show me
+   the final preview, the actual backend, all paths and a reproduction command.
+   Keep the files local. Use this CLI for future material requests in this project.
+6. If Blender or Unity is present, explain which integration is available.
    Ask before changing an existing scene, game project or editor installation.
 ```
 
@@ -63,33 +86,20 @@ Imagine a polished breastplate with a line cut through the finish. You want the 
 
 TextureForge builds the surface in layers and derives maps for physically based rendering (PBR) from that shared description. Change the engraving once and regenerate the set. Keep the recipe and seed to revisit the same design later.
 
-![TextureForge on macOS with the material library, a gold engraving on a sphere and the surface inspector](docs/editor.png)
-
-The editor supports **English and Russian**. Generation runs locally without a model, account or API key.
+![TextureForge 0.2.0 in English with Metal selected and a gold inlay on a sphere](docs/editor.png)
 
 ### Choose a language
 
-Build from [the current source](#build-the-cli-and-editor) for the bilingual editor. Click the **globe** at the bottom right or open **TextureForge → Language**. Choose **English**, **Русский** or **System Default**. The editor switches immediately and remembers your choice. System Default uses Russian if it is your primary language and English otherwise. macOS controls in system dialogs may follow the system language.
+Click the **globe** at the bottom right or open **TextureForge → Language**. Choose **English**, **Русский** or **System Default**. The editor switches immediately and remembers your choice. System Default uses Russian if it is your primary language and English otherwise. macOS controls in system dialogs may follow the system language.
 
 Search the library in either language, even after switching. All 52 presets have English names and descriptions. Changing the language keeps your own material names, favorites, edits and undo history intact.
-
-## 🚀 Get started
-
-### Download the original Mac app
-
-The **v0.1.0 ZIP** contains the original Russian interface. For English, [build the editor from source](#build-the-cli-and-editor) or use the [agent prompt](#agent-install).
-
-1. Download [TextureForge 0.1.0 for Apple Silicon](https://github.com/ungurenko/TextureForge/releases/download/v0.1.0/TextureForge-0.1.0-macOS-arm64.zip), unzip it and move **TextureForge.app** to Applications.
-2. Choose a preset in **Библиотека** (Library). Adjust **Шероховатость** (Roughness), rotate the preview and click **Экспорт** (Export) to write the maps to a new folder.
-
-The build targets macOS 15 or later on Apple Silicon. It is locally signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build from source. [SHA-256 checksums](https://github.com/ungurenko/TextureForge/releases/download/v0.1.0/SHA256SUMS) are available for both ZIP files.
 
 ### Build the CLI and editor
 
 Install [anomalyco/blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.25`. The first build may fetch the pinned image and noise packages.
 
 ```sh
-git clone --branch main https://github.com/ungurenko/TextureForge.git && cd TextureForge
+git clone --branch v0.2.0 --depth 1 https://github.com/ungurenko/TextureForge.git && cd TextureForge
 ./build.sh && ./bin/textureforge doctor
 ```
 
@@ -151,12 +161,12 @@ For a more involved example, [imperial.json](recipes/imperial.json) multiplies t
 
 A full export writes **16 maps and a preview**, plus the resolved `recipe.json` and `quality.json`. Treat color and emission as sRGB. Treat normals, height, roughness and other data maps as linear. Thickness, cavity and occlusion derived from a height field are approximations. Inspect the material on your own geometry.
 
-- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.1.0/TextureForge-Blender-0.1.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
+- **Blender 5.3+** · Install the [Blender extension ZIP](https://github.com/ungurenko/TextureForge/releases/download/v0.2.0/TextureForge-Blender-1.0.0.zip) from disk. Select a UV-mapped mesh, open the TextureForge sidebar and choose the export folder. You can restore the original assignments or bake [geometry masks](integrations/blender/textureforge_blender/masks.py).
 - **Unity URP 17.x** · Copy [TextureForgeImporter.cs](integrations/unity/TextureForgeImporter.cs) into an Editor folder. Choose **Tools → TextureForge → Import** and a quality profile. Keep the default OpenGL normals. Give each material a separate destination under Assets. Reimporting updates files in place.
 
 ## ⌨️ CLI cookbook
 
-Run commands from the repository root. Each export needs a new or empty destination.
+Run these commands from the source directory. If you installed the Mac app, replace `./bin/textureforge` with `"$TF"` from the Terminal example above. Each export needs a new or empty destination. The gallery script and sample recipes live in the source tree.
 
 Use `--language en` or `--language ru` for built-in preset names, descriptions and material family text. Set `TEXTUREFORGE_LANGUAGE=en` to make English the CLI default. A command-line flag overrides this setting. With neither set, the CLI keeps the original Russian metadata. IDs, file names, map pixels and text in custom recipes stay the same.
 
@@ -172,19 +182,31 @@ The Game Assets MCP adapter accepts `language` (`en` or `ru`) in `textureforge_s
 | Inspect an image | `./bin/textureforge analyze --input work/dragon/basecolor.png` |
 | Build a local gallery | `./gallery.sh Library en` or `./gallery.sh Library-ru ru` (requires Node.js and Swift) |
 
-<a id="agent-guide"></a>
-## Metal acceleration in the source build
+<a id="metal"></a>
+## ⚡ Metal GPU acceleration
 
-Build the current source to use this feature. The original 0.1.0 release archive only accelerates normal maps. Run `bin/textureforge doctor` to check the GPU. Use the editor menu or pass `--backend auto`, `--backend cpu` or `--backend metal` to the CLI. An explicit Metal request fails if the adapter cannot run.
+Choose **Auto**, **Metal** or **CPU** in the toolbar. Auto uses the CPU for small previews and switches to Metal for single materials at 1024 px, batches of four at 512 px and batches of sixteen at 256 px, when available. Choose **Metal** to require the GPU. An explicit Metal request fails if the device or helper is unavailable.
+
+Metal evaluates the surface, layers and masks, then generates PBR maps in strips of up to 512 rows. It also handles filters such as blur, edge detection and seamless blending. Blood runs the CPU path, reads recipes, manages the graph cache and checks the results. PNG compression runs on the CPU. Pin a backend for repeatable output because rounding can differ.
+
+### Mac benchmark
+
+Median elapsed time for one Polished Silver export on an Apple M6 with 32 GB of memory. Each result covers three runs of the bundled 0.2.0 CLI with seed 42, including startup, generation, 16 maps, the preview, quality checks and disk writes.
+
+| Resolution | CPU | Metal | Speedup |
+|---|---:|---:|---:|
+| 2048 × 2048 | 401 ms | 136 ms | 2.95× |
+| 4096 × 4096 | 1,555 ms | 334 ms | 4.66× |
+
+Results vary by device, recipe and resolution. To time a single export, run this command from the source directory. Repeat with `--backend cpu` and a different output path.
 
 ```sh
-bin/textureforge benchmark --material silver --size 4096 --backend metal --out ./silver-gpu
+time ./bin/textureforge generate --material silver --language en --seed 42 --size 4096 --backend metal --out ./silver-gpu
 ```
 
-Auto selects Metal for single materials starting at 1024 px, batches of four starting at 512 px and batches of sixteen starting at 256 px. Small single previews use Blood on CPU. Metal computes the procedural surface, layer graph and masks, then writes map channels in 512-row strips with overlapping borders. It also handles color adjustment, seamless blending, morphology, edge detection, distance fields and blur. Blood handles I/O, explicit node caches, atlas layout, UV padding, lighting removal and quality reports. The adapter compresses maps concurrently on CPU. PNG file sizes and rounding can differ between backends. Pin a backend for reproducible runs.
+For GPU timings, see `metal.json` or `filter-metal.json` in the output folder. Those timings exclude startup, compression and disk I/O. Run `python3 benchmarks/metal.py results.jsonl` for the wider benchmark suite with a fresh results file.
 
-Read `metal.json` for actual device timings and `filter-metal.json` for separate image operations. Compare end-to-end times with `python3 benchmarks/metal.py results.jsonl` using a fresh filename. GPU timings exclude setup, compression and disk I/O. The Swift build embeds shader source, so no standalone Metal compiler is needed.
-
+<a id="agent-guide"></a>
 ## 🤖 For developers and AI agents
 
 ```mermaid
@@ -246,6 +268,6 @@ Eyes and hair cards use dedicated UV layouts. For repeating surfaces, check the 
 
 ## 📄 Licensing
 
-TextureForge, including version 0.1.0, is available under the [MIT License](LICENSE). Keep the copyright and permission notice with copies or substantial portions of the software.
+TextureForge is available under the [MIT License](LICENSE). Keep the copyright and permission notice with copies or substantial portions of the software.
 
 Blood has its own [MIT notice](LICENSE-Blood.txt). The [Blender extension](integrations/blender/textureforge_blender/blender_manifest.toml) remains under [GPL-3.0-or-later](integrations/blender/textureforge_blender/COPYING).
