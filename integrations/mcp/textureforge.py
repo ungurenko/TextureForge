@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import time
@@ -123,23 +124,24 @@ def families(language=None):
     return result
 
 
-def invoke(args):
-    start = time.monotonic()
-    proc = subprocess.run([cli(), *args], capture_output=True, text=True, timeout=900, check=False)
-    if proc.returncode:
-        raise RuntimeError("TextureForge failed: " + (proc.stderr or proc.stdout)[-1500:])
-    return json.loads(proc.stdout), round((time.monotonic() - start) * 1000)
-
-
 def run_engine(args, cancelled=None, label="TextureForge"):
     """Use a separate process group so cancellation also stops a Blender child."""
+    return _run_engine(args, cancelled, label, 1800, ValueError)[0]
+
+
+def invoke(args, cancelled=None, timeout=900, label="TextureForge"):
+    return _run_engine(args, cancelled, label, timeout, RuntimeError)
+
+
+def _run_engine(args, cancelled, label, timeout, failure):
+    start = time.monotonic()
     with subprocess.Popen([cli(), *map(str, args)], start_new_session=True, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True) as proc:
         try:
-            until = time.monotonic() + 1800
+            until = time.monotonic() + timeout
             while True:
                 if cancelled and cancelled(True):
-                    raise InterruptedError()
+                    raise InterruptedError(label + " cancelled")
                 if time.monotonic() >= until:
                     raise TimeoutError(label + " job timed out")
                 try:
@@ -151,15 +153,23 @@ def run_engine(args, cancelled=None, label="TextureForge"):
             if proc.poll() is None:
                 try:
                     os.killpg(proc.pid, signal.SIGTERM)
-                    proc.wait(3)
-                except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+                try:
+                    proc.wait(3)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        proc.wait(1)
+                    except subprocess.TimeoutExpired:
+                        pass
             raise
         if proc.returncode:
-            raise ValueError(label + " failed: " + (err or output)[-1600:])
-        return json.loads(output)
+            raise failure(label + " failed: " + (err or output)[-1600:])
+        return json.loads(output), round((time.monotonic() - start) * 1000)
 
 
 def verified(asset):
@@ -289,7 +299,7 @@ def publish_folder(out, deps, inputs=None, filter_name=None, family=None, elapse
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 
-def generate(p):
+def generate(p, cancelled=None):
     from registry import HOME
     material, recipe = p.get("material"), p.get("recipe")
     if bool(material) == (recipe is not None):
@@ -344,7 +354,10 @@ def generate(p):
         if channel in sources:
             cmd += [flag, sources[channel]]
     try:
-        metrics, elapsed = invoke(cmd)
+        metrics, elapsed = invoke(cmd, cancelled)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
     finally:
         if recipe is not None:
             recipe_path.unlink(missing_ok=True)
@@ -366,14 +379,14 @@ def image_source(asset, channel):
     return str(path), a
 
 
-def image_operation(p):
+def image_operation(p, cancelled=None):
     from db import db, get, put, record_file, sha, license_info
     from registry import HOME
     path, source = image_source(p["asset"], p["channel"])
     source_digest = verified_file(source, p["channel"])[1]
     source_rights = license_info(p["asset"])
     if p["action"] == "analyze":
-        metrics, elapsed = invoke(["analyze", "--input", path])
+        metrics, elapsed = invoke(["analyze", "--input", path], cancelled)
         if sha(path) != source_digest:
             raise ValueError("Source map changed while TextureForge was running")
         return {"analysis": metrics, "elapsed_ms": elapsed, "license": source_rights["license"],
@@ -381,8 +394,13 @@ def image_operation(p):
                 "seed": (source.get("textureforge_recipe") or {}).get("seed", source.get("textureforge_seed")), "source": p["asset"]}
     out = HOME / "derived" / ("textureforge-process-" + uuid.uuid4().hex)
     reserve(p["size"])
-    metrics, elapsed = invoke(["process", "--input", path, "--filter", p["filter"],
-                               "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
+    try:
+        metrics, elapsed = invoke(["process", "--input", path, "--filter", p["filter"],
+                                   "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")],
+                                  cancelled)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
     file = out / "result.png"
     compute = computation(out, "filter-metal.json")
     if sha(path) != source_digest:
@@ -404,7 +422,7 @@ def image_operation(p):
             "license": license_info(a["id"])["license"], "rights": rights(a["id"])}
 
 
-def family(p):
+def family(p, cancelled=None):
     from registry import HOME
     specs = families(p.get("language"))
     if p["family"] not in specs:
@@ -413,8 +431,13 @@ def family(p):
     out = HOME / "derived" / ("textureforge-family-" + uuid.uuid4().hex)
     language = ["--language", p["language"]] if p.get("language") else []
     shader = ["--shader", p["shader"]] if p.get("shader") else []
-    _, elapsed = invoke(["family", *language, *shader, "--family", p["family"], "--rarity", p["rarity"],
-                         "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")])
+    try:
+        _, elapsed = invoke(["family", *language, *shader, "--family", p["family"], "--rarity", p["rarity"],
+                             "--size", str(p["size"]), "--out", str(out), "--backend", p.get("backend", "auto")],
+                            cancelled)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
     meta = {"id": p["family"], "rarity": p["rarity"], "spec": specs[p["family"]]}
     assets = [publish_folder(out / name, [], family=meta, elapsed_ms=elapsed) for name in specs[p["family"]]["presets"]]
     return {"family": meta, "assets": assets, "elapsed_ms_total": elapsed}
@@ -429,11 +452,11 @@ def execute(p, cancelled=None):
         import textureforge_studio
         return textureforge_studio.execute(p, cancelled)
     if action == "generate":
-        return generate(p)
+        return generate(p, cancelled)
     if action in {"analyze", "process"}:
-        return image_operation(p)
+        return image_operation(p, cancelled)
     if action == "family":
-        return family(p)
+        return family(p, cancelled)
     if action == "variations":
         if bool(p.get("material")) == bool(p.get("asset")):
             raise ValueError("Provide one preset or TextureForge asset")
@@ -445,7 +468,7 @@ def execute(p, cancelled=None):
             request.update(recipe=a["textureforge_recipe"], input_asset=a.get("textureforge_input"),
                            filter=a.get("textureforge_filter"),
                            use_source_maps=bool(set(a.get("textureforge_inputs") or {}) & {"height", "roughness"}))
-        return generate(request)
+        return generate(request, cancelled)
     if action == "edit":
         a = verified(p["asset"])
         if "textureforge_recipe" not in a:
@@ -455,7 +478,8 @@ def execute(p, cancelled=None):
             recipe["seed"] = p["seed"]
         return generate({"recipe": recipe, "backend": p.get("backend", "auto"), "input_asset": a.get("textureforge_input"),
                          "filter": a.get("textureforge_filter"),
-                         "use_source_maps": bool(set(a.get("textureforge_inputs") or {}) & {"height", "roughness"})})
+                         "use_source_maps": bool(set(a.get("textureforge_inputs") or {}) & {"height", "roughness"})},
+                        cancelled)
     if action == "render":
         from registry import HOME
         import blender_bridge

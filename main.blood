@@ -57,7 +57,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     if op == "family" {
         let size = std.num.parse_u64(arg(args,"--size","512"))?
         let use_gpu = backend == "metal" || (backend == "auto" && installed && !serial && size >= 1024 && (invoke_gpu(["check"]) ?? false))
-        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial,language,args)?
+        return family(dir,arg(args,"--family","order"),arg(args,"--out","TextureForge-family"),size,arg(args,"--rarity","rare"),use_gpu,serial,language,backend == "metal",args)?
     }
     if !one(op,"|generate|render|preview|export|variations|benchmark|seamless|process|analyze|reference|atlas|") { return error("Unknown operation") }
     let input = arg(args,"--input","")
@@ -94,9 +94,12 @@ priv fn run_material(args: Vec<str>,dir: str,language: str,input: str,backend: s
     if mat.contains("/") || mat.contains("..") { return error("Invalid preset id") }
     let ref = op == "reference"
     let palette: Vec<Vec<u64>> = []
+    let inputHash = ""
     if ref {
         if input.is_empty() { return error("Missing reference image") }
-        let src = image.decode(std.sys.Fs.read(input)?,image.Caps.default())?
+        let raw = std.sys.Fs.read(input)?
+        inputHash = digest_bytes(raw)
+        let src = image.decode(raw,image.Caps.default())?
         let report = analyze(src.pixels,src.w.to_u64(),src.h.to_u64())
         if !args.contains("--material") { mat = report.suggested_preset.clone() }
         palette = move report.palette_rgb
@@ -128,10 +131,10 @@ priv fn run_material(args: Vec<str>,dir: str,language: str,input: str,backend: s
     let n = r.resolution
     let gpu = backend == "metal" || (backend == "auto" && installed && !args.contains("--serial") && (n >= 1024 || (count >= 4 && n >= 512) || (count >= 16 && n >= 256)))
     let plan = RenderPlan { recipe:move r,binding:move binding,out:move out,count:count,backend:backend.clone(),gpu:gpu }
-    return process_inputs(args,dir,input,move plan)?
+    return process_inputs(args,dir,input,inputHash,move plan)?
 }
 
-priv fn process_inputs(args: Vec<str>,dir: str,input: str,move plan: RenderPlan) -> u8
+priv fn process_inputs(args: Vec<str>,dir: str,input: str,input_hash: str,move plan: RenderPlan) -> u8
     needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
     fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.Overflow,std.json.Bad,image.Error } {
     let op = args[0]
@@ -153,10 +156,24 @@ priv fn process_inputs(args: Vec<str>,dir: str,input: str,move plan: RenderPlan)
     let saturation = std.num.parse_f64(arg(args,"--saturation","1"))?
     let warmth = std.num.parse_f64(arg(args,"--warmth","0"))?
     if !(gamma >= 0.1 && gamma <= 5.0 && saturation >= 0.0 && saturation <= 3.0 && contrast >= 0.0 && contrast <= 3.0 && warmth >= -1.0 && warmth <= 1.0) { return error("Invalid correction range") }
-    let data = if ref || op == "atlas" { Vec.new<u8>() } else { load_image(input,n)? }
-    let height = read_height(arg(args,"--height-input",""),n)?
-    let rough = load_image(arg(args,"--roughness-input",""),n)?
-    let mask = load_image(arg(args,"--mask-input",""),n)?
+    let rawInput = if ref || op == "atlas" || input.is_empty() { Vec.new<u8>() } else { std.sys.Fs.read(input)? }
+    let dataHash = if ref { input_hash.clone() } else if rawInput.is_empty() { "" } else { digest_bytes(rawInput) }
+    let data = if ref || op == "atlas" || input.is_empty() { Vec.new<u8>() } else { load_image_bytes(rawInput,n)? }
+    let heightPath = arg(args,"--height-input","")
+    let rawHeight = if heightPath.is_empty() { Vec.new<u8>() } else { std.sys.Fs.read(heightPath)? }
+    let height = if rawHeight.is_empty() { Vec.new<f32>() } else { read_height_bytes(rawHeight,n)? }
+    let roughPath = arg(args,"--roughness-input","")
+    let rawRough = if roughPath.is_empty() { Vec.new<u8>() } else { std.sys.Fs.read(roughPath)? }
+    let rough = if rawRough.is_empty() { Vec.new<u8>() } else { load_image_bytes(rawRough,n)? }
+    let maskPath = arg(args,"--mask-input","")
+    let rawMask = if maskPath.is_empty() { Vec.new<u8>() } else { std.sys.Fs.read(maskPath)? }
+    let mask = if rawMask.is_empty() { Vec.new<u8>() } else { load_image_bytes(rawMask,n)? }
+    let hashes = InputHashes {
+        data:dataHash,
+        height:if rawHeight.is_empty() { "" } else { digest_bytes(rawHeight) },
+        rough:if rawRough.is_empty() { "" } else { digest_bytes(rawRough) },
+        mask:if rawMask.is_empty() { "" } else { digest_bytes(rawMask) }
+    }
     if ref && filter != "none" { return error("Process a reference before sampling") }
     let corrections = gamma != 1.0 || saturation != 1.0 || contrast != 1.0 || warmth != 0.0
     if corrections && data.is_empty() { return error("Corrections require an input image") }
@@ -194,12 +211,12 @@ priv fn process_inputs(args: Vec<str>,dir: str,input: str,move plan: RenderPlan)
         std.sys.Fs.make_dir_all(out)?
         let report = analyze(data,n,n)
         write_image(out,arg(args,"--format","png"),n,move data)?
-        record_inputs(out,args,filter)?
+        record_inputs(out,args,filter,hashes)?
         std.sys.Stdio.write_out(std.json.encode(report))?
         return 0
     }
     let images = RenderInputs { data:move data,height:move height,rough:move rough,mask:move mask,filter:move filter,spec:move spec }
-    return render_variations(args,dir,move plan,images)?
+    return render_variations(args,dir,move plan,images,mut hashes)?
 }
 
 priv struct RenderInputs {
@@ -211,7 +228,7 @@ priv struct RenderInputs {
     spec: Vec<str>
 }
 
-priv fn render_variations(args: Vec<str>,dir: str,move plan: RenderPlan,images: RenderInputs) -> u8
+priv fn render_variations(args: Vec<str>,dir: str,move plan: RenderPlan,images: RenderInputs,mut hashes: InputHashes) -> u8
     needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,std.sys.Clock,std.sys.Process,std.tasks.Tasks }
     fails { std.sys.Nonzero,std.sys.IoError,std.Malformed,std.json.Bad,image.Error } {
     let op = args[0]
@@ -230,15 +247,24 @@ priv fn render_variations(args: Vec<str>,dir: str,move plan: RenderPlan,images: 
         let found = false
         for ch in face_names() {
             if std.sys.Fs.exists("$root/$ch.png")? {
-                cache.anatomy.push(read_height("$root/$ch.png",n)?)
+                let raw = std.sys.Fs.read("$root/$ch.png")?
+                hashes.face.push(digest_bytes(raw))
+                cache.anatomy.push(read_height_bytes(raw,n)?)
                 found = true
-            } else { cache.anatomy.push([]) }
+            } else {
+                hashes.face.push("")
+                cache.anatomy.push([])
+            }
         }
         if !found { return error("No supported anatomical zone in directory") }
     }
     if args.contains("--geometry") {
         let root = arg(args,"--geometry","")
-        for ch in geo_names() { cache.geo.push(read_height("$root/$ch.png",n)?) }
+        for ch in geo_names() {
+            let raw = std.sys.Fs.read("$root/$ch.png")?
+            hashes.geo.push(digest_bytes(raw))
+            cache.geo.push(read_height_bytes(raw,n)?)
+        }
     }
     let dx = arg(args,"--normal","gl") == "dx"
     let fast = op == "preview" && !args.contains("--mesh")
@@ -277,7 +303,7 @@ priv fn render_variations(args: Vec<str>,dir: str,move plan: RenderPlan,images: 
         }
         if studio && !fast { write_fibres(target,cache.fibres,n,images.data,r,destination != "unity")? }
         if use_shader { write_binding(target,plan.binding)? }
-        record_inputs(target,args,images.filter)?
+        record_inputs(target,args,images.filter,hashes)?
         std.sys.Fs.write_atomic("$target/recipe.json",std.json.encode(r))?
         if args.contains("--mesh") { blender_preview(dir,target,args)? }
         if count > 1 { std.sys.Stdio.eprintln("${i+1}/$count") }

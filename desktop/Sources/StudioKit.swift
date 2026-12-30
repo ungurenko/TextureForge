@@ -91,6 +91,37 @@ struct StudioKit: Codable, Equatable {
         guard var raw = try JSONSerialization.jsonObject(with: data) as? Object,
               raw["version"] as? Int == 1, var materials = raw["materials"] as? [Object],
               var parts = raw["parts"] as? [Object] else { throw StudioIssue("Нужен проект Material Studio версии 1") }
+        let kitKeys: Set<String> = ["version", "name", "model", "resolution", "materials", "parts", "variants"]
+        let materialKeys: Set<String> = ["id", "recipe", "input", "variant_copy"]
+        let partKeys: Set<String> = ["id", "name", "material", "group", "vertex_mix", "layers"]
+        let layerKeys: Set<String> = ["id", "kind", "enabled", "variant", "effect", "material", "color", "opacity", "value", "radius", "hardness", "symmetry", "angle", "aspect", "pattern", "file", "mask", "seed", "points"]
+        let pointKeys: Set<String> = ["x", "y", "z", "nx", "ny", "nz"]
+        let variantKeys: Set<String> = ["id", "name", "bindings"]
+        let bindingKeys: Set<String> = ["part", "material"]
+        guard Set(raw.keys).isSubset(of: kitKeys),
+              materials.allSatisfy({ Set($0.keys).isSubset(of: materialKeys) }),
+              parts.allSatisfy({ Set($0.keys).isSubset(of: partKeys) }) else {
+            throw StudioIssue("Неизвестное поле в проекте Material Studio")
+        }
+        for part in parts {
+            guard let layers = part["layers"] as? [Object] else { continue }
+            for layer in layers {
+                guard Set(layer.keys).isSubset(of: layerKeys) else { throw StudioIssue("Неизвестное поле слоя") }
+                if let points = layer["points"] as? [Object],
+                   points.contains(where: { !Set($0.keys).isSubset(of: pointKeys) }) {
+                    throw StudioIssue("Неизвестное поле точки слоя")
+                }
+            }
+        }
+        if let variants = raw["variants"] as? [Object] {
+            for variant in variants {
+                guard Set(variant.keys).isSubset(of: variantKeys) else { throw StudioIssue("Неизвестное поле варианта") }
+                if let bindings = variant["bindings"] as? [Object],
+                   bindings.contains(where: { !Set($0.keys).isSubset(of: bindingKeys) }) {
+                    throw StudioIssue("Неизвестное поле привязки материала")
+                }
+            }
+        }
         let encoder = JSONEncoder()
         let defaults = try JSONSerialization.jsonObject(with: encoder.encode(StudioLayer())) as! Object
         for i in materials.indices {

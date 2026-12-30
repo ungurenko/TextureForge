@@ -64,30 +64,40 @@ pub fn write_image(out: str,format: str,n: u64,move data: Vec<u8>) needs { std.s
     }
     std.sys.Fs.write_atomic("$out/result.$format",bytes)?
 }
-pub fn record_inputs(out: str,args: Vec<str>,filter: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+pub struct InputHashes {
+    data: str = ""
+    height: str = ""
+    rough: str = ""
+    mask: str = ""
+    geo: Vec<str> = []
+    face: Vec<str> = []
+}
+pub fn digest_bytes(data: [u8]) -> str {
+    std.enc.hex_32(std.crypto.sha256(data))
+}
+pub fn record_inputs(out: str,args: Vec<str>,filter: str,hashes: InputHashes) needs { std.sys.Fs } fails { std.sys.IoError } {
     let obj = std.json.object()
     let count: u64 = 0
-    let fields = ["--input","--height-input","--roughness-input","--mask-input"]
-    for field in fields {
-        let path = arg(args,field,"")
-        if !path.is_empty() {
-            let hash = std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(path)?))
-            obj.push(field,.Str { value:move hash })
+    let keys = ["--input","--height-input","--roughness-input","--mask-input"]
+    let values = [hashes.data.clone(),hashes.height.clone(),hashes.rough.clone(),hashes.mask.clone()]
+    for i in 0..keys.len() {
+        if !arg(args,keys[i],"").is_empty() {
+            obj.push(keys[i],.Str { value:values[i].clone() })
             count += 1
         }
     }
     if args.contains("--geometry") {
-        let root = arg(args,"--geometry","")
         for ch in geo_names() {
-            obj.push("geometry/$ch",.Str { value:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read("$root/$ch.png")?)) })
+            if hashes.geo.len() == 4 {
+                obj.push("geometry/$ch",.Str { value:hashes.geo[index_of_geo(ch)].clone() })
+            }
         }
         count += 4
     }
     if args.contains("--anatomy") {
-        let root = arg(args,"--anatomy","")
         for ch in face_names() {
-            if std.sys.Fs.exists("$root/$ch.png")? {
-                obj.push("anatomy/$ch",.Str { value:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read("$root/$ch.png")?)) })
+            if hashes.face.len() == 9 && !hashes.face[index_of_face(ch)].is_empty() {
+                obj.push("anatomy/$ch",.Str { value:hashes.face[index_of_face(ch)].clone() })
                 count += 1
             }
         }
@@ -99,6 +109,16 @@ pub fn record_inputs(out: str,args: Vec<str>,filter: str) needs { std.sys.Fs } f
         }
         std.sys.Fs.write_atomic("$out/sources.json",std.json.ObjectBuilder.finish(move obj).encode())?
     }
+}
+pub fn index_of_geo(name: str) -> u64 {
+    let names = geo_names()
+    for i in 0..names.len() { if names[i] == name { return i } }
+    0
+}
+pub fn index_of_face(name: str) -> u64 {
+    let names = face_names()
+    for i in 0..names.len() { if names[i] == name { return i } }
+    0
 }
 pub fn swatch(rgb8: Vec<u64>) -> str {
     let bytes = [rgb8[0].to_u8(),rgb8[1].to_u8(),rgb8[2].to_u8()]

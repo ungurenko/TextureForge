@@ -93,8 +93,8 @@ def ensure_fields(record, fields):
 
 def stage(path: Path, folder: Path, asset=None):
     """Only copy adjacent, declared resources. Never walk the source directory."""
-    if path.stat().st_size > 64 * 1024**2:
-        raise ValueError("Project JSON exceeds 64 MiB")
+    if path.stat().st_size > 384 * 1024**2:
+        raise ValueError("Studio document exceeds 384 MiB")
     kit = json.loads(path.read_text())
     if "studio_bundle" in kit:
         folder.parent.mkdir(parents=True, exist_ok=True)

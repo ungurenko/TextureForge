@@ -26,6 +26,7 @@ def demo(tmp, blender):
     project = ROOT / "studio/atelier.json"
     job = ["studio", "--kit", project, "--size", 128, "--variant", "all"]
     manifest = run(*job, "--inspect")
+    assert manifest["engine"] == "TextureForge 0.7.0"
     assert manifest["version"] == 1 and len(manifest["parts"]) == 6 and not manifest["warnings"]
     assert sum(q["triangles"] for q in manifest["parts"]) == 7296
     assert manifest["project_sha256"] == digest(project)
@@ -101,6 +102,23 @@ def demo(tmp, blender):
                  ["--inspect", "--size", 0], ["--inspect", "--part", "../shield"],
                  ["--draft", "--render", "--out", tmp / "draft"], ["--probe", "[]"]):
         reject(*job, *args)
+    # A single output directory is exclusive: concurrent writers must not mix files.
+    race = tmp / "race"
+    jobs = []
+    for variant in ("sun", "moon"):
+        jobs.append(subprocess.Popen([str(CLI), "studio", "--kit", str(project), "--variant", variant,
+                                      "--part", "shield", "--size", "128", "--out", str(race)],
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+    codes = [item.wait(timeout=120) for item in jobs]
+    assert sorted(code == 0 for code in codes) == [False, True], codes
+    info = json.loads((race / "kit.json").read_text())
+    winner = info["entries"][0]["variant"]
+    baseline = tmp / ("race-reference-" + winner)
+    run("studio", "--kit", project, "--variant", winner, "--part", "shield", "--size", "128", "--out", baseline)
+    for file in (baseline / "shield").iterdir():
+        if file.name == "normal-ns.txt":
+            continue
+        assert digest(file) == digest(race / "shield" / file.name), file.name
     return json.loads(project.read_text())
 
 
@@ -178,7 +196,9 @@ def control(tmp, data):
         ("layer", lambda s: s["parts"][0]["layers"][0].update(effect="missing")),
         ("normal", lambda s: s["parts"][0]["layers"][0]["points"][0].update(nz=0)),
         ("stencil", lambda s: s["parts"][0]["layers"][0].update(file="../missing.png")),
-        ("binding", lambda s: s["variants"][0].update(bindings=[dict(part="panel", material="none")]))):
+        ("binding", lambda s: s["variants"][0].update(bindings=[dict(part="panel", material="none")])),
+        ("unknown", lambda s: s.update(futureField=True)),
+        ("unknown-layer", lambda s: s["parts"][0]["layers"][0].update(futureField=True))):
         bad = deepcopy(k)
         change(bad)
         reject(*write(tmp, bad), "--inspect")

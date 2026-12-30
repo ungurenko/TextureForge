@@ -59,12 +59,15 @@ pub fn analyze(data: [u8],w: u64,h: u64) -> Analysis {
     let preset = if sum[1] > sum[0] && sum[1] > sum[2] { "moss" } else if sum[0] > sum[2]*2 { "saddle" } else if sx > sy*1.6 { "walnut" } else if sum[2] > sum[0] { "silver" } else { "arena_stone" }
     Analysis { width:w,height:h,mean_rgb:[sum[0]/n,sum[1]/n,sum[2]/n],palette_rgb:move palette,seam_mae:seam/(w+h).to_f64(),interior_mae:(sx+sy)/std.num.max(1u64,2*n-w-h).to_f64(),horizontal_variation:sx/n.to_f64(),vertical_variation:sy/n.to_f64(),shadow_clip:lo.to_f64()/n.to_f64(),highlight_clip:hi.to_f64()/n.to_f64(),suggested_preset:preset }
 }
-pub fn load_image(path: str,n: u64) -> Vec<u8> needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
-    if path.is_empty() { return [] }
-    let src = image.decode(std.sys.Fs.read(path)?,image.Caps { max_pixels:67108864 })?
+pub fn load_image_bytes(raw: [u8],n: u64) -> Vec<u8> fails { image.Error } {
+    let src = image.decode(raw,image.Caps { max_pixels:67108864 })?
     if src.w.to_u64() == n && src.h.to_u64() == n { return move src.pixels }
     let resized = image.resample(src,n.to_u32(),n.to_u32(),.Lanczos)?
     move resized.pixels
+}
+pub fn load_image(path: str,n: u64) -> Vec<u8> needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    if path.is_empty() { return [] }
+    load_image_bytes(std.sys.Fs.read(path)?,n)?
 }
 // Four offset copies with periodic crossfade; all supplied channels share UV weights.
 pub fn tile_index(data: [u8],x: u64,y: u64,n: u64,c: u64) -> f32 {

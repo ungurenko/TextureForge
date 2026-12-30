@@ -5,8 +5,10 @@ namespace forge
 @derive(std.Json)
 pub struct KitHeader { studio_bundle: u64 = 0 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct KitFile { name: str,sha256: str,data: str }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct KitDocument { studio_bundle: u64,project: std.json.Value,files: Vec<KitFile> }
 
 pub fn kit_images(k: Kit) -> Vec<str> {
@@ -44,7 +46,9 @@ pub fn bundle_kit(k: Kit,file: str,target: str) -> u8
         files.push(KitFile { name:name.clone(),sha256:std.enc.hex_32(std.crypto.sha256(bytes)),data:std.enc.base64_str(bytes,.Standard) })
     }
     let doc = KitDocument { studio_bundle:1,project:move project,files:move files }
-    std.sys.Fs.write_atomic(target,std.json.encode(doc))?
+    let encoded = std.json.encode(doc)
+    if encoded.len() > 402653184 { return error("Portable project exceeds 384 MiB including embedded data. Save adjacent files instead.") }
+    std.sys.Fs.write_atomic(target,encoded)?
     std.sys.Stdio.write_out("{\"kit\":${std.json.encode(target)},\"files\":${names.len()},\"bytes\":$total}\n")?
     0
 }

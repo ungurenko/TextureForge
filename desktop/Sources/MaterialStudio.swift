@@ -237,16 +237,20 @@ final class MaterialStudio: ObservableObject {
         catch { self.error = describe(error); return false }
     }
 
-    private func removeRecovery() {
+    private func cleanupRecoveryAssets(keeping: Set<String>) {
         let folder = recovery.deletingLastPathComponent()
-        guard let data = try? Data(contentsOf: recovery), let old = try? StudioKit.decode(data) else { return }
-        try? FileManager.default.removeItem(at: recovery)
-        for name in old.images.union([old.model]) where !name.contains("/") && !name.hasPrefix(".") {
-            let file = folder.appendingPathComponent(name)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])) ?? []
+        for file in files {
             guard ["obj", "png"].contains(file.pathExtension.lowercased()),
-                  (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+                  !keeping.contains(file.lastPathComponent),
+                  let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  info.isRegularFile == true, info.isSymbolicLink != true else { continue }
             try? FileManager.default.removeItem(at: file)
         }
+    }
+    private func removeRecovery() {
+        try? FileManager.default.removeItem(at: recovery)
+        cleanupRecoveryAssets(keeping: [])
     }
 
     private func scheduleRecovery() {
@@ -264,6 +268,9 @@ final class MaterialStudio: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: recovery.deletingLastPathComponent(), withIntermediateDirectories: true)
             try project.save(to: recovery)
+            if let data = try? Data(contentsOf: recovery), let saved = try? StudioKit.decode(data) {
+                cleanupRecoveryAssets(keeping: saved.images.union([saved.model]))
+            }
         } catch { status = "Не удалось создать резервную копию" }
     }
 

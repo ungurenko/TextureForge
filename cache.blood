@@ -7,6 +7,8 @@ pub struct Cache {
     buffers: Vec<Vec<f32>> = []
     hits: u64 = 0
 }
+// Bump the graph revision whenever node evaluation or its noise inputs change.
+pub fn cache_revision() -> str { "tf-graph-2:0.7.0" }
 
 pub fn evaluate(n: Node,u: f32,v: f32,a: f32,b: f32) -> f32 {
     let k = n.scale
@@ -36,7 +38,7 @@ pub fn make_cache(r: Recipe,root: str) -> Cache needs { std.sys.Fs,std.tasks.Tas
         let ib = index_of(r.graph,n.b)
         let a = if ia < j { keys[ia].clone() } else { "" }
         let b = if ib < j { keys[ib].clone() } else { "" }
-        let key = std.enc.hex_32(std.crypto.sha256("tf1:$size:${r.rotation}:$a:$b:${std.json.encode(n)}"))
+        let key = std.enc.hex_32(std.crypto.sha256("${cache_revision()}:$size:${r.rotation}:$a:$b:${std.json.encode(n)}"))
         let path = "$root/$key.f32"
         keys.push(key.clone())
         let values = Vec.filled<f32>(total,0.0)

@@ -1,4 +1,4 @@
-# VFX recipe and export format · TextureForge 0.6
+# VFX recipe and export format · TextureForge 0.7
 
 A version 1 recipe describes one visual effect. The Blood CLI turns it into a field texture, particle and shard distributions, a sampled animation and a copy of the recipe. The desktop preview and the [Unity URP player](../integrations/unity/VFX/README.md) read the same four files. Each player supplies its own geometry, lighting and shaders, so check the final appearance in the target scene.
 

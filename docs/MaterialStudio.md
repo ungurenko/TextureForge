@@ -1,4 +1,4 @@
-# Material Studio · TextureForge 0.6.0
+# Material Studio · TextureForge 0.7.0
 
 A kit contains one mesh, a library of editable materials, named surfaces and one or more variants. A shield can have a painted face, a metal rim and a leather grip. Two variants can share the grip, use different metals and carry separate emblems.
 
@@ -6,7 +6,7 @@ A kit contains one mesh, a library of editable materials, named surfaces and one
 
 ## First edit on a Mac
 
-1. [Install the Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.6.0) and open **Material Studio** from the main sidebar. Choose **Open Example** to load [The Sunward Shield](../studio/atelier.json).
+1. [Install the Mac app](https://github.com/ungurenko/TextureForge/releases/tag/v0.7.0) and open **Material Studio** from the main sidebar. Choose **Open Example** to load [The Sunward Shield](../studio/atelier.json).
 2. Select the rim in the viewport or in the surface list. Drag in selection mode to orbit and scroll to zoom. The focus and isolation controls help with small or hidden parts.
 3. Check how many surfaces reference the selected material. Edit the shared recipe to change them together. **Unlink** creates an independent copy for the current surface and variant. Press **⌘L** to browse the [150 library materials](MaterialLibrary.md). Double-click a swatch to apply it to the selected part. Select the shared replacement option first if you want to update all linked parts.
 4. Choose **Smart Mask** and add wear to exposed edges. Inspect the mask. Change its radius or strength, then check the color, roughness and normal maps.

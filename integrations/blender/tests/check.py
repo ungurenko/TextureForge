@@ -84,6 +84,23 @@ def main():
         apply_material(blank, folder)
         restore_material(blank)
         assert not blank.material_slots
+        linked_mesh = bpy.data.meshes.new('Shared empty slots')
+        linked_mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        linked_mesh.update()
+        first = bpy.data.objects.new('First linked', linked_mesh)
+        second = bpy.data.objects.new('Second linked', linked_mesh)
+        bpy.context.collection.objects.link(first)
+        bpy.context.collection.objects.link(second)
+        apply_material(first, folder)
+        assert len(first.material_slots) == 1 and len(second.material_slots) == 0
+        restore_material(first)
+        assert len(first.material_slots) == 0 and len(second.material_slots) == 0
+        assert first.data == second.data
+        apply_material(first, folder)
+        first.data.vertices[0].co.x += 0.25
+        restore_material(first)
+        assert len(first.material_slots) == 0 and len(second.material_slots) == 0
+        assert abs(first.data.vertices[0].co.x - 0.25) < 1e-5 and first.data != second.data
         assert Path(bake_masks(blank, folder / 'blank-masks', kinds=('height',), size=32)[0]).is_file()
         try:
             apply_material(obj, folder, [99])

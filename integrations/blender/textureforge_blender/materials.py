@@ -1,4 +1,6 @@
 """TextureForge map import and non-destructive Blender material assignment."""
+import array
+import hashlib
 import json
 from pathlib import Path
 import bpy
@@ -185,6 +187,25 @@ def _state(obj):
         raise ValueError(f'Invalid TextureForge state on {obj.name}')
 
 
+def _mesh_signature(mesh):
+    def values(collection, prop, kind, count):
+        data = array.array(kind, [0]) * count
+        collection.foreach_get(prop, data)
+        return data.tobytes()
+
+    digest = hashlib.sha256()
+    digest.update(f'{len(mesh.vertices)}:{len(mesh.edges)}:{len(mesh.polygons)}:{len(mesh.loops)}'.encode())
+    digest.update(values(mesh.vertices, 'co', 'f', len(mesh.vertices) * 3))
+    digest.update(values(mesh.loops, 'vertex_index', 'i', len(mesh.loops)))
+    digest.update(values(mesh.polygons, 'loop_start', 'i', len(mesh.polygons)))
+    digest.update(values(mesh.polygons, 'loop_total', 'i', len(mesh.polygons)))
+    for layer in mesh.uv_layers:
+        digest.update(layer.name.encode())
+        digest.update(values(layer.data, 'uv', 'f', len(mesh.loops) * 2))
+    digest.update(str(len(mesh.shape_keys.key_blocks) if mesh.shape_keys else 0).encode())
+    return digest.hexdigest()
+
+
 def apply_material(obj, directory, slots=None, **options):
     if obj.type != 'MESH':
         raise ValueError('Select a mesh object')
@@ -201,6 +222,11 @@ def apply_material(obj, directory, slots=None, **options):
             raise ValueError(f'Slot {i} was edited after TextureForge assignment; restore or remove its state first')
     fresh = build_material(directory, **options)
     if empty:
+        if obj.data.users > 1:
+            # Adding a slot to shared mesh data would change every linked object.
+            obj['textureforge_original_mesh'] = obj.data
+            obj['textureforge_original_signature'] = _mesh_signature(obj.data)
+            obj.data = obj.data.copy()
         obj.data.materials.append(None)
         obj['textureforge_empty_slot'] = True
     materials = [fresh] + [fresh.copy() for _ in indices[1:]]
@@ -256,4 +282,15 @@ def restore_material(obj, slots=None):
                 and obj.data.users == 1):
             with bpy.context.temp_override(object=obj, active_object=obj):
                 bpy.ops.object.material_slot_remove()
+        original_mesh = obj.get('textureforge_original_mesh')
+        signature = obj.get('textureforge_original_signature')
+        if (original_mesh is not None and original_mesh != obj.data
+                and signature == _mesh_signature(obj.data)):
+            current = obj.data
+            obj.data = original_mesh
+            if current.users == 0:
+                bpy.data.meshes.remove(current)
+        for key in ('textureforge_original_mesh', 'textureforge_original_signature'):
+            if key in obj:
+                del obj[key]
         del obj['textureforge_empty_slot']

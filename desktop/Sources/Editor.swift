@@ -62,9 +62,15 @@ final class Editor: ObservableObject {
                 maps = TextureMaps(images: [:])
                 closeComparison()
             }
+            markDirty()
         }
     }
-    @Published var variants: [MaterialVariant] = []
+    @Published var variants: [MaterialVariant] = [] {
+        didSet { markDirty() }
+    }
+    @Published private(set) var hasUnsavedChanges = false
+    @Published private(set) var unresolvedModelPath: String?
+    var shouldConfirmUnsavedChanges = true
     @Published var library: [Recipe] = []
     @Published var inLibrary = false
     @Published var recentMaterials: [String] = []
@@ -77,7 +83,13 @@ final class Editor: ObservableObject {
     @Published var favorites: Set<String> = []
     @Published var maps = TextureMaps(images: [:])
     @Published var dark = true
-    @Published var shape: Surface = .sphere { didSet { scheduleAutosave() } }
+    @Published var shape: Surface = .sphere {
+        didSet {
+            if shape != .model && !suppressDirtyTracking { unresolvedModelPath = nil }
+            markDirty()
+            scheduleAutosave()
+        }
+    }
     @Published var channel: Channel = .material
     @Published var rig = 0 { didSet { scheduleAutosave() } }
     @Published var exposure = 1.0 { didSet { scheduleAutosave() } }
@@ -112,7 +124,8 @@ final class Editor: ObservableObject {
     private var compareTicket: JobTicket?
     private var exportTicket: JobTicket?
     private var filterTicket: JobTicket?
-    private var importGeneration = UUID()
+    private var importGeneration: [MapInput: UUID] = [:]
+    private var suppressDirtyTracking = false
     // Coalesce slider events while the low-resolution card is rendering.
     // Always replace an in-flight refinement immediately on the next edit.
     private var renderingCardDraft = false
@@ -126,6 +139,7 @@ final class Editor: ObservableObject {
     private let root: URL
     let shaderProfiles: [UnityProfile]
     private let autosave: URL
+    private let autosaveMarker: URL
     private let tmp: URL
 
     init(supportDirectory: URL? = nil, preferences: UserDefaults = .standard) {
@@ -142,6 +156,7 @@ final class Editor: ObservableObject {
         let support = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TextureForge", isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         autosave = support.appendingPathComponent("autosave.textureforge")
+        autosaveMarker = support.appendingPathComponent("autosave.unsaved")
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForge-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         studio = MaterialStudio(engine: root, temporary: tmp, support: support)
@@ -149,16 +164,22 @@ final class Editor: ObservableObject {
         composer = Composer(root: root, support: support, library: effects?.library ?? [], language: initialLanguage)
         studio.language = language
         favorites = Set(preferences.stringArray(forKey: "favorites") ?? ["Орденская насечка", "Бронза причала", "Лунная печать"])
+        suppressDirtyTracking = true
         patterns = PatternCatalog.load(executable: root.appendingPathComponent("bin/textureforge"))
         loadLibrary()
         recentMaterials = preferences.stringArray(forKey: "recentMaterialIDs") ?? []
         if let initial = library.first(where: { $0.name == "Орденская насечка" }) { recipe = initial }
-        if let data = try? Data(contentsOf: autosave), let file = try? JSONDecoder().decode(ProjectFile.self, from: data) {
+        let marker = FileManager.default.fileExists(atPath: autosaveMarker.path)
+        var recovered = false
+        if let data = try? Data(contentsOf: autosave), let file = try? ProjectFile.decode(data) {
             recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
             variants = Self.restoreVariants(file)
             restoreScene(file)
+            recovered = marker
         }
         selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
+        hasUnsavedChanges = recovered
+        suppressDirtyTracking = false
         schedulePreview()
     }
 
@@ -276,7 +297,7 @@ final class Editor: ObservableObject {
     func selectPreset(_ item: Recipe) {
         useGeneralEditor = false
         rememberMaterial(item)
-        importGeneration = UUID()
+        importGeneration.removeAll()
         if item == recipe && sourceImage == nil && inputMaps.isEmpty { selectedPreset = item.name; return }
         undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
@@ -406,12 +427,31 @@ final class Editor: ObservableObject {
         renderingCardDraft = false; cardDraftQueued = false
         work?.cancel(); ticket?.cancel(); busy = false; status = "Обновление отменено"
     }
+    private func markDirty() {
+        if !suppressDirtyTracking { hasUnsavedChanges = true }
+    }
+    private func withoutDirtyTracking<T>(_ body: () -> T) -> T {
+        let previous = suppressDirtyTracking
+        suppressDirtyTracking = true
+        defer { suppressDirtyTracking = previous }
+        return body()
+    }
+    private func persistAutosave() {
+        try? writeProject(to: autosave)
+        if hasUnsavedChanges {
+            try? Data().write(to: autosaveMarker, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: autosaveMarker)
+        }
+    }
     func shutdown() {
         composer.shutdown()
         effects?.shutdown()
         studio.shutdown()
+        autosaveWork?.cancel()
+        persistAutosave()
         work?.cancel(); ticket?.cancel(); compareWork?.cancel(); compareTicket?.cancel()
-        exportWork?.cancel(); exportTicket?.cancel(); filterTicket?.cancel(); autosaveWork?.cancel()
+        exportWork?.cancel(); exportTicket?.cancel(); filterTicket?.cancel()
         try? FileManager.default.removeItem(at: tmp)
     }
     func scheduleAutosave() {
@@ -419,17 +459,42 @@ final class Editor: ObservableObject {
         autosaveWork = Task {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
-            try? writeProject(to: autosave)
+            persistAutosave()
         }
     }
     func writeProject(to url: URL) throws {
-        let data = try JSONEncoder().encode(ProjectFile(recipe: recipe, variants: variants, sourceImage: sourceImage, inputMaps: inputMaps, modelPath: importedURL?.path, surface: shape.rawValue, orbit: orbit, rig: rig, exposure: exposure))
+        let data = try JSONEncoder().encode(ProjectFile(recipe: recipe, variants: variants, sourceImage: sourceImage, inputMaps: inputMaps, modelPath: importedURL?.path ?? unresolvedModelPath, surface: shape.rawValue, orbit: orbit, rig: rig, exposure: exposure))
         try data.write(to: url, options: .atomic)
     }
-    func save() {
-        guard let url = projectURL else { saveAs(); return }
-        do { try writeProject(to: url); status = "Проект сохранён" }
-        catch { self.error = error.localizedDescription }
+    @discardableResult
+    private func saveChanges() -> Bool {
+        guard let url = projectURL else { return saveAsChanges() }
+        do {
+            try writeProject(to: url)
+            hasUnsavedChanges = false
+            try? FileManager.default.removeItem(at: autosaveMarker)
+            scheduleAutosave()
+            status = "Проект сохранён"
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+    func save() { _ = saveChanges() }
+    private func confirmDiscardChanges() -> Bool {
+        guard shouldConfirmUnsavedChanges, hasUnsavedChanges else { return true }
+        let alert = NSAlert()
+        alert.messageText = ui("Сохранить изменения?")
+        alert.informativeText = ui("Текущий материал изменится. Сохраните проект, чтобы вернуться к нему позже.")
+        alert.addButton(withTitle: ui("Сохранить"))
+        alert.addButton(withTitle: ui("Отмена"))
+        alert.addButton(withTitle: ui("Не сохранять"))
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return saveChanges()
+        case .alertThirdButtonReturn: return true
+        default: return false
+        }
     }
     func open() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.textureForge, .json]; panel.allowsMultipleSelection = false
@@ -444,7 +509,7 @@ final class Editor: ObservableObject {
             else { studio.open(url) }
             return
         }
-        importGeneration = UUID()
+        importGeneration.removeAll()
         do {
             let data = try Data(contentsOf: url)
             if let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -474,19 +539,31 @@ final class Editor: ObservableObject {
                 }
             }
             if inStudio && ext == "json" { studio.open(url); return }
-            if let file = try? JSONDecoder().decode(ProjectFile.self, from: data) {
+            var loadedProject: ProjectFile?
+            var loadedRecipe: Recipe?
+            if let file = try? ProjectFile.decode(data) {
                 guard file.format == 1, file.recipe.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
-                recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
-                variants = Self.restoreVariants(file)
-                restoreScene(file); projectURL = url
+                loadedProject = file
             } else {
-                recipe = try Recipe.decode(data, presets: root.appendingPathComponent("presets")); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
-                importedURL = nil; shape = .sphere
+                loadedRecipe = try Recipe.decode(data, presets: root.appendingPathComponent("presets"))
             }
+            guard confirmDiscardChanges() else { return }
+            withoutDirtyTracking {
+                if let file = loadedProject {
+                    recipe = file.recipe; sourceImage = file.sourceImage; inputMaps = file.inputMaps ?? [:]
+                    variants = Self.restoreVariants(file)
+                    restoreScene(file); projectURL = url
+                } else if let next = loadedRecipe {
+                    recipe = next; variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
+                    importedURL = nil; unresolvedModelPath = nil; shape = .sphere
+                }
+            }
+            hasUnsavedChanges = false
+            try? FileManager.default.removeItem(at: autosaveMarker)
             selectedPreset = library.first(where: { $0.name == (presetLabels[recipe.name]?.source.name ?? recipe.name) })?.name
             leaveEffects(); inStudio = false; useGeneralEditor = false
             undoStack.removeAll(); redoStack.removeAll(); closeComparison(); schedulePreview(); scheduleAutosave()
-            status = "Проект открыт"
+            status = unresolvedModelPath == nil ? ui("Проект открыт") : ui("Проект открыт") + " · " + ui("Файл модели недоступен")
         } catch { self.error = error.localizedDescription }
     }
     func writeRecipe(to url: URL) throws {
@@ -503,26 +580,35 @@ final class Editor: ObservableObject {
         do { try writeRecipe(to: url); status = "Рецепт сохранён" }
         catch { self.error = error.localizedDescription }
     }
-    func saveAs() {
+    @discardableResult
+    private func saveAsChanges() -> Bool {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = displayName + ".textureforge"
         panel.allowedContentTypes = [.textureForge]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try writeProject(to: url); projectURL = url; status = "Проект сохранён" }
-        catch { self.error = error.localizedDescription }
-    }
-    func newProject() {
-        if !undoStack.isEmpty || sourceImage != nil || !inputMaps.isEmpty {
-            let alert = NSAlert()
-            alert.messageText = ui("Создать новый проект?")
-            alert.informativeText = ui("Сохраните текущий проект перед созданием нового, если хотите к нему вернуться.")
-            alert.addButton(withTitle: ui("Создать"))
-            alert.addButton(withTitle: ui("Отмена"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        do {
+            try writeProject(to: url)
+            projectURL = url
+            hasUnsavedChanges = false
+            try? FileManager.default.removeItem(at: autosaveMarker)
+            scheduleAutosave()
+            status = "Проект сохранён"
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
         }
-        importGeneration = UUID()
-        recipe = Recipe(name: ui("Новый материал")); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
-        importedURL = nil; shape = .sphere; channel = .material; selectedPreset = nil
+    }
+    func saveAs() { _ = saveAsChanges() }
+    func newProject() {
+        guard confirmDiscardChanges() else { return }
+        importGeneration.removeAll()
+        withoutDirtyTracking {
+            recipe = Recipe(name: ui("Новый материал")); variants = []; sourceImage = nil; inputMaps = [:]; projectURL = nil
+            importedURL = nil; unresolvedModelPath = nil; shape = .sphere; channel = .material; selectedPreset = nil
+        }
+        hasUnsavedChanges = false
+        try? FileManager.default.removeItem(at: autosaveMarker)
         undoStack.removeAll(); redoStack.removeAll(); closeComparison()
         schedulePreview(); scheduleAutosave()
     }
@@ -538,19 +624,20 @@ final class Editor: ObservableObject {
         }
     }
     func setImage(_ image: Data?, kind: MapInput = .basecolor) {
-        importGeneration = UUID()
+        importGeneration[kind] = UUID()
         if kind == .basecolor && sourceImage == image { return }
         if kind != .basecolor && inputMaps[kind.rawValue] == image { return }
         undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
         if kind == .basecolor { sourceImage = image }
         else { inputMaps[kind.rawValue] = image }
+        markDirty()
         schedulePreview(); scheduleAutosave()
     }
     func removeImage(_ kind: MapInput = .basecolor) { setImage(nil, kind: kind) }
     func importImage(at url: URL, kind: MapInput) {
         let generation = UUID()
-        importGeneration = generation
+        importGeneration[kind] = generation
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<Data, Error> in
                 do {
@@ -568,7 +655,7 @@ final class Editor: ObservableObject {
                     return .success(png)
                 } catch { return .failure(error) }
             }.value
-            guard importGeneration == generation else { return }
+            guard importGeneration[kind] == generation else { return }
             switch result {
             case .success(let data): setImage(data, kind: kind)
             case .failure(let e): self.error = e.localizedDescription
@@ -645,11 +732,25 @@ final class Editor: ObservableObject {
         orbit = file.orbit ?? Orbit()
         rig = file.rig ?? 0
         exposure = file.exposure ?? 1
-        importedURL = file.modelPath.map { URL(fileURLWithPath: $0) }
-        shape = Surface(rawValue: file.surface ?? "") ?? .sphere
-        if shape == .model, let url = importedURL, !FileManager.default.fileExists(atPath: url.path) {
-            importedURL = nil; shape = .sphere
-            status = "Файл модели недоступен"
+        importedURL = nil
+        unresolvedModelPath = nil
+        var availableModel: URL?
+        if let path = file.modelPath {
+            let url = URL(fileURLWithPath: path)
+            if FileManager.default.fileExists(atPath: path),
+               (try? SCNScene(url: url, options: [.checkConsistency: true])) != nil {
+                availableModel = url
+            } else {
+                unresolvedModelPath = path
+            }
+        }
+        importedURL = availableModel
+        let wanted = Surface(rawValue: file.surface ?? "") ?? .sphere
+        if wanted == .model, availableModel == nil {
+            shape = .sphere
+            if unresolvedModelPath != nil { status = "Файл модели недоступен" }
+        } else {
+            shape = wanted
         }
     }
     func importModel() {
@@ -661,7 +762,7 @@ final class Editor: ObservableObject {
     func importModel(at url: URL) {
         do {
             _ = try SCNScene(url: url, options: [.checkConsistency: true])
-            importedURL = url; shape = .model; resetCamera(); scheduleAutosave()
+            importedURL = url; unresolvedModelPath = nil; shape = .model; resetCamera(); markDirty(); scheduleAutosave()
             if recipe.isHairCard { useGeneralEditor = true }
         } catch { self.error = error.localizedDescription }
     }
@@ -671,7 +772,7 @@ final class Editor: ObservableObject {
         scheduleAutosave(); status = "Вариант сохранён"
     }
     func applyVariant(_ item: MaterialVariant) {
-        importGeneration = UUID()
+        importGeneration.removeAll()
         undoStack.append(snapshot)
         redoStack.removeAll(); lastEdit = ""
         recipe = item.recipe; sourceImage = item.sourceImage; inputMaps = item.inputMaps

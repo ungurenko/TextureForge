@@ -39,6 +39,7 @@ enum VFXEngine {
         let recipe: VFXRecipe
         let content: [String: Any]?
         if object?["vfx_project"] != nil {
+            guard let outer = object, Set(outer.keys) == Set(["vfx_project", "recipe"]) else { throw VFXIssue.invalid }
             let document = try decoder.decode(VFXProject.self, from: data)
             guard document.vfx_project == 1 else { throw VFXIssue.invalid }
             recipe = document.recipe

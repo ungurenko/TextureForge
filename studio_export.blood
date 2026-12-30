@@ -12,7 +12,7 @@ pub struct KitEntry {
 @derive(std.Json)
 pub struct KitExport {
     version: u64 = 1
-    engine: str = "TextureForge 0.6.0"
+    engine: str = "TextureForge 0.7.0"
     name: str
     model: str
     model_sha256: str
@@ -219,6 +219,13 @@ pub fn run_studio(args: Vec<str>,root: str) -> u8
         std.sys.Stdio.write_out(std.json.encode(hits))?
         return 0
     }
+    let reserve = !inspect
+    if reserve {
+        std.sys.Fs.make_dir_all(out)?
+        std.sys.Fs.create_dir("$out/.writing")?
+    }
+    defer { if reserve { std.sys.Fs.remove("$out/.writing") ?? () } }
+    if reserve && std.sys.Fs.list(out)?.len() != 1 { return error("Output changed while preparing export") }
     let manifest = KitExport { name:k.name.clone(),model:k.model.clone(),size:n,draft,
         model_sha256:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(model)?)),
         project_sha256:std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(file)?)) }

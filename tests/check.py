@@ -2,7 +2,9 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import numpy as np
@@ -21,6 +23,30 @@ def read(path):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def family_fallback(tmp):
+    root = tmp / "family-root"
+    (root / "bin").mkdir(parents=True)
+    for name in ("presets", "families", "locales"):
+        os.symlink(ROOT / name, root / name)
+    helper = root / "bin/tf-metal"
+    helper.write_text("#!/bin/sh\nif [ \"${1:-}\" = check ]; then exit 0; fi\n"
+                      "mkdir -p \"$2/.writing\" 2>/dev/null || true\n"
+                      "printf 'simulated Metal failure' > \"$2/.writing/error\"\nexit 1\n")
+    helper.chmod(helper.stat().st_mode | stat.S_IXUSR)
+    env = dict(os.environ, TEXTUREFORGE_ROOT=str(root))
+    out = tmp / "family-auto"
+    proc = subprocess.run([str(ROOT / "bin/forge"), "family", "--family", "order", "--rarity", "rare",
+                           "--size", "1024", "--backend", "auto", "--out", str(out)],
+                          capture_output=True, text=True, timeout=180, env=env)
+    assert proc.returncode == 0 and (out / "family.json").is_file() and "simulated Metal failure" in proc.stderr, proc.stderr
+    assert not (out / ".writing").exists()
+    metal = subprocess.run([str(ROOT / "bin/forge"), "family", "--family", "order", "--rarity", "rare",
+                            "--size", "1024", "--backend", "metal", "--out", str(tmp / "family-metal")],
+                           capture_output=True, text=True, timeout=180, env=env)
+    assert metal.returncode != 0 and not (tmp / "family-metal" / "family.json").exists()
+    print("PASS family auto falls back to CPU after a Metal failure; explicit Metal fails")
 
 
 def validate(folder):
@@ -76,6 +102,11 @@ def main():
         run("generate", "--out", a, fail=True)
         for opt, arg in [("--size", "8193"), ("--material", "../evil"), ("--seed", "-1"), ("--backend", "bogus")]:
             run("generate", opt, arg, "--out", tmp / "reject", fail=True)
+        source_out = tmp / "sourced"
+        run("generate", "--recipe", ROOT / "recipes/imperial.json", "--size", 64,
+            "--input", a / "basecolor.png", "--out", source_out)
+        sources = json.loads((source_out / "sources.json").read_text())
+        assert sources["--input"] == digest(a / "basecolor.png")
         rec = json.loads((a / "recipe.json").read_text())
         path = tmp / "draft.json"
         path.write_text(json.dumps({"extends":"silver","version":0,"size":128}))
@@ -121,6 +152,11 @@ def main():
         path = tmp / "bad.json"
         path.write_text(json.dumps(rec))
         run("render", "--recipe", path, "--out", tmp / "bad", fail=True)
+        rec["graph"] = []
+        rec["futureField"] = True
+        path.write_text(json.dumps(rec))
+        run("render", "--recipe", path, "--out", tmp / "bad-future", fail=True)
+        assert not (tmp / "bad-future").exists()
         run("generate", "--recipe", a / "recipe.json", "--normal", "dx", "--out", tmp / "dx")
         gl = read(a / "normal.png").astype(int)
         dx = read(tmp / "dx/normal.png").astype(int)
@@ -131,6 +167,7 @@ def main():
             gpu = read(tmp / "gpu/normal.png").astype(int)
             assert np.max(abs(gl - gpu)) <= 1
         print("PASS 17-map replay, validation, packing, emission, DX" + (", Metal" if args.metal else ""))
+        family_fallback(tmp)
     if args.catalog:
         folders = [p for p in args.catalog.iterdir() if p.is_dir()]
         warnings = {p.name: w for p in folders if (w := validate(p))}

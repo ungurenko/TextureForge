@@ -3,11 +3,13 @@ namespace forge
 // The material library stays at recipe version 1. Projects add explicit bindings
 // and object-space edits, so a change of map resolution never moves a brush dab.
 @derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Dab {
     x: f32, y: f32, z: f32
     nx: f32, ny: f32, nz: f32
 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Mark {
     id: str
     kind: str
@@ -30,12 +32,15 @@ pub struct Mark {
     points: Vec<Dab> = []
 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct KitMaterial {
     id: str
     recipe: Recipe
     input: str = ""
+    variant_copy: str = ""
 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Part {
     id: str
     name: str
@@ -45,14 +50,17 @@ pub struct Part {
     layers: Vec<Mark> = []
 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Assignment { part: str, material: str }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Variant {
     id: str
     name: str
     bindings: Vec<Assignment> = []
 }
 @derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Kit {
     version: u64
     name: str

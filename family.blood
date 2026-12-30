@@ -7,7 +7,7 @@ pub struct Family {
     motif: str
     presets: Vec<str>
 }
-pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool,language: str,args: Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
+pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial: bool,language: str,metal_only: bool,args: Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.tasks.Tasks } fails { std.sys.IoError,std.Malformed,std.json.Bad,image.Error,std.sys.Nonzero } {
     if !one(id,"|order|celestial|chimera|immortal|depths|") || !one(rarity,"|common|rare|relic|") { return error("Unknown family or rarity") }
     let target = arg(args,"--target","all")
     let normal = arg(args,"--normal","gl")
@@ -48,8 +48,15 @@ pub fn family(root: str,id: str,out: str,size: u64,rarity: str,gpu: bool,serial:
         if gpu {
             std.sys.Fs.create_dir("$dest/.writing")?
             defer { std.sys.Fs.remove("$dest/.writing") ?? () }
-            if !gpu_batch(dest,r,[],[],[],[],Cache {},dx,false,profile,"","family",0,1,1)? { return error(gpu_error(dest)) }
-            gpu_quality(dest,r,dx)?
+            if gpu_batch(dest,r,[],[],[],[],Cache {},dx,false,profile,"","family",0,1,1)? {
+                gpu_quality(dest,r,dx)?
+            } else {
+                let reason = gpu_error(dest)
+                if metal_only { return error(reason) }
+                std.sys.Stdio.eprintln(reason)
+                let p = raster(r,[],[],[],[],serial)
+                export_maps(r,p,dest,dx,false,profile)?
+            }
         } else {
             let p = raster(r,[],[],[],[],serial)
             export_maps(r,p,dest,dx,false,profile)?

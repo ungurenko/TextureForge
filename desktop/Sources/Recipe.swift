@@ -69,6 +69,29 @@ struct Recipe: Codable, Equatable {
     var layers: [Layer] = []
     var graph: [GraphNode] = []
 
+    static let allowedKeys: Set<String> = [
+        "version", "name", "category", "generator", "shader", "pattern", "description", "tags", "seed",
+        "resolution", "color", "accent", "roughness", "metallic", "scale", "depth", "wear", "micro", "glow",
+        "shape", "thickness", "clump", "curl", "flyaway", "taper", "grayness", "spread", "mirror", "units",
+        "tile_size", "origin", "dependencies", "rotation", "layers", "graph"
+    ]
+    private static let layerKeys: Set<String> = ["id", "type", "color", "opacity", "enabled", "blend", "seed", "mask", "locked", "group"]
+    private static let nodeKeys: Set<String> = ["id", "op", "a", "b", "value", "scale", "seed"]
+
+    static func validateKeys(_ raw: [String: Any]) throws {
+        guard Set(raw.keys).isSubset(of: allowedKeys) else { throw CocoaError(.fileReadCorruptFile) }
+        if let layers = raw["layers"] as? [[String: Any]] {
+            for layer in layers where !Set(layer.keys).isSubset(of: layerKeys) {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+        if let graph = raw["graph"] as? [[String: Any]] {
+            for node in graph where !Set(node.keys).isSubset(of: nodeKeys) {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+    }
+
     private static func resolve(_ data: Data, presets: URL?, visited: Set<String> = []) throws -> [String: Any] {
         guard var raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw CocoaError(.fileReadCorruptFile)
@@ -92,6 +115,7 @@ struct Recipe: Codable, Equatable {
     }
     static func decode(_ data: Data, presets: URL? = nil) throws -> Recipe {
         var raw = try resolve(data, presets: presets)
+        try validateKeys(raw)
         guard raw["version"] as? Int == 1, raw["name"] is String, raw["generator"] is String else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -161,6 +185,29 @@ struct ProjectFile: Codable {
     var orbit: Orbit? = nil
     var rig: Int? = nil
     var exposure: Double? = nil
+
+    private static let keys: Set<String> = [
+        "format", "recipe", "variants", "sourceImage", "inputMaps", "modelPath", "surface", "orbit", "rig", "exposure"
+    ]
+    private static let variantKeys: Set<String> = ["recipe", "sourceImage", "inputMaps"]
+
+    static func decode(_ data: Data) throws -> ProjectFile {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(object.keys).isSubset(of: keys),
+              let recipe = object["recipe"] as? [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
+        try Recipe.validateKeys(recipe)
+        if let variants = object["variants"] as? [[String: Any]] {
+            for variant in variants {
+                if let nested = variant["recipe"] as? [String: Any] {
+                    guard Set(variant.keys).isSubset(of: variantKeys) else { throw CocoaError(.fileReadCorruptFile) }
+                    try Recipe.validateKeys(nested)
+                } else {
+                    try Recipe.validateKeys(variant)
+                }
+            }
+        }
+        return try JSONDecoder().decode(ProjectFile.self, from: data)
+    }
 }
 
 enum Surface: String, CaseIterable, Identifiable {

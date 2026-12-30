@@ -53,7 +53,7 @@ extension Checks {
         print("PASS 45 duplicate/delete cycles, shared materials, hidden layers and saved provenance")
     }
 
-    static func checkKitValidation(_ original: StudioKit) throws {
+    @MainActor static func checkKitValidation(_ original: StudioKit) throws {
         func invalid(_ mutate: (inout StudioKit) -> Void) throws {
             var kit = original
             mutate(&kit)
@@ -68,6 +68,18 @@ extension Checks {
         try invalid { $0.parts[0].layers[0].mask = "unsupported" }
         try invalid { $0.parts[0].layers[0].points = [.init(x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0)] }
         try invalid { $0.parts[0].layers[0].points = [.init(x: 1e6, y: 0, z: 0, nx: 1, ny: 0, nz: 0)] }
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as! [String: Any]
+        object["futureField"] = true
+        try require((try? StudioKit.decode(JSONSerialization.data(withJSONObject: object))) == nil,
+                    "Unknown kit fields are rejected")
+        object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as! [String: Any]
+        var parts = object["parts"] as! [[String: Any]]
+        var layers = parts[0]["layers"] as! [[String: Any]]
+        layers[0]["futureField"] = true
+        parts[0]["layers"] = layers
+        object["parts"] = parts
+        try require((try? StudioKit.decode(JSONSerialization.data(withJSONObject: object))) == nil,
+                    "Unknown layer fields are rejected")
     }
 
     @MainActor static func checkPolygon(_ studio: MaterialStudio, folder: URL) async throws {

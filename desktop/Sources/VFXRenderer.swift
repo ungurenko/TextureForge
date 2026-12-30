@@ -167,7 +167,14 @@ final class VFXRenderer {
         let particles = package.seeds.particles.map { VFXGPUSeed($0, shard: false) }
         let shards = package.seeds.shards.map { VFXGPUSeed($0, shard: true) }
         let all = shards + particles
-        seeds = all.isEmpty ? nil : device.makeBuffer(bytes: all, length: all.count * MemoryLayout<VFXGPUSeed>.stride, options: .storageModeShared)
+        if all.isEmpty {
+            seeds = nil
+        } else {
+            guard let buffer = device.makeBuffer(bytes: all, length: all.count * MemoryLayout<VFXGPUSeed>.stride, options: .storageModeShared) else {
+                throw VFXIssue.metal
+            }
+            seeds = buffer
+        }
         field = tex
         last = package
     }

@@ -36,6 +36,7 @@ final class SceneStage {
     var surface: Surface = .sphere
     var imported: SCNNode?
     var loadedURL: URL?
+    var failedURL: URL?
     var lastMapID: UUID?
     var lastChannel: Channel?
     var lastExposure: Double?
@@ -132,7 +133,7 @@ final class SceneStage {
         let scaled = SCNNode(); scaled.addChildNode(wrapper)
         let f = CGFloat(2.35) / span
         scaled.scale = SCNVector3(f, f, f)
-        imported = scaled; loadedURL = url; setSurface(.model)
+        imported = scaled; loadedURL = url; failedURL = nil; setSurface(.model)
     }
     func setOrbit(_ orbit: Orbit) {
         let d = orbit.distance, cp = cos(orbit.pitch)
@@ -229,8 +230,9 @@ struct ScenePreview: NSViewRepresentable {
     func updateNSView(_ view: OrbitView, context: Context) {
         let stage = context.coordinator
         var changed = false
-        if let url = importedURL, stage.loadedURL != url {
+        if let url = importedURL, stage.loadedURL != url, stage.failedURL != url {
             if (try? stage.loadModel(url)) != nil { changed = true }
+            else { stage.failedURL = url }
         }
         if stage.surface != shape { stage.setSurface(shape); changed = true }
         if changed || stage.lastMapID != maps.id || stage.lastChannel != channel || stage.lastExposure != exposure || stage.lastRig != rig {

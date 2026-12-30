@@ -46,7 +46,6 @@ struct MainWindow: View {
         .environment(\.locale, Locale(identifier: editor.language.resolved.rawValue))
         .environment(\.palette, palette)
         .preferredColorScheme(editor.dark ? .dark : .light)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in editor.shutdown() }
         .frame(minWidth: 1050, minHeight: 680)
         .alert("TextureForge", isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })) {
             Button(editor.ui("Закрыть")) { editor.error = nil }
@@ -130,13 +129,22 @@ struct BatchExportSheet: View {
 }
 
 #if !CAPTURE
+final class TextureForgeAppDelegate: NSObject, NSApplicationDelegate {
+    var onTerminate: (@MainActor () -> Void)?
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { onTerminate?() }
+    }
+}
+
 @main
 struct TextureForgeApp: App {
+    @NSApplicationDelegateAdaptor(TextureForgeAppDelegate.self) private var delegate
     @StateObject private var editor = Editor()
     var body: some Scene {
         WindowGroup("TextureForge") {
             MainWindow().environmentObject(editor)
                 .onOpenURL { editor.openURL($0) }
+                .onAppear { delegate.onTerminate = { editor.shutdown() } }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 820)

@@ -144,16 +144,18 @@ fn decode_height16(data: [u8],n: u64) -> Vec<f32> fails { image.Error } {
     height_resize(bytes,w,h,n)
 }
 
-pub fn read_height(path: str,n: u64) -> Vec<f32> needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
-    if path.is_empty() { return [] }
+pub fn read_height_bytes(data: [u8],n: u64) -> Vec<f32> fails { image.Error } {
     if n == 0 || n > 8192 { fail image.Error.Malformed }
-    let data = std.sys.Fs.read(path)?
     if height_png(data) {
         if data.len() < 33 || height_be32(data,8) != 13 || !height_tag(data,12,b"IHDR") { fail image.Error.Malformed }
         if data[24] == 16 { return decode_height16(data,n)? }
     }
-    let rgba = load_image(path,n)?
+    let rgba = load_image_bytes(data,n)?
     let out = Vec.filled<f32>(n*n,0.0)
     for i in 0..n*n { out[i] = rgba[i*4].to_f32()/255.0 }
     out
+}
+pub fn read_height(path: str,n: u64) -> Vec<f32> needs { std.sys.Fs } fails { image.Error,std.sys.IoError } {
+    if path.is_empty() { return [] }
+    read_height_bytes(std.sys.Fs.read(path)?,n)?
 }

@@ -95,12 +95,50 @@ struct Checks {
         }
         print("PASS Hair Studio: entry, undo/redo, editing, rapid changes, comparison, v1, project, JSON, seven preview/export matches")
     }
+    @MainActor static func checkDocumentLifecycle(_ root: URL, folder: URL) async throws {
+        let support = folder.appendingPathComponent("lifecycle", isDirectory: true)
+        let suite = "TextureForgeLifecycle-" + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: support) }
+        let editor = Editor(supportDirectory: support, preferences: preferences)
+        editor.shouldConfirmUnsavedChanges = false
+        try require(!editor.hasUnsavedChanges, "Fresh editor is clean")
+        editor.edit("lifecycle") { $0.roughness = 0.73 }
+        try require(editor.hasUnsavedChanges, "Edit marks the document dirty")
+        // Shutdown must flush the debounced autosave without waiting one second.
+        editor.shutdown()
+        let restored = Editor(supportDirectory: support, preferences: preferences)
+        defer { restored.shutdown() }
+        restored.shouldConfirmUnsavedChanges = false
+        try require(abs(restored.recipe.roughness - 0.73) < 0.0001, "Shutdown flushed autosave")
+        try require(restored.hasUnsavedChanges, "Recovered autosave stays marked unsaved")
+        let missing = folder.appendingPathComponent("missing-model.obj").path
+        let project = ProjectFile(recipe: restored.recipe, variants: [], sourceImage: nil, inputMaps: nil,
+                                  modelPath: missing, surface: Surface.model.rawValue)
+        let projectFile = folder.appendingPathComponent("missing-model.textureforge")
+        try JSONEncoder().encode(project).write(to: projectFile, options: .atomic)
+        restored.openURL(projectFile)
+        try require(restored.shape == .sphere && restored.unresolvedModelPath == missing && !restored.hasUnsavedChanges,
+                    "Missing model falls back without discarding its path")
+        restored.save()
+        let saved = try ProjectFile.decode(Data(contentsOf: projectFile))
+        try require(saved.modelPath == missing, "Saving preserves an unavailable model path")
+        let invalidRecipe = Data(#"{"version":1,"name":"Future","generator":"metal","pattern":"plain","futureField":true}"#.utf8)
+        try require((try? Recipe.decode(invalidRecipe)) == nil, "Unknown recipe fields are rejected")
+        var invalidProject = try JSONSerialization.jsonObject(with: Data(contentsOf: projectFile)) as! [String: Any]
+        invalidProject["futureField"] = true
+        try require((try? ProjectFile.decode(JSONSerialization.data(withJSONObject: invalidProject))) == nil,
+                    "Unknown project fields are rejected")
+        print("PASS document lifecycle: dirty state, shutdown autosave flush, unresolved model path, strict project fields")
+    }
+
     @MainActor static func main() async {
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TEXTUREFORGE_CAPTURE_ROOT"]!)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TextureForgeChecks-" + UUID().uuidString)
         let suite = "TextureForgeTests-" + UUID().uuidString
         let preferences = UserDefaults(suiteName: suite)!
         let editor = Editor(supportDirectory: folder, preferences: preferences)
+        editor.shouldConfirmUnsavedChanges = false
         defer { preferences.removePersistentDomain(forName: suite); editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
         do {
             if ProcessInfo.processInfo.environment["TF_CHECK_VFX_ONLY"] == "1" {
@@ -227,6 +265,10 @@ struct Checks {
             try require(variant.inputMaps.count == 3 && variant.sourceImage != nil, "Variant maps")
             editor.removeImage(.basecolor)
             editor.removeImage(.height)
+            editor.removeImage(.roughness)
+            editor.importImage(at: imageFile, kind: .height)
+            editor.importImage(at: imageFile, kind: .roughness)
+            try await wait { editor.inputMaps["height"] != nil && editor.inputMaps["roughness"] != nil }
             let file = folder.appendingPathComponent("test.textureforge")
             try editor.writeProject(to: file)
             let saved = try JSONDecoder().decode(ProjectFile.self, from: Data(contentsOf: file))
@@ -304,6 +346,7 @@ struct Checks {
                 try require(FileManager.default.fileExists(atPath: output.appendingPathComponent("normal.png").path), "Preview: " + file.lastPathComponent)
                 try? FileManager.default.removeItem(at: output.deletingLastPathComponent())
             }
+            try await checkDocumentLifecycle(root, folder: folder)
             try await checkHairStudio(editor, folder: folder)
             try await checkStudio(editor, folder: folder)
             try await checkVFX(folder)
