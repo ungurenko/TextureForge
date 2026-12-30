@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
 ![Version](https://img.shields.io/badge/release-0.7.0-146b62)
-![Blood](https://img.shields.io/badge/Blood-0.0.25-9a3647)
+![Blood](https://img.shields.io/badge/Blood-0.0.28-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
 ![Materials](https://img.shields.io/badge/materials-150-b57c2c)
 ![Effects](https://img.shields.io/badge/effects-50-3977ae)
@@ -183,7 +183,7 @@ Search the library in either language, even after switching. All 150 presets hav
 
 ### Build the CLI and editor
 
-Install [anomalyco/blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.25`. The first build may fetch the pinned image and noise packages.
+Install [anomalyco/blood 0.0.28](https://github.com/anomalyco/blood/tree/v0.0.28) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.28`. The first build may fetch the pinned image and noise packages.
 
 ```sh
 # Run these commands in the 0.7.0 source directory.

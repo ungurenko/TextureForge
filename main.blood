@@ -50,7 +50,7 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio,std.sys.Fs,std.sys.Env,st
     let installed = std.sys.Fs.exists("$dir/bin/tf-metal")?
     if op == "doctor" {
         let ready = installed && (invoke_gpu(["check"]) ?? false)
-        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.7.0\",\"blood\":\"0.0.25\",\"metal\":$ready,\"workers\":${std.tasks.Tasks.width()},\"presets\":${preset_ids(dir)?.len()},\"vfx_presets\":${(preset_ids("$dir/vfx") ?? []).len()}}\n")?
+        std.sys.Stdio.write_out("{\"engine\":\"TextureForge 0.7.0\",\"blood\":\"0.0.28\",\"metal\":$ready,\"workers\":${std.tasks.Tasks.width()},\"presets\":${preset_ids(dir)?.len()},\"vfx_presets\":${(preset_ids("$dir/vfx") ?? []).len()}}\n")?
         return 0
     }
     if backend == "metal" && !installed { return error("Metal helper missing. Run build.sh on macOS") }
