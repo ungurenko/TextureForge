@@ -194,22 +194,22 @@ namespace TextureForge.VFX
 
         // Scrubbing is silent by default. Pass the previous timestamp to dispatch
         // every crossed marker exactly once during forward playback, even after a hitch.
-        public void Sample(float seconds, Vector3 source, Vector3 target, float previous = float.PositiveInfinity)
+        public void Sample(float seconds, Vector3 source, Vector3 target, float previous = float.PositiveInfinity, ISet<string> excluded = null)
         {
             Ensure();
             IsPlaying = false;
             if (!(seconds >= 0 && seconds <= score.duration)) { Stop(); return; }
-            Evaluate(seconds,source,target,previous);
+            Evaluate(seconds,source,target,previous,excluded);
         }
 
-        private void Evaluate(float seconds, Vector3 source, Vector3 target, float previous)
+        private void Evaluate(float seconds, Vector3 source, Vector3 target, float previous, ISet<string> excluded=null)
         {
             shapes ??= new ForgeShapes(gameObject);
             shapes.Begin(reducedDetail, targetRadiusScale);
             foreach (var l in score.layers)
             {
                 float u = (seconds-l.start)/l.duration;
-                if (u < 0 || u >= 1 || seconds >= score.duration) { l.renderer?.Hide(); continue; }
+                if (u < 0 || u >= 1 || seconds >= score.duration || excluded?.Contains(l.id)==true) { l.renderer?.Hide(); continue; }
                 var f = l.At(u);
                 if (f.scale <= .0001f || f.alpha <= .0001f) { l.renderer?.Hide(); continue; }
                 Vector3 a = l.anchor == "source" ? source : l.anchor == "target" ? target : Vector3.zero;

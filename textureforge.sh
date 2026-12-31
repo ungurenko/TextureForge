@@ -2,6 +2,10 @@
 set -eu
 root=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
 export TEXTUREFORGE_ROOT="$root"
+if [ "${1:-}" = combat ]; then
+    shift
+    exec python3 -B "$root/integrations/mcp/textureforge_combat.py" "$@"
+fi
 if [ "${1:-}" = vfx ] && [ "${2:-}" = preview ]; then
     shift 2
     if [ ! -x "$root/bin/tf-vfx-preview" ]; then

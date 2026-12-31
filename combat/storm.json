@@ -1,0 +1,10 @@
+{
+  "version": 1, "id": "storm_a2", "name": "Static orchard", "duration": 2.4,
+  "events": {"charge": 0.2, "launch": 0.55, "hit": 1.15, "fade": 2.15},
+  "tracks": [
+    {"id":"gather","kind":"seal","from":"origin","event":"charge","offset":0,"duration":1.1,"count":9,"color":"#55CEFF","width":0.028,"height":0.03,"radius":1},
+    {"id":"first","kind":"stream","path":"spiral","event":"launch","offset":0,"duration":0.6,"count":3,"color":"#60E6FF"},
+    {"id":"branch","kind":"link","path":"bolt","scope":"chain","event":"hit","offset":0,"duration":0.43,"stagger":0.11,"color":"#79ECFF","radius":0.19},
+    {"id":"halo","kind":"shards","scope":"each","from":"feet","offset":-0.1,"duration":0.5,"peak":0.2,"sync":"hit","count":12,"radius":1.2,"height":1.8,"color":"#D7F3FF"}
+  ]
+}

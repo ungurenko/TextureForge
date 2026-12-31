@@ -12,7 +12,7 @@ namespace TextureForge.VFX
 {
     // One dynamic, world-space mesh per composition. All samples derive from local
     // clip time, even ribbon history. A seek never depends on earlier render calls.
-    internal sealed class ForgeShapes : IDisposable
+    internal sealed partial class ForgeShapes : IDisposable
     {
         private const float Tau = 2*PI;
         private static readonly V Up = V.up;

@@ -17,6 +17,16 @@ rm -rf "$BUILD/VFXSwatches" "$ENGINE/VFXSwatches" "$ENGINE/vfx/presets"
 cp -R "$BUILD/VFXSwatches" "$ENGINE/"
 rm -rf "$ENGINE/compositions"
 mkdir -p "$ENGINE/vfx/presets" "$ENGINE/compositions"
+mkdir -p "$ENGINE/combat"
+motion_root="${TF_MOTIONFORGE_ROOT:-$ROOT/../MotionForge}"
+if [[ -x "$motion_root/bin/motionforge" && -f "$motion_root/LICENSE" ]]; then
+    cp "$motion_root/bin/motionforge" "$ENGINE/bin/"
+    cp "$motion_root/LICENSE" "$ENGINE/LICENSE-MotionForge.txt"
+elif [[ -e "$ENGINE/bin/motionforge" ]]; then
+    # Do not silently ship a cached build of an optional tool.
+    rm -f "$ENGINE/bin/motionforge" "$ENGINE/LICENSE-MotionForge.txt"
+fi
+cp "$ROOT"/combat/*.json "$ENGINE/combat/"
 cp "$ROOT"/compositions/*.json "$ENGINE/compositions/"
 cp "$ROOT"/vfx/presets/*.json "$ENGINE/vfx/presets/"
 cp "$ROOT/LICENSE" "$ROOT/LICENSE-Blood.txt" "$APP/Contents/Resources/Engine/"
@@ -63,8 +73,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>TextureForge</string>
 <key>CFBundleDisplayName</key><string>TextureForge</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
+<key>CFBundleVersion</key><string>11</string>
 <key>CFBundleIconFile</key><string>TextureForge</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>

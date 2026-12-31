@@ -34,6 +34,12 @@ for tier in mobile low medium cinematic; do
 done >> "$TF_LAB/exports.log"
 
 mkdir -p "$project/Assets/Compositions"
+if [[ "${TF_CHECK_IMPACT:-0}" == 1 ]]; then
+    bin/textureforge combat bake --recipe combat/impact.json > "$project/Assets/Impact.json"
+fi
+bin/textureforge combat bake --recipe combat/director.json > "$project/Assets/Director.json"
+bin/textureforge combat bake --recipe combat/tempest.json > "$project/Assets/Tempest.json"
+bin/textureforge combat bake --recipe combat/storm.json > "$project/Assets/Storm.json"
 for recipe in compositions/*.json; do
     bin/textureforge compose export --recipe "$recipe" --out "$project/Assets/Compositions/$(basename "$recipe" .json)"
 done >> "$TF_LAB/exports.log"

@@ -1,6 +1,6 @@
 Package {
     name: "forge"
-    version: "0.7.0"
+    version: "1.1.0"
     entry: "forge.main"
     deps: [
         Dep { name: "noise", source: .Blood }

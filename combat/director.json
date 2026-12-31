@@ -1,0 +1,21 @@
+{
+  "version":4, "id":"sunfall_a3", "name":"Hollow sun", "duration":2,
+  "events":{"begin":0, "hit":1, "return":1.55},
+  "tracks":[
+    {"id":"arm_clock","kind":"time","channel":"caster","event":"begin","offset":0,"duration":2,
+     "remap":[{"at":0,"value":0},{"at":0.32,"value":0.23},{"at":0.5,"value":0.5},{"at":0.59,"value":0.5},{"at":1,"value":1}]},
+    {"id":"soloist","kind":"layers","hide":["extras","composer"],"offset":-0.8,"duration":1.38,"playback":"full"},
+    {"id":"windup","kind":"action","duration":2,"offset":-1,"performer":"caster","plantFeet":true,
+     "blocking":[{"at":0},{"at":0.33,"move":[0,-0.08,-0.16],"turn":[-6,-23,3]},{"at":0.5},{"at":0.65,"turn":[6,14,0]},{"at":1}]},
+    {"id":"throw","kind":"action","duration":0.75,"offset":0,"performer":"target","scope":"each","basis":"strike",
+     "blocking":[{"at":0},{"at":0.18,"bend":[-12,0,3]},{"at":0.49,"move":[0,0.12,0.28],"bend":[-5,0,0]},{"at":1}]},
+    {"id":"lens","kind":"director","duration":2,"offset":-1,
+     "plans":[{"at":0,"aim":"eyes","eye":[1.8,0.3,3],"weight":0},{"at":0.16,"aim":"eyes","eye":[0.6,0.1,1.6]},
+       {"at":0.35,"aim":"contact","eye":[4,0.7,0.3],"basis":"strike","cut":true},{"at":0.58,"aim":"contact","eye":[4.9,1,1],"basis":"strike"},
+       {"at":0.92,"aim":"center","eye":[6,2,2],"weight":0}]},
+    {"id":"night","kind":"world","duration":1.33,"offset":-0.97,"style":"dawn","color":"#FFC483","power":0.87,"playback":"full"},
+    {"id":"guardian","kind":"actor","duration":1.01,"offset":-0.77,"style":"titan","color":"#FFA354",
+      "blocking":[{"at":0,"move":[0,-1,-2],"scale":2},{"at":0.7,"move":[0,0,-1.7],"scale":2.1},{"at":1,"move":[0,-0.5,-1],"scale":1.6}]},
+    {"id":"hit_ring","kind":"nova","from":"floor","duration":0.43,"offset":0,"color":"#FF8624","radius":1.9}
+  ]
+}

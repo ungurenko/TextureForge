@@ -154,10 +154,14 @@ struct TextureForgeApp: App {
             }
             EditorCommands(editor: editor, studio: editor.studio)
         }
+        Window("Combat Studio", id:"combat") {
+            CombatWorkspace().environmentObject(editor)
+        }.defaultSize(width:1170,height:820)
     }
 }
 
 struct EditorCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject var editor: Editor
     @ObservedObject var studio: MaterialStudio
 
@@ -184,6 +188,7 @@ struct EditorCommands: Commands {
                 editor.inLibrary = false
                 if editor.inStudio { editor.inStudio = false } else { editor.enterMaterialStudio() }
             }.keyboardShortcut("m", modifiers: [.command, .shift])
+            Button("Combat Studio") { openWindow(id:"combat") }.keyboardShortcut("j", modifiers:[.command,.shift])
             Button("VFX Composer", action: editor.enterComposer).keyboardShortcut("k", modifiers: [.command, .shift])
             Button(editor.inVFX && !editor.inComposer ? editor.ui("К материалам") : "VFX Studio") {
                 if editor.inVFX && !editor.inComposer { editor.leaveEffects() } else { editor.enterVFX() }

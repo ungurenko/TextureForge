@@ -20,14 +20,25 @@ struct Capture {
             : env["TF_CAPTURE_LAPTOP"] == "1" ? NSSize(width: 1280, height: 800) : NSSize(width: 1320, height: 820)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: MainWindow().environmentObject(editor))
+        let combat = env["TF_CAPTURE_COMBAT"] == "1"
+        let view:AnyView
+        if combat && env["TF_CAPTURE_SCREENING_FRAME"] != nil {
+            let model=CombatSession()
+            model.setup(editor.composer.executable)
+            let group=model.screening()
+            guard group.clips.count>=2 else { exit(4) }
+            view=AnyView(CombatScreeningView(group:group,russian:editor.language.resolved == .ru,palette:Palette(dark:true)))
+        } else {
+            view=combat ? AnyView(CombatWorkspace().environmentObject(editor)) : AnyView(MainWindow().environmentObject(editor))
+        }
+        let host = NSHostingView(rootView:view)
         window.contentView = host
         window.setContentSize(size)
         let materialStudio = env["TF_CAPTURE_STUDIO"] == "1"
         let materialLibrary = env["TF_CAPTURE_LIBRARY"] == "1"
         let composer = env["TF_CAPTURE_COMPOSER"] == "1"
         let effects = env["TF_CAPTURE_VFX"] == "1" || composer
-        if materialStudio || materialLibrary || effects {
+        if materialStudio || materialLibrary || effects || combat {
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             window.orderBack(nil)
         } else { window.orderFrontRegardless() }
@@ -62,7 +73,11 @@ struct Capture {
                     let data = bitmap.representation(using: .png, properties: [:])!
                     try! data.write(to: folder.appendingPathComponent(name + ".png"))
                 }
-                if composer {
+                if combat {
+                    await shot("Combat")
+                    editor.dark = false
+                    await shot("Combat-light")
+                } else if composer {
                     editor.enterComposer()
                     let model = editor.composer
                     for example in model.examples {
@@ -165,7 +180,7 @@ struct Capture {
                     }
                     editor.toggleLibrary()
                 }
-                for dark in [true, false] where !materialStudio && !effects {
+                for dark in [true, false] where !materialStudio && !effects && !combat {
                     editor.dark = dark
                     await shot(dark ? "Desktop-dark" : "Desktop-light")
                 }

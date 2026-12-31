@@ -1,0 +1,13 @@
+{
+  "version": 2, "id": "impact_a3", "name": "Obsidian eclipse", "duration": 2.5,
+  "events": {"charge": 0.25, "hit": 1.2, "settle": 2.3},
+  "tracks": [
+    {"id":"arc","kind":"shot","from":"center","height":0.95,"offset":-0.8,"duration":2,"peak":0.4,"sync":"hit","orbit":17,"pitch":-5,"bank":-2,"look":0.44,"push":0.55,"zoom":2,"kick":0.14},
+    {"id":"catch","kind":"tempo","duration":0.28,"freeze":0.075,"rate":0.38},
+    {"id":"fuse","kind":"stream","path":"spiral","event":"charge","offset":0,"duration":0.95,"to":"floor","count":4,"width":0.11,"color":"#FB7A25","height":1.8,"radius":0.82},
+    {"id":"bed","kind":"crater","from":"floor","height":0.016,"radius":1.65,"width":0.045,"count":20,"offset":-0.1,"duration":1.24,"peak":0.19,"color":"#FF7018"},
+    {"id":"crust","kind":"shatter","from":"floor","form":"plate","style":"obsidian","radius":1.48,"width":0.13,"count":18,"offset":-0.1,"duration":1,"split":0.1,"sync":"hit","lift":6,"gravity":24,"burst":3.4,"seed":92,"color":"#FF872A"},
+    {"id":"shock","kind":"distort","from":"floor","style":"shock","radius":4.1,"height":0.45,"aspect":0.64,"offset":-0.03,"duration":0.44,"peak":0.21,"pixels":23,"width":0.16,"color":"#FFAC49"},
+    {"id":"rim","kind":"nova","from":"floor","radius":4,"width":0.09,"height":0.1,"offset":0,"duration":0.46,"peak":0.24,"count":14,"color":"#FF8921"}
+  ]
+}

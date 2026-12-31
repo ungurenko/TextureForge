@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ComposerWorkspace: View {
+    @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var model: Composer
     @EnvironmentObject private var editor: Editor
     @Environment(\.palette) private var p
@@ -49,6 +50,7 @@ struct ComposerWorkspace: View {
             } label: { Label(model.ui("Примеры"),systemImage:"square.stack.3d.up") }
                 .menuStyle(.borderlessButton).fixedSize()
             Menu {
+                Button("Combat Studio") { openWindow(id:"combat") }
                 Button(model.ui("Новая композиция")) { model.replace(Composition()) }
                 Button(model.ui("Открыть…"),action:editor.open)
                 Button(model.ui("Сохранить как…")) { model.save(as:true) }

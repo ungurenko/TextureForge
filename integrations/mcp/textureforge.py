@@ -511,6 +511,14 @@ def register(m):
     import textureforge_vfx
     textureforge_studio.register(m)
     textureforge_vfx.register(m)
+    # The Game Assets host may symlink just the original adapter modules.
+    # Resolve siblings against the physical engine checkout in either layout.
+    import importlib.util
+    path = Path(__file__).resolve().with_name("textureforge_combat.py")
+    spec = importlib.util.spec_from_file_location("textureforge_combat",path)
+    combat = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(combat)
+    combat.register(m)
     from db import register as register_asset
     from transfer import lockfile
 

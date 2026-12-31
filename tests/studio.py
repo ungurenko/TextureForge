@@ -26,7 +26,7 @@ def demo(tmp, blender):
     project = ROOT / "studio/atelier.json"
     job = ["studio", "--kit", project, "--size", 128, "--variant", "all"]
     manifest = run(*job, "--inspect")
-    assert manifest["engine"] == "TextureForge 0.7.0"
+    assert manifest["engine"] == run("doctor")["engine"]
     assert manifest["version"] == 1 and len(manifest["parts"]) == 6 and not manifest["warnings"]
     assert sum(q["triangles"] for q in manifest["parts"]) == 7296
     assert manifest["project_sha256"] == digest(project)

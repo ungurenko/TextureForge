@@ -12,7 +12,7 @@ pub struct KitEntry {
 @derive(std.Json)
 pub struct KitExport {
     version: u64 = 1
-    engine: str = "TextureForge 0.7.0"
+    engine: str = "TextureForge 1.1.0"
     name: str
     model: str
     model_sha256: str

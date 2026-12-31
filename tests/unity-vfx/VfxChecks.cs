@@ -110,17 +110,385 @@ public static class VfxChecks
 
     private static void CheckShaders()
     {
-        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer" })
+        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer", "Fragments", "Refraction", "Stage", "Echo", "World", "Projection", "Matte" })
         {
-            var shader = Resources.Load<Shader>(name == "Composer" ? "TFComposer" : "TFVfx" + name);
+            var shader = Resources.Load<Shader>((name is "Composer" or "Refraction" or "Fragments" or "Stage" or "Echo" or "World" or "Projection" or "Matte" ? "TF" : "TFVfx") + name);
             Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),
                 name + " shader " + (shader ? string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(m => m.message)) : "missing"));
+        }
+    }
+
+    private static void Combat()
+    {
+        var root = new GameObject("Combat lab");
+        try
+        {
+            using var director = new ForgeDirector(root, File.ReadAllText("Assets/Storm.json"));
+            var stage = new ForgeDirector.Stage { count = 2, cast = new Vector3(-1, 1, 0) };
+            for (int i = 0; i < stage.count; i++)
+            {
+                var p = new Vector3(.5f + i, 0, i * .4f);
+                stage.targets[i] = new ForgeDirector.Target { feet = p, body = p + Vector3.up, arrival = .48f };
+            }
+            Check(Mathf.Approximately(director.TimeAt(.48f, .48f), 1.15f), "Missed hit");
+            Color32[] Picture(string name) => Render("storm-" + name, Vector3.up * .83f, 3.8f);
+            director.Sample(stage, .55f, .48f);
+            var pixels = Picture("first");
+            int vertices = director.Vertices;
+            Check(vertices > 0 && director.ActiveTracks >= 3, "Missing combat geometry");
+            director.Sample(stage, .2f, .48f);
+            director.Sample(stage, .55f, .48f);
+            Check(pixels.SequenceEqual(Picture("seek")), "Combat seek diverged");
+            stage.reduced = true;
+            director.Sample(stage, .55f, .48f);
+            Check(director.Vertices > 0 && director.Vertices <= vertices, "Mobile combat budget");
+            Picture("mobile");
+            director.Stop();
+            Check(pixels.Zip(Picture("off"), (x,y) => !x.Equals(y)).Count(d => d) > 400, "Combat invisible");
+        }
+        finally { Object.DestroyImmediate(root); }
+        Debug.Log("TF_PASS Combat hit, chain, deterministic seek, mobile and stop.");
+    }
+
+    private static void Impact()
+    {
+        if (!File.Exists("Assets/Impact.json")) return;
+        var root = new GameObject("Impact lab");
+        var optics = camera.GetUniversalAdditionalCameraData();
+        try
+        {
+            using var director = new ForgeDirector(root, File.ReadAllText("Assets/Impact.json"));
+            var clock = new ForgeImpactClock();
+            foreach (var hz in new[] { 24, 30, 60, 120 })
+            {
+                clock.Trigger(director);
+                float elapsed = 0;
+                for (int i=0;i<hz;i++) elapsed += clock.Advance(1f / hz);
+                Check(Mathf.Abs(elapsed - .86145f) < .00001f, "Frame-rate dependent impact");
+            }
+            clock.Trigger(director);
+            Check(clock.Advance(.075f)==0 && clock.Holding, "Contact boundary must still be held");
+            Check(clock.Advance(1f/60)>0 && !clock.Holding, "Held the first release sample");
+            clock.Trigger(director);
+            Check(clock.Advance(.06f)==0 && clock.Holding, "Lost hold");
+            Check(clock.Advance(0)==0 && clock.Holding, "Paused clock advanced");
+            Check(clock.Advance(.04f)>0 && !clock.Holding, "Lost partial step");
+            Check(clock.Advance(.03f,false)==.03f && clock.Age<0, "Skip did not release hold");
+            var stage = new ForgeDirector.Stage { count = 1, allowRefraction = true,
+                eyes = new Vector3(-1,1,0), cast = new Vector3(-1,1,0), impactAge=.05f };
+            stage.targets[0] = new ForgeDirector.Target { body = Vector3.up, arrival = .48f };
+            camera.orthographic = false;
+            camera.fieldOfView = 42;
+            camera.transform.SetPositionAndRotation(new Vector3(0,1,-7), Quaternion.identity);
+            var custom = camera.projectionMatrix;
+            custom.m02 = .0625f;
+            camera.projectionMatrix = custom;
+            var baseline = new ForgeLensState(camera);
+            stage.shot = shot => shot.Apply(camera,stage);
+            director.Sample(stage,.48f,.48f);
+            Check(Vector3.Distance(camera.transform.position,baseline.position)>.35f &&
+                  camera.projectionMatrix.m02==custom.m02, "Missing camera motion or changed principal point");
+            baseline.Restore(camera);
+            Check(camera.transform.position==baseline.position && camera.projectionMatrix==baseline.projection,
+                  "Lens not restored");
+            var shot = director.score.tracks.First(t => t.kind == "shot");
+            float pitch = shot.pitch;
+            shot.pitch=16;
+            stage.cameraCeiling=1.2f;
+            director.Sample(stage,.48f,.48f);
+            Check(camera.transform.position.y<=1.20001f && camera.transform.position.y>1.01f, "Host ceiling ignored");
+            baseline.Restore(camera);
+            stage.cameraCeiling=float.PositiveInfinity;
+            shot.pitch=pitch;
+            stage.comfort=true;
+            director.Sample(stage,.48f,.48f);
+            Check(camera.transform.position==baseline.position && camera.projectionMatrix==baseline.projection &&
+                  !director.NeedsOpaqueTexture, "Camera or copy leaked through reduced motion");
+            stage.comfort=false;
+            stage.shot=null;
+            camera.ResetProjectionMatrix();
+            camera.orthographic=true;
+            optics.requiresColorOption=CameraOverrideOption.On;
+            Color32[] Picture(string name) => Render("impact-"+name,Vector3.up*.57f,3.15f,25,26);
+            director.Sample(stage,.53f,.48f);
+            Check(director.Bodies==18 && director.NeedsOpaqueTexture, "Missing debris or refraction");
+            var pixels=Picture("first");
+            director.Sample(stage,.72f,.48f);
+            director.Sample(stage,.53f,.48f);
+            Check(pixels.SequenceEqual(Picture("seek")), "Impact seek diverged");
+            stage.comfort=true;
+            director.Sample(stage,.53f,.48f);
+            Check(!director.NeedsOpaqueTexture && director.Bodies==18, "Reduced motion override");
+            var plain=Picture("no-glass");
+            Check(pixels.Zip(plain,(x,y)=>!x.Equals(y)).Count(d=>d)>80, "Inactive refraction");
+            stage.comfort=false;
+            stage.reduced=true;
+            director.Sample(stage,.53f,.48f);
+            Check(!director.NeedsOpaqueTexture && director.Bodies>0, "Mobile refraction copy");
+            director.Stop();
+            Check(director.Bodies==0 && director.Vertices==0 && !director.NeedsOpaqueTexture, "Stale geometry");
+            Debug.Log("TF_PASS Cinematic clock, lens restore, fracture seek, distortion, mobile and comfort.");
+        }
+        finally
+        {
+            optics.requiresColorOption=CameraOverrideOption.UsePipelineSettings;
+            camera.orthographic=true;
+            camera.ResetProjectionMatrix();
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    private static void Scenes()
+    {
+        var root=new GameObject("Combat Studio 1.0 lab");
+        var optics=camera.GetUniversalAdditionalCameraData();
+        try
+        {
+            using var scene=new ForgeDirector(root,File.ReadAllText("Assets/Tempest.json"));
+            using var ground=new ForgeGround(root);
+            var stage=new ForgeDirector.Stage { count=2, ground=ground, lens=camera,
+                cast=new Vector3(-1,1,0), eyes=new Vector3(-1,1.5f,0), origin=Vector3.left,
+                center=Vector3.zero, impactAge=.11f };
+            stage.targets[0]=new ForgeDirector.Target { body=Vector3.up,arrival=.48f,
+                result=ForgeDirector.Result.Critical|ForgeDirector.Result.Broken };
+            stage.targets[1]=new ForgeDirector.Target { body=new Vector3(.94f,1,0),feet=Vector3.right,
+                arrival=.59f,result=ForgeDirector.Result.Revive|ForgeDirector.Result.Healed };
+            var filter=scene.score.tracks.Single(t=>t.id=="sparks");
+            Check(!ForgeDirector.Matches(filter,stage,0,.4f),"Predicted an unplayed outcome");
+            Check(ForgeDirector.Matches(filter,stage,0,.49f) && !ForgeDirector.Matches(filter,stage,1,.6f),"Critical event leaked to neighbours");
+            var gate=new ForgeDirector.Track { condition="single_revive", minimum=1, scope="single" };
+            stage.revivals=1;
+            Check(!ForgeDirector.Matches(gate,stage,0,.50f) && ForgeDirector.Matches(gate,stage,0,.6f),"Wave arrival ignored");
+            gate.condition="group_revive";
+            Check(!ForgeDirector.Matches(gate,stage,0,.6f),"Single revival started a choir");
+            stage.revivals=2;
+            Check(ForgeDirector.Matches(gate,stage,0,.6f),"Missing choir");
+            stage.targets[0].result=ForgeDirector.Result.None;
+            gate.condition="critical"; gate.invert=true;
+            Check(!ForgeDirector.Matches(gate,stage,0,.5f),"Negation fired before resolution");
+            stage.targets[0].result=ForgeDirector.Result.Critical;
+            gate.condition="broken";
+            Check(!ForgeDirector.Matches(gate,stage,0,.50f) && ForgeDirector.Matches(gate,stage,0,.6f),
+                "Inverted group cue fired before the final arrival");
+            gate.condition="burning"; gate.minimum=2; gate.invert=false;
+            stage.fuel=2;
+            Check(ForgeDirector.Matches(gate,stage,0,0),"Missing pre-cast fuel");
+            gate.scope="each";
+            stage.targets[1].burns=2;
+            Check(!ForgeDirector.Matches(gate,stage,0,0) && ForgeDirector.Matches(gate,stage,1,0),"Fuel leaked between units");
+            optics.requiresDepthOption=optics.requiresColorOption=CameraOverrideOption.On;
+            // Screen-space projection is part of the input. Set exactly the
+            // same lens as Picture before the first sample, as on a seek.
+            camera.transform.rotation=Quaternion.Euler(10,22,0);
+            camera.transform.position=Vector3.up*.89f-camera.transform.forward*(3.8f*6);
+            camera.orthographicSize=3.8f;
+            float amount=0;
+            stage.mix=(track,value)=>amount=value;
+            ground.Begin(0,1,false);
+            scene.Sample(stage,.39f,.48f);
+            ground.Present();
+            Check(scene.NeedsDepthTexture && scene.NeedsOpaqueTexture && scene.Fields>0 &&
+                scene.Forces>0 && stage.ForceAt(Vector3.right).sqrMagnitude>.0001f &&
+                amount>.1f && scene.Plans>0,"Fields, grade, camera or mix not bound");
+            Check(stage.ForceAt(Vector3.right*50)==Vector3.zero,"Field escaped radius");
+            Color32[] Picture(string name)=>Render("scene-"+name,Vector3.up*.89f,3.8f,22,10);
+            var first=Picture("depth");
+            scene.Sample(stage,.39f,.48f);
+            Check(first.SequenceEqual(Picture("held")),"Parked stage drift");
+            stage.comfort=true;
+            scene.Sample(stage,.39f,.48f);
+            Check(!scene.NeedsDepthTexture && scene.Plans==0,"Comfort retained lens effects");
+            stage.comfort=false;
+            stage.reduced=true;
+            scene.Sample(stage,.39f,.48f);
+            Check(!scene.NeedsDepthTexture,"Mobile depth copy");
+            stage.reduced=false;
+            stage.solo=true;
+            scene.Sample(stage,.55f,.48f);
+            Check(scene.Vertices==0 && !scene.NeedsDepthTexture && scene.Surfaces==0,"Solo drew geometry");
+            stage.solo=false;
+            stage.fast=true;
+            scene.Sample(stage,.55f,.48f);
+            Check(scene.Plans==0,"Accelerated camera");
+            stage.fast=false;
+            for (int j=0;j<2;j++)
+            {
+                ground.Begin(j*.03f,1+j,false);
+                var stamp=scene.score.tracks.First(t=>t.kind=="surface");
+                stamp.style=j==0 ? "water":"lava";
+                scene.Sample(stage,.55f,.48f);
+                ground.Present();
+                Check(ground.Vertices>0 && scene.Branches>0,"Unplayed floor or outcome");
+                if (j==0)
+                {
+                    scene.Stop();
+                    ground.Begin(.01f,1,false); ground.Present();
+                    Check(ground.Count==1,"Lost lingering surface");
+                    // Preserve the earlier recipe while a second instance enters the stage.
+                    using var other=new ForgeDirector(root,File.ReadAllText("Assets/Tempest.json"));
+                    other.score.tracks.First(t=>t.kind=="surface").style="lava";
+                    ground.Begin(.16f,2,false); other.Sample(stage,.55f,.48f); ground.Present();
+                    int original=ground.Vertices;
+                    ground.Begin(.39f,2,false); ground.Present();
+                    Check(ground.Count==2 && ground.Deformation.w>0 && ground.Vertices>=original,
+                        "Element overlap did not persist");
+                    Picture("steam");
+                    ground.Clear();
+                }
+            }
+            ground.Begin(30,2,false); ground.Present();
+            Check(ground.Count==0 && ground.Deformation.w==0,"Expired surface");
+            scene.Stop();
+            Check(!scene.NeedsDepthTexture && !scene.NeedsOpaqueTexture && scene.Vertices==0,"Scene was not released");
+            Debug.Log("TF_PASS Scene fields, camera, depth grade, comfort, mobile, solo, event gates, wave, mix and terrain lifetime.");
+        }
+        finally
+        {
+            optics.requiresDepthOption=optics.requiresColorOption=CameraOverrideOption.UsePipelineSettings;
+            Object.DestroyImmediate(root);
+        }
+    }
+
+
+    private static void Direction()
+    {
+        var root=new GameObject("Combat Studio 1.1 lab");
+        var mesh=new Mesh { name="Silhouette probe" };
+        var baseline=new ForgeLensState(camera);
+        float oldAspect=camera.aspect;
+        try
+        {
+            camera.orthographic=false;
+            camera.aspect=16f/9;
+            camera.ResetProjectionMatrix();
+            var verts=new[] { new Vector3(-.4f,0,0), new Vector3(.4f,0,0), new Vector3(.35f,1.8f,0), new Vector3(-.35f,1.8f,0) };
+            mesh.vertices=verts;
+            mesh.triangles=new[]{0,2,1,0,3,2};
+            mesh.normals=Enumerable.Repeat(Vector3.back,4).ToArray();
+            mesh.uv=new[]{Vector2.zero, Vector2.right, Vector2.one, Vector2.up};
+            mesh.bindposes=new[]{Matrix4x4.identity};
+            mesh.boneWeights=Enumerable.Repeat(new BoneWeight{boneIndex0=0,weight0=1},4).ToArray();
+            SkinnedMeshRenderer Person(string name,Vector3 position)
+            {
+                var body=new GameObject(name).AddComponent<SkinnedMeshRenderer>();
+                body.transform.SetParent(root.transform,false);
+                body.transform.position=position;
+                body.rootBone=body.transform;
+                body.bones=new[]{body.transform};
+                body.sharedMesh=mesh;
+                body.updateWhenOffscreen=true;
+                return body;
+            }
+            var actor=Person("Caster",Vector3.left);
+            var target=Person("Defender",Vector3.right);
+            int cuts=0, saved=0, shots=0;
+            var stage=new ForgeDirector.Stage { count=1, lens=camera, actor=actor.transform, skin=actor,
+                eyes=Vector3.left+Vector3.up*1.6f, cast=Vector3.up, origin=Vector3.left, contact=Vector3.up,
+                preserve=_=>saved++, beforeCamera=_=>shots++, cut=()=>cuts++ };
+            stage.targets[0]=new ForgeDirector.Target{body=Vector3.right+Vector3.up, root=target.transform,
+                skin=target, feet=Vector3.right, arrival=.5f, result=ForgeDirector.Result.Burning, mass=1};
+            var fire=new ForgeDirector.Track{scope="single",condition="ignited",minimum=1};
+            Check(!ForgeDirector.Matches(fire,stage,0,.49f) && ForgeDirector.Matches(fire,stage,0,.5f),"Fresh ignition needs actual arrival");
+            fire.condition="burning";
+            Check(!ForgeDirector.Matches(fire,stage,0,.5f),"Fresh ignition was confused with initial fuel");
+            string data=File.ReadAllText("Assets/Director.json");
+            using var director=new ForgeDirector(root,data);
+            director.Prepare(stage,.64f);
+            Check(Mathf.Abs(stage.TimeFor("caster")-.46f)<1e-4f && stage.TimeFor("weapon")==.64f &&
+                stage.hidden.Contains("extras") && stage.hidden.Contains("composer"),"Independent time and layer windows");
+            director.Prepare(stage,1.13f);
+            Check(stage.TimeFor("caster")==1 && stage.TimeFor("target")==1.13f,"Held arm drifted");
+            Check(Mathf.Abs(director.TimeAt(director.PhaseAt(1.63f,.44f),.44f)-1.63f)<1e-5f,"Stage normalization");
+            void Step(float at)
+            {
+                actor.transform.SetPositionAndRotation(Vector3.left,Quaternion.identity);
+                target.transform.SetPositionAndRotation(Vector3.right,Quaternion.identity);
+                stage.origin=Vector3.left;
+                stage.presentationTime=at;
+                director.Sample(stage,at/2,.5f);
+            }
+            Step(.61f);
+            Check(director.Projections==1 && director.Worlds==1 && director.DirectedVertices>mesh.vertexCount &&
+                  shots==1 && director.Plans==2 && saved>0 && actor.transform.position.z<-.05f,"Live pose, camera and actor");
+            Step(.71f);
+            Check(cuts==1 && director.Plans==3,"Hard edit did not reset the camera once");
+            Step(.71f);
+            Check(cuts==1,"Paused edit retriggered");
+            var cameraKeys=director.score.tracks.Single(t=>t.kind=="director").plans;
+            foreach (var key in cameraKeys) key.fit=1;
+            var endpoints=new[]{Vector3.zero,Vector3.up*3.4f};
+            stage.outline=()=>endpoints;
+            Step(.71f);
+            var unmasked=camera.transform.position;
+            stage.frameInset=.108f;
+            Step(.71f);
+            float ScreenY(Vector3 p) => camera.WorldToViewportPoint(p).y;
+            Check((camera.transform.position-unmasked).magnitude>.18f && ScreenY(endpoints[0])>.108f &&
+                ScreenY(endpoints[1])<.892f,"Director cropped the subjects under the host's matte");
+            stage.frameInset=0;
+            Step(.71f);
+            Check(Vector3.Distance(camera.transform.position,unmasked)<.0001f,"Clean frame retained UI inset");
+            stage.outline=null;
+            foreach (var key in cameraKeys) key.fit=0;
+            Step(1f+.49f*.75f);
+            Check(Mathf.Abs(target.transform.position.z-.28f)<1e-4f && Mathf.Abs(target.transform.position.y-.12f)<1e-4f,
+                "Missing target choreography: "+target.transform.position);
+            stage.solo=true;
+            Step(.71f);
+            Check(director.Projections==0 && director.Worlds==0 && director.Plans==3 && actor.transform.position.z<-.05f,
+                  "Blockout did not retain the performance and camera");
+            stage.solo=false;
+            stage.comfort=true;
+            Step(.65f);
+            Check(director.Plans==0,"Comfort retained authored movement");
+            stage.steadyDirector=true;
+            Step(.65f);
+            Check(director.Plans==2 && Mathf.Abs(camera.transform.right.y)<.00001f,"Steady camera lost the edit or retained roll");
+            stage.steadyDirector=false;
+            stage.fast=true;
+            Step(.65f);
+            Check(stage.hidden.Count==0 && director.Worlds==0 && director.Plans==0,"Fast-only filters");
+            director.Stop();
+            stage.frameInset=.09f;
+            stage.ClearDirection();
+            Check(director.DirectedVertices==0 && director.Vertices==0 && stage.frameInset==0 && stage.presentationTime<0,"Leaked directed geometry");
+
+            // Compare isolated panels with a fully obscured subject and a scaled rig.
+            camera.transform.SetPositionAndRotation(new Vector3(0,.84f,-5),Quaternion.identity);
+            camera.fieldOfView=35;
+            camera.ResetProjectionMatrix();
+            actor.transform.SetPositionAndRotation(Vector3.left,Quaternion.identity);
+            target.transform.SetPositionAndRotation(Vector3.right,Quaternion.identity);
+            using var matte=new ForgeReview();
+            matte.Capture(stage);
+            int first=matte.CasterPixels;
+            Check(first>150 && matte.TargetPixels>150 && !string.IsNullOrEmpty(matte.Mask),"Empty live matte");
+            actor.transform.localScale=Vector3.one*.5f;
+            matte.Capture(stage);
+            Check(matte.CasterPixels>first*.18f && matte.CasterPixels<first*.34f,"Scaled rig was transformed twice");
+            actor.transform.localScale=Vector3.one;
+            target.transform.position=Vector3.left+Vector3.forward*.6f;
+            matte.Capture(stage);
+            Check(matte.FullTarget>100 && matte.TargetPixels<matte.FullTarget*.17f,"Occlusion mask did not use depth");
+            Debug.Log("TF_PASS Directed motion, hard cuts, actor, world, layer windows, blockout, steady view and scaled depth mattes.");
+        }
+        finally
+        {
+            camera.orthographic=true;
+            camera.aspect=oldAspect;
+            baseline.Restore(camera);
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(mesh);
         }
     }
 
     public static void Composer()
     {
         Studio();
+        Combat();
+        Impact();
+        Scenes();
+        Direction();
         foreach (var id in new[] { "sky_chorus", "abyssal_bloom", "furnace_bite" })
         {
             string path = "Assets/Compositions/" + id + "/manifest.json";
@@ -159,9 +527,9 @@ public static class VfxChecks
     public static void Compile()
     {
         Studio();
-        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer" })
+        foreach (string name in new[] { "Layers", "Orb", "Facet", "Shield", "Composer", "Fragments", "Refraction", "Stage", "Echo", "World", "Projection", "Matte" })
         {
-            var shader = Resources.Load<Shader>(name == "Composer" ? "TFComposer" : "TFVfx" + name);
+            var shader = Resources.Load<Shader>((name is "Composer" or "Refraction" or "Fragments" or "Stage" or "Echo" or "World" or "Projection" or "Matte" ? "TF" : "TFVfx") + name);
             var pass = ShaderUtil.GetShaderData(shader).GetSubshader(0).GetPass(0);
             foreach (var backend in new[] { ShaderCompilerPlatform.Metal, ShaderCompilerPlatform.Vulkan, ShaderCompilerPlatform.GLES3x })
             {

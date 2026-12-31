@@ -1,10 +1,20 @@
 # TextureForge VFX for Unity URP
 
-Use Unity 6 with the Universal Render Pipeline active and Linear color space. The kit includes two runtime components, two editor actions, five shaders and their shared HLSL. It works without VFX Graph, external texture packs, scripts from a game, camera texture overrides or network access.
+Use Unity 6 with the Universal Render Pipeline active and Linear color space. The kit includes the runtime players, two editor actions, twelve shaders and their shared HLSL. All playback is local. Refraction samples opaque color. The optional scene pass also samples depth.
+
+## Play a combat score
+
+[Combat Studio](../../../docs/Combat-Studio.md) uses the complete 1.1 kit, including its **Resources** folder. Versions 1 through 4 of the combat format are supported. Supply a compiled score to `ForgeDirector` and sample its stage with the host's phase and target list. Existing Composer prefabs continue to work. A recording adapter is only needed for a new preview from the editor or an agent.
+
+Use `ForgeImpactClock` for one-shot timing and `ForgeLensState` to restore the host camera before each new sample. The host enables the opaque texture on the rendering camera while `director.NeedsOpaqueTexture` is true. Set `stage.allowRefraction` only if that copy is available. Set `stage.cameraCeiling` under low roofs and `stage.viewForward` for view-oriented wings. Mobile and reduced-motion modes skip refraction. Shatter tracks carry their sampled meshes and trajectories in the score and require no runtime plugin.
+
+For v3, enable depth when `director.NeedsDepthTexture` is true. Preserve joint and material overrides and restore them before the next base pose. Set the camera, joint and skin bindings, supply each target's actual outcome and resolve audio through the game's mixer. Keep one `ForgeGround` for the arena and call `Begin` and `Present` even between casts. Read the [host contract](../../../docs/Combat-Studio.md#host-contract) before wiring the director.
+
+For v4, call `director.Prepare(stage, seconds)` before sampling base motion. Use `stage.TimeFor("caster")` and `stage.TimeFor("target")` for the presentation of each character. Respect the layer sets when updating the arena and Composer. Set `stage.attackAxis`, the target's actual guard surface, and the optional outline providers before `Sample`. For shots with `fit`, set `stage.frameInset` to the occupied fraction at either vertical edge. The actor projections and worlds are local meshes. Use `ForgeReview` only for requested captures. See [Directed scenes](../../../docs/Combat-Studio.md#directed-scenes) for the staging and review workflow.
 
 ## Play a composition
 
-1. Copy the full **VFX** folder from TextureForge 0.7 into **Assets/TextureForge/**. In the Mac app you can export the kit from the Composer file menu.
+1. Copy the full **VFX** folder from TextureForge 1.1 into **Assets/TextureForge/**. In the Mac app you can export the kit from the Composer file menu.
 2. Open Composer with **⇧⌘K**, choose an example, then use **Export for Unity**. Copy its complete export directory under **Assets/**. Keep the nested effect directories beside **manifest.json**.
 3. Select **manifest.json** and choose **Tools → TextureForge → Create Composer Prefab**. Drag the resulting prefab into the scene. Bind **Socket** and **Destination** to transforms or leave them empty to use the player position. Press Play.
 4. To update the prefab, keep the same composition ID, replace the data in place, preserve Unity metadata and run the menu again. The importer refuses to overwrite a prefab that belongs to another manifest.

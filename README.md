@@ -5,7 +5,7 @@
 **Create materials and animated effects on your Mac. Paint directly on 3D models for Blender or Unity. Choreograph spells in VFX Composer and play them in Unity URP.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-146b62)](LICENSE)
-![Version](https://img.shields.io/badge/release-0.7.0-146b62)
+![Source](https://img.shields.io/badge/source-1.1.0-146b62)
 ![Blood](https://img.shields.io/badge/Blood-0.0.28-9a3647)
 ![Platform](https://img.shields.io/badge/macOS-Apple_Silicon-303943)
 ![Materials](https://img.shields.io/badge/materials-150-b57c2c)
@@ -15,7 +15,7 @@
 
 Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 
-**[VFX Composer](#vfx-composer)** · **[VFX Studio](#vfx-studio)** · **[Material Library](#material-library)** · **[Material Studio](#material-studio)** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.7.0/TextureForge-0.7.0-Unity-URP.zip)
+**[Combat Studio](#combat-studio)** · **[VFX Composer](#vfx-composer)** · **[VFX Studio](#vfx-studio)** · **[Material Library](#material-library)** · **[Material Studio](#material-studio)** · [Hair Studio](#hair-studio) · [17 Unity URP shader profiles](#unity-shaders) · [Download the Unity kit](https://github.com/ungurenko/TextureForge/releases/download/v0.7.0/TextureForge-0.7.0-Unity-URP.zip)
 
 [Install with an agent](#agent-install) · [Browse all 150 materials](docs/MaterialLibrary.md) · [Unity shaders](integrations/unity/README.md) · [First recipe](#first-recipe) · [Metal benchmarks](#metal) · [Build from source](#build-the-cli-and-editor) · [Agent guide](#agent-guide)
 
@@ -24,6 +24,16 @@ Apple Silicon · macOS 15+ · English and Russian · Metal GPU acceleration
 *Dragon scales, enchanted steel, marble and walnut. Rendered in Blender under the same studio light.*
 
 </div>
+
+## Combat Studio
+
+**1.1.0 source build** · [Build the Mac editor](#build-the-cli-and-editor) · [Agent tools, format and Unity integration](docs/Combat-Studio.md) · [Directed scene](combat/director.json) · [Scene recipe](combat/tempest.json) · [Cinematic recipe](combat/impact.json) · [Basic recipe](combat/storm.json)
+
+Press **⇧⌘J** to open the combat timeline. Key a character's movement, pin a foot and bring the striking hand to its target. Drive hair, chains, ribbons and debris with the same force. Cut between cameras, shape the light and sound, and leave an imprint on the ground. A cue can follow the actual battle result for each recipient, including a broken shield or a revival.
+
+Combat Studio 1.1 adds independent camera keys, paired action and reaction, per-channel timing, layer controls, temporary 3D environments and animated projections. Choose a take and use **Blockout** to judge weight and contact before lighting the scene. In a connected project with matched takes, choose **Takes → Blind comparison** to play them in random order and reveal the versions after watching.
+
+The editor and 32 agent tools share a compiler. Record a matched pair in a connected Unity project. Check actual silhouette coverage, hand contact, visual interference and sound, then compare with 1.0. Scores from 0.8 through 1.0 remain playable. Keyed motion uses MotionForge 0.2 at export time. Physical fracture uses Physika and NumPy. Both are optional. Playback is self-contained. The linked 0.7.0 downloads predate Combat Studio.
 
 ## VFX Composer
 
@@ -186,7 +196,7 @@ Search the library in either language, even after switching. All 150 presets hav
 Install [anomalyco/blood 0.0.28](https://github.com/anomalyco/blood/tree/v0.0.28) and the Xcode Command Line Tools. Make sure `blood version` reports `0.0.28`. The first build may fetch the pinned image and noise packages.
 
 ```sh
-# Run these commands in the 0.7.0 source directory.
+# Run these commands in the source directory.
 blood version
 ./build.sh && ./bin/textureforge doctor
 ```
@@ -346,6 +356,11 @@ flowchart LR
   B --> K[Material Studio mesh and paint]
   K --> G
   C[Scripts or MCP host] --> B
+  A --> R[Combat recipe compiler]
+  C --> R
+  R --> F3[Optional offline Physika bake]
+  F3 --> S[Unity ForgeDirector and capture adapter]
+  R --> S
   B --> D[Recipe and preset resolution]
   D --> E[Noise, patterns and layer graph]
   E --> F[Surface samples]
@@ -357,6 +372,7 @@ flowchart LR
 
 | Entry point | Responsibility |
 |---|---|
+| [Combat Studio](docs/Combat-Studio.md) · [Scene controls](integrations/mcp/textureforge_scene.py) | Source recipes, choreography, linked scene effects, Unity recordings and frame review |
 | [vfx.blood](vfx.blood) · [VFX format](docs/VFX-Format.md) | Procedural effects, phase timing, seeds, quality and package export |
 | [main.blood](main.blood) · [recipe.blood](recipe.blood) | CLI, validation, batch control and recipe schema |
 | [library.blood](library.blood) · [Swatches](desktop/Resources/Swatches) | Search by preset ID, words, generator or category across English and Russian. |
@@ -383,6 +399,9 @@ flowchart LR
 blood --frozen test
 ./desktop/check.sh
 python3 tests/languages.py
+python3 -B tests/combat.py
+python3 -B tests/combat_scene.py
+python3 -B tests/combat_direction.py --cli
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy pillow
 .venv/bin/python tests/vfx.py

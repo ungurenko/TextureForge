@@ -141,6 +141,7 @@ struct Checks {
         editor.shouldConfirmUnsavedChanges = false
         defer { preferences.removePersistentDomain(forName: suite); editor.shutdown(); try? FileManager.default.removeItem(at: folder) }
         do {
+            try await checkCombat(editor.composer.executable, folder:folder)
             if ProcessInfo.processInfo.environment["TF_CHECK_VFX_ONLY"] == "1" {
                 try await checkVFX(folder)
                 try checkComposer(folder)
